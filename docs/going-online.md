@@ -6,7 +6,7 @@ Buttons may have moved or been renamed since this was written. Look for the clos
 
 ## 1. The database: Neon
 
-1. Make an account at [neon.com](https://neon.com) and create a project. Choose a region in Europe, which is usually the closest to Nigeria.
+1. Make an account at [neon.com](https://neon.com) and create a project. Note the region you choose, because the site should run in the same one.
 2. Press **Connect** and copy the **pooled** connection string. It starts with `postgresql://`.
 
 That is your `DATABASE_URL`. The site makes its own tables the first time it runs.
@@ -17,7 +17,7 @@ That is your `DATABASE_URL`. The site makes its own tables the first time it run
 2. Add a new project and import this repository. Keep the settings it suggests.
 3. Under **Environment Variables**, add `DATABASE_URL`.
 4. Deploy, then copy the address it gives you, such as `https://ghostpot.vercel.app`.
-5. In the project's settings, set the function region to the one nearest your database. Otherwise every press has to cross an ocean and back.
+5. Put the region nearest your database in `vercel.json`, then push. Vercel has a list of the short names, such as `iad1` for US East. Otherwise every press has to cross an ocean and back.
 
 Guests can already play at this point.
 

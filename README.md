@@ -1,5 +1,7 @@
 # GhostPot
 
+**Live: [ghostpot.vercel.app](https://ghostpot.vercel.app)**
+
 Knockout cups for people who play eFootball, EA FC, Mortal Kombat, COD Mobile and Free Fire. Twenty players enter, they play 1v1 until one is left, and the winner takes the pot. Everybody wears a mask: other players only ever see a ghost name and a character.
 
 **This is a portfolio project. The naira is test money, and nobody can pay in or be paid.** Practice ghosts fill empty places so one person can try a whole cup, and they are always marked as practice.
