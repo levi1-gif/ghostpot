@@ -551,10 +551,10 @@ h2[tabindex]:focus { outline: 0; }
 .peer.two { right: -11.5%; rotate: 16deg; }
 .peer.one .mask { scale: -1 1; }
 .idle { position: absolute; inset: 0; overflow: hidden; }
-.half { position: absolute; inset: 0 45% 0 0; overflow: hidden; clip-path: polygon(0 0, 100% 0, 81.8% 100%, 0 100%); }
-.half.flipped { inset: 0 0 0 45%; clip-path: polygon(18.2% 0, 100% 0, 100% 100%, 0 100%); }
-.half .duelist { position: absolute; left: -4%; top: 0; width: 108%; aspect-ratio: 1; }
-.half:not(.flipped) .duelist { transform: scaleX(-1); }
+.flank { position: absolute; inset: 0 45% 0 0; overflow: hidden; clip-path: polygon(0 0, 100% 0, 81.8% 100%, 0 100%); }
+.flank.flipped { inset: 0 0 0 45%; clip-path: polygon(18.2% 0, 100% 0, 100% 100%, 0 100%); }
+.flank .duelist { position: absolute; left: -4%; top: 0; width: 108%; aspect-ratio: 1; }
+.flank:not(.flipped) .duelist { transform: scaleX(-1); }
 .idle .versus { font-size: clamp(54px, 9vw, 130px); top: 44%; }
 .idle .cut { position: absolute; z-index: 3; left: 50%; bottom: 8%; translate: -50% 0; white-space: nowrap; }
 .idle .cut:hover { background: #fff; }
@@ -611,7 +611,7 @@ h2[tabindex]:focus { outline: 0; }
 .both { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 .both > div { display: grid; align-content: start; justify-items: start; gap: 8px; padding: 16px; background: #ece7ee; }
 .both h3 { font-size: 24px; font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: 1; }
-.shot img { max-height: 320px; width: auto; }
+.snap img { max-height: 320px; width: auto; }
 
 @media (max-width: 899px) and (min-height: 501px) {
   .row .acts > .proof { width: 100%; }

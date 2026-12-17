@@ -61,7 +61,7 @@ export default function Watch() {
             {playing && !away ? <iframe key={show.id} src={frameOf(show.stream, host)} title={`${show.a.name} against ${show.b.name}`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
               : !show && TRAILER ? <video src={TRAILER} controls playsInline preload="metadata" aria-label="The GhostPot trailer" />
               : <div className="idle">
-                  <div className="half" style={{ background: BACKS[a.back].css }}><Portrait look={a} mood="angry" /></div><div className="half flipped" style={{ background: BACKS[b.back].css }}><Portrait look={b} mood="angry" /></div>
+                  <div className="flank" style={{ background: BACKS[a.back].css }}><Portrait look={a} mood="angry" /></div><div className="flank flipped" style={{ background: BACKS[b.back].css }}><Portrait look={b} mood="angry" /></div>
                   <b className="versus" aria-hidden="true">VS</b>
                   {show && (away ? <a className="cut big" href={pageOf(show.stream)} target="_blank" rel="noreferrer">Watch on Twitch</a> : <button className="cut big" type="button" onClick={() => { setPicked(show.id); setOn(show.id); }}>{show.live ? 'Watch live' : 'Watch it again'}</button>)}
                 </div>}
