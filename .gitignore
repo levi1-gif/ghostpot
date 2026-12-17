@@ -1,0 +1,18 @@
+node_modules
+.next
+.vercel
+
+# the database on your own computer
+.data
+
+# keys. Only the example, which has no real ones, is shared
+.env*
+!.env.example
+
+# big original pictures. The site uses the light copies in public/art
+art-src
+
+next-env.d.ts
+*.tsbuildinfo
+*.log
+.DS_Store

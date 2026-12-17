@@ -1,0 +1,66 @@
+import { randomInt } from 'node:crypto';
+import { cookies } from 'next/headers';
+import { HOUR, MINUTE, now } from './clock.ts';
+import { db, type Db, type Q } from './db.ts';
+import { STAYS, print, whoIs, type Who } from './players.ts';
+import { Stop } from './stop.ts';
+
+const LIVE = process.env.NODE_ENV === 'production';
+// the __Host- prefix makes the browser refuse the cookie on anything but this exact site over https
+const PASS = LIVE ? '__Host-gp' : 'gp', STATE = LIVE ? '__Host-gp-state' : 'gp-state';
+const how = (maxAge: number) => ({ httpOnly: true, secure: LIVE, sameSite: 'lax' as const, path: '/', maxAge });
+export const pass = {
+  read: async () => (await cookies()).get(PASS)?.value,
+  give: async (token: string) => { (await cookies()).set(PASS, token, how(STAYS / 1000)); },
+  take: async () => { (await cookies()).delete(PASS); },
+  state: async () => (await cookies()).get(STATE)?.value,
+  giveState: async (s: string) => { (await cookies()).set(STATE, s, how(600)); },
+  takeState: async () => { (await cookies()).delete(STATE); }
+};
+
+// Counts how often somebody does something, and says no when it is too much.
+export async function limit(q: Q, key: string, most: number, ms: number) {
+  const slot = Math.floor(now().getTime() / ms) * ms, [r] = await q<{ n: number }>('insert into tries (key, slot, n) values ($1, $2, 1) on conflict (key, slot) do update set n = tries.n + 1 returning n', [key, slot]);
+  if (!randomInt(200)) await q('delete from tries where slot < $1', [now().getTime() - 2 * HOUR]);
+  if (r.n > most) throw new Stop(429, 'slow', 'That is a lot at once. Wait a little and try again.');
+}
+// where a request comes from, as a fingerprint that changes every day. Nobody's address is kept
+export const origin = (req: Request) => {
+  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
+  return !ip || ['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(ip) ? null : print(ip + new Date().toDateString()).slice(0, 22);
+};
+export const siteOf = (req: Request) => process.env.SITE_URL?.replace(/\/$/, '') ?? `${LIVE ? 'https' : 'http'}://${req.headers.get('x-forwarded-host') ?? req.headers.get('host')}`;
+
+export type Ask = Db & { req: Request; who: Who | null; me: Who; at: Record<string, string>; body: Record<string, unknown>; query: URLSearchParams };
+
+// Wraps every endpoint: who is asking, are they allowed, what did they send, and one way to say no.
+export function on(need: 'anyone' | 'player' | 'owner', work: (a: Ask) => Promise<unknown>) {
+  return async (req: Request, ctx: { params: Promise<Record<string, string>> }) => {
+    try {
+      const d = await db(), changes = req.method !== 'GET';
+      if (changes) {
+        // another website cannot press our buttons with a player's cookie
+        const from = req.headers.get('origin'); let host = ''; try { host = from ? new URL(from).host : ''; } catch { /* not an address */ }
+        if (!host || host !== (req.headers.get('x-forwarded-host') ?? req.headers.get('host'))) throw new Stop(403, 'origin', 'That did not come from GhostPot.');
+      }
+      const who = await whoIs(d.q, await pass.read());
+      if (need !== 'anyone' && !who) throw new Stop(401, 'out', 'Put on a mask first.');
+      if (need === 'owner' && !who!.owner) throw new Stop(404, 'gone', 'There is nothing here.');
+      if (changes && who) await limit(d.q, `does:${who.id}`, 90, MINUTE);
+      let body: Record<string, unknown> = {};
+      if (changes && req.headers.get('content-type')?.includes('application/json')) {
+        const text = await req.text(); if (text.length > 10000) throw new Stop(413, 'big', 'That is too much to send.');
+        try { const b = JSON.parse(text || '{}'); if (b && typeof b === 'object' && !Array.isArray(b)) body = b; } catch { throw new Stop(400, 'json', 'We could not read that.'); }
+      }
+      const at = (await ctx.params) ?? {};   // Next gives nothing at all when the address has no [part] in it
+      if (at.id && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(at.id)) throw new Stop(404, 'gone', 'There is nothing here.');
+      const out = await work({ ...d, req, who, me: who!, at, body, query: new URL(req.url).searchParams });
+      return out instanceof Response ? out : Response.json(out ?? { ok: true }, { headers: { 'cache-control': 'no-store' } });
+    } catch (e) {
+      if (e instanceof Stop) return Response.json({ error: e.message, code: e.code }, { status: e.status, headers: { 'cache-control': 'no-store' } });
+      console.error(req.method, new URL(req.url).pathname, e);
+      return Response.json({ error: 'Something broke on our side. Try again in a moment.', code: 'broke' }, { status: 500, headers: { 'cache-control': 'no-store' } });
+    }
+  };
+}
+export const whole = (v: unknown, below: number, from = 0) => { const n = Number(v); if (v === null || v === '' || !Number.isInteger(n) || n < from || n >= below) throw new Stop(400, 'number', 'We do not know that one.'); return n; };

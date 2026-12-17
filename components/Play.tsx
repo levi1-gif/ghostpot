@@ -1,0 +1,244 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { gsap, useGSAP, MOVE } from '../lib/motion';
+import { DAYS, ENTRY, FEE, GAMES, FIGHTERS, PLACES, POT, PRIZE, PROOF_FROM, ROUNDS, SCENE_OF, dayIn, naira } from '../lib/data';
+import { fromCode } from '../lib/look';
+import { api, clock, cups, me, next, pick, placesIn, said as told, shown, startsAt, useCups, type Me } from '../lib/me';
+import type { MatchView, PlayView, Said } from '../lib/views';
+import { Field, GoLive, Proof, WhenToPlay } from './Asks';
+import Ghost from './Ghost';
+import Jar from './Jar';
+import Purse from './Purse';
+import Scene from './Scene';
+
+type Step = 'set' | 'wait' | 'play' | 'claim' | 'check' | 'clash' | 'referee' | 'done';
+const TITLE: Record<Step, string> = { set: 'Enter a cup', wait: 'Filling up', play: '', claim: 'Who won?', check: 'Checking', clash: 'You disagree', referee: 'Referee', done: '' };
+const OVER = { won: 'You won', lost: 'You lost', draw: 'Draw', void: 'No result' };
+const SAID: Record<Said, string> = { won: 'I won', lost: 'I lost', draw: 'A draw' };
+const still = () => !matchMedia(MOVE).matches;
+const turn = (m: MatchView) => `${m.id}:${m.again}`;
+
+// The play screen. One place from entering a cup to getting paid, or from calling out a friend for a free match:
+// the arena stays, and only what you need next changes. The server decides where you are, this only shows it.
+export default function Play() {
+  const who = me.use(), router = useRouter(), [title, setTitle] = useState('Play'), { name, fx, alt } = SCENE_OF['/play'];
+  useEffect(() => { if (who === null) { next.set('/play'); router.replace('/enter'); } }, [who, router]);
+  return (
+    <main className="app play arena-ground">
+      <div className="back"><Scene name={name} fx={fx} alt={alt} now words={<h1 aria-live="polite"><span><i key={title}>{title}</i></span></h1>} /></div>
+      {who && <Table who={who} onTitle={setTitle} />}
+    </main>
+  );
+}
+
+// Asks the server where this player is, every two seconds while the page is in front.
+function usePlay(open: string | null) {   // open: a match from the diary, instead of the one that is on
+  const [now, setNow] = useState<PlayView | null>(null), [lost, setLost] = useState(''), look = useRef(open); look.current = open;
+  const refresh = useCallback(async () => {
+    const asked = look.current;
+    try { const p = await api<PlayView>(`play${asked ? `?match=${asked}` : ''}`); if (look.current === asked) { setNow(p); setLost(''); } return p; }
+    catch (e) { setLost(told(e)); return null; }
+  }, []);
+  useEffect(() => {
+    let off = false, t = 0;
+    const go = async () => { if (!document.hidden) await refresh(); if (!off) t = window.setTimeout(go, 2000); };
+    const back = () => { if (!document.hidden) refresh(); };
+    go(); document.addEventListener('visibilitychange', back);
+    return () => { off = true; clearTimeout(t); document.removeEventListener('visibilitychange', back); };
+  }, [refresh, open]);
+  return { now, lost, refresh, look };
+}
+
+function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
+  const el = useRef<HTMLDivElement>(null), first = useRef(pick.get()).current, open = useCups(), saw = shown.use();
+  const [opened, setOpened] = useState<string | null>(null), { now, lost, refresh, look } = usePlay(opened);
+  const [game, setGame] = useState(first?.game ?? 0), [day, setDay] = useState(first?.day ?? 0), [friend, setFriend] = useState(first?.friend ?? false), [at, setAt] = useState('');
+  const [face, setFace] = useState(0), [copied, setCopied] = useState(false), [finished, setFinished] = useState(''), [bot, setBot] = useState<'agree' | 'disagree'>('agree');
+  const [filling, setFilling] = useState<number | null>(null), [busy, setBusy] = useState(false), [wrong, setWrong] = useState(''), [purse, setPurse] = useState(false);
+  useEffect(() => { pick.set(null); }, []);
+
+  // ---- where we are ----
+  const cup = now?.cup ?? null, m = now?.match ?? null, last = now?.last && now.last.id !== saw?.last && !opened ? now.last : null;
+  const again = !last && m && m.again > 0 && m.status === 'ready' && !m.said && saw?.again !== turn(m) ? m : null;
+  const end = last ? last.end! : again ? 'draw' : null, D = last ?? again;   // D: the match whose result is on screen
+  const step: Step = filling !== null ? 'wait' : D ? 'done' : m ? (m.status === 'waiting' ? 'wait' : m.status === 'disputed' ? (m.recording ? 'referee' : 'clash') : m.said ? 'check' : finished === turn(m) ? 'claim' : 'play') : cup ? 'wait' : 'set';
+  const on = D ?? m, duel = on ? on.friend : step === 'set' && friend, g = GAMES[on?.game ?? cup?.game ?? game], round = on?.round ?? 0, d = cup?.day ?? day;
+  const them = step === 'wait' ? null : on?.them ?? null, theirName = them?.name ?? (duel ? 'Your friend' : 'The others'), paid = !!last?.final && end !== 'draw', through = !!last && !last.friend && end === 'won' && !last.final;
+  const taken = filling ?? cup?.taken ?? placesIn(open, game, day), seated = ['play', 'claim', 'check', 'clash', 'referee', 'done'].includes(step), late = !!m?.playAt && new Date(m.playAt).getTime() > Date.now() + 6e5;
+  const key = `${step}:${D ? turn(D) : m ? turn(m) : ''}`;   // a new match, or a replay, is a new scene
+
+  useEffect(() => { if (now) onTitle(step === 'done' ? (again && !last && again.why === 'referee' ? 'Play again' : OVER[end!]) : step === 'play' ? (duel ? (late ? 'Coming up' : 'Play now') : ROUNDS[round]) : step === 'set' && duel ? 'Call someone out' : step === 'wait' && (duel || (m && filling === null)) ? 'Waiting' : TITLE[step]); }, [now, step, end, round, duel, late, last, again, m, filling, onTitle]);
+
+  // ---- what the buttons do ----
+  // everything that changes something goes through here: one at a time, then look again
+  const act = async (work: () => Promise<unknown>) => { if (busy) return false; setBusy(true); setWrong(''); try { await work(); await refresh(); return true; } catch (e) { setWrong(told(e)); await refresh(); return false; } finally { setBusy(false); } };
+  // the cup has started: the places fill up one by one before the draw is shown
+  const started = (p: PlayView | null, from: number) => { if (p?.cup?.status === 'playing') setFilling(from); };
+  const enter = () => act(async () => {
+    if (friend) {
+      const { invite } = await api<{ invite: string }>('friendlies', { game, at: at ? new Date(at).toISOString() : undefined });
+      // one for later goes into the diary, so open it there to show the link
+      if (at) { const made = (await api<PlayView>('play')).later.find(l => l.invite === invite); if (made) { look.current = made.id; setOpened(made.id); } }
+      setAt(''); return;
+    }
+    await cups.refresh();
+    const c = cups.get()?.cups.find(x => x.game === game && x.day === day); if (!c) return;
+    await api(`cups/${c.id}/enter`, {}); started(await refresh(), c.taken + 1); cups.refresh();
+  });
+  const fill = () => act(async () => { const from = cup!.taken; await api(`cups/${cup!.id}/fill`, {}); started(await refresh(), from); cups.refresh(); });
+  const answer = (s: Said) => act(() => api(`matches/${m!.id}/claim`, { said: s, practice: bot }));
+  const seen = () => { shown.set({ ...saw, ...(last ? { last: last.id } : { again: turn(again!) }) }); setFinished(''); setBot('agree'); setWrong(''); };
+  const fresh = (f: boolean) => { seen(); setGame(on!.game); setFriend(f); setOpened(null); };
+
+  // coins fly from a card into the pot, and the pot takes the hit
+  const fling = (t: gsap.core.Timeline, when: number) => {
+    const q = gsap.utils.selector(el);
+    (['.fly.l', '.fly.r'] as const).forEach((s, n) => t.fromTo(q(s), { left: n ? '84%' : '16%', top: '46%', autoAlpha: 1, rotation: 0 }, { keyframes: { left: n ? ['84%', '66%', '51%'] : ['16%', '34%', '49%'], top: ['46%', '2%', '42%'] }, rotation: n ? -400 : 400, duration: 0.5, ease: 'power1.in', immediateRender: false }, when + n * 0.12).set(q(s), { autoAlpha: 0 }));
+    return t.to(q('.jar'), { keyframes: { scaleY: [1, 0.9, 1], scaleX: [1, 1.07, 1] }, duration: 0.36, ease: 'none', transformOrigin: '50% 100%' }, when + 0.46).fromTo(q('.pile b'), { scale: 1.4 }, { scale: 1, duration: 0.6, ease: 'elastic.out(1,.45)' }, when + 0.5);
+  };
+
+  // picking another cup throws new coins in
+  const begun = useRef(true);
+  useGSAP(() => {
+    if (begun.current) { begun.current = false; return; }
+    if (now && step === 'set' && !still()) fling(gsap.timeline(), 0);
+  }, { dependencies: [day], scope: el });
+
+  useGSAP(() => {
+    if (now && !still()) gsap.from('.tray > *', { y: 34, autoAlpha: 0, duration: 0.55, stagger: 0.06, ease: 'power3.out', delay: step === 'done' ? 0.7 : 0, clearProps: 'transform,opacity,visibility' });
+  }, { dependencies: [key, !now], scope: el });
+
+  // while a cup fills up, the faces of the others flicker past
+  const waits = step === 'wait', runs = filling !== null;
+  useEffect(() => { if (!waits || still()) return; const t = setInterval(() => setFace(n => n + 1), runs ? 140 : 1100); return () => clearInterval(t); }, [waits, runs]);
+  useEffect(() => {
+    if (filling === null) return;
+    const t = setTimeout(() => setFilling(filling < PLACES ? filling + 1 : null), filling < PLACES ? Math.min(420, 3000 / (PLACES - filling + 1)) : 1100);
+    return () => clearTimeout(t);
+  }, [filling]);
+
+  const inCup = waits && !!cup;
+  useGSAP(() => { if (inCup && !still()) fling(gsap.timeline(), 0.2); }, { dependencies: [inCup], scope: el });
+
+  useGSAP(() => {
+    const q = gsap.utils.selector(el), rest = still();
+    if (step === 'play' && !rest && m?.them) {
+      // the other ghost drops into the seat and the arena shakes
+      gsap.timeline().fromTo(q('.theirs'), { scale: 1.8, rotation: 16, autoAlpha: 0 }, { scale: 1, rotation: 0, autoAlpha: 1, duration: 0.42, ease: 'power4.in' }, 0.25)
+        .fromTo(q('.pair'), { x: 0 }, { keyframes: { x: [0, -10, 9, -6, 4, 0] }, duration: 0.34, ease: 'none' }, 0.66);
+    }
+    if (step === 'done' && !rest) {
+      const t = gsap.timeline(), W = end === 'won' ? '.mine' : '.theirs', L = end === 'won' ? '.theirs' : '.mine', to = end === 'won' ? 16 : 84, when = paid ? 0.75 : 0.15;
+      // only the final empties the pot
+      if (paid) t.to(q('.jar'), { keyframes: { rotation: [0, -5, 5, -4, 3, 0], scale: [1, 1.08, 1] }, duration: 0.5, ease: 'none', transformOrigin: '50% 100%' }, 0);
+      if (paid) q('.burst i').forEach((c, i) => {
+        const x = to, up = gsap.utils.random(-70, -10);
+        t.fromTo(c, { left: '50%', top: '40%', autoAlpha: 1, scale: 0.8 }, { keyframes: { left: ['50%', `${(50 + x) / 2 + gsap.utils.random(-9, 9)}%`, `${x + gsap.utils.random(-11, 11)}%`], top: ['40%', `${up}%`, `${gsap.utils.random(20, 70)}%`], autoAlpha: [1, 1, 0] }, scale: 1.2, rotation: gsap.utils.random(-300, 300), duration: gsap.utils.random(0.7, 1.05), ease: 'none' }, 0.4 + i * 0.035);
+      });
+      if (end === 'won' || end === 'lost') t.to(q(W), { scale: 1.1, y: -14, duration: 0.7, ease: 'back.out(1.8)' }, when).to(q(L), { y: 26, rotation: end === 'won' ? 9 : -9, scale: 0.88, duration: 0.8, ease: 'power3.out' }, when);
+    }
+  }, { dependencies: [key], scope: el, revertOnUpdate: true });
+
+  const link = m?.invite && typeof location !== 'undefined' ? `${location.origin}/join?invite=${m.invite}` : '';
+  const beat = end === 'lost', won = end === 'won', even = end === 'draw' || end === 'void', big = !!m && !m.friend && m.round >= PROOF_FROM, broke = !!now && !friend && now.balance < ENTRY;
+  const people = cup && cup.real > 1 ? `, ${cup.real} of them by real people` : '';
+  const why = last?.how === 'referee' ? ' The referee checked the recordings.' : last?.how === 'proof' ? (won ? ' They sent no recording, so it went to you.' : ' You sent no recording, so it went to them.') : last?.how === 'coin' ? ' Nobody could prove it after two replays, so the server tossed a coin.' : last?.how === 'late' ? (won ? ' They never answered in time.' : ' You did not answer in time.') : '';
+
+  return (
+    <div ref={el} className={`table at-${step}`} aria-busy={!now}>
+      <div className="pair">
+        <Ghost className={`mine ${beat ? 'out' : ''}`} look={who.look} name={who.name} sub="You" lit={!beat} mood={won ? 'happy' : beat ? 'lost' : seated ? 'angry' : 'calm'} />
+        <div className="middle">
+          {duel ? <p className="pile"><b>Free</b><span>no entry, no prize</span></p>
+            : step === 'wait' && taken < PLACES + 1 && !m || filling !== null ? <p className="pile"><b>{naira(taken * ENTRY)}</b><span>in the pot so far</span></p>
+            : <p className="pile"><b>{naira(PRIZE)}</b><span>{!paid ? 'for the winner' : won ? 'is yours' : `goes to ${theirName}`}</span></p>}
+          <Jar level={paid ? 0 : duel ? 12 : seated || (m && filling === null) ? 100 : (taken / PLACES) * 100} />
+        </div>
+        <Ghost className={`theirs ${won ? 'out' : ''} ${step === 'wait' ? 'shuffle' : ''}`} fighter={step === 'wait' ? face % FIGHTERS.length : null} look={them && fromCode(them.look)} name={theirName}
+          sub={them ? (them.practice ? 'Practice ghost' : duel ? 'Joined' : `${them.won} won, ${them.lost} lost`) : duel ? (step === 'wait' ? 'On the way' : 'Empty seat') : `${m && filling === null ? PLACES : taken} of ${PLACES} in`} lit={(seated && !won) || even} mood={won ? 'lost' : beat ? 'happy' : seated ? 'angry' : 'calm'} />
+        <i className="coin fly l" /><i className="coin fly r" />
+        <div className="burst" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} className="coin" />)}</div>
+      </div>
+
+      <div className="tray">
+        {!now ? <div className="sheet row"><p>{lost || 'Finding your seat.'}</p></div> : <>
+        {step === 'set' && <form className="sheet set" onSubmit={e => { e.preventDefault(); if (broke) act(() => api('wallet/topup', {})); else enter(); }}>
+          <fieldset><legend>Game</legend><div className="chips">{GAMES.map((x, i) => <label key={x.name}><input type="radio" name="game" checked={game === i} onChange={() => setGame(i)} /><span>{x.name}</span></label>)}</div></fieldset>
+          <fieldset><legend>Who you play</legend><div className="chips nums"><label><input type="radio" name="who" checked={!friend} onChange={() => setFriend(false)} /><span>A cup</span></label><label><input type="radio" name="who" checked={friend} onChange={() => setFriend(true)} /><span>A friend, free</span></label></div></fieldset>
+          {friend ? <WhenToPlay at={at} onAt={setAt} />
+            : <fieldset><legend>{PLACES - taken} of {PLACES} places left</legend><div className="chips nums">{DAYS.map((x, i) => <label key={x}><input type="radio" name="day" checked={day === i} onChange={() => setDay(i)} /><span>{x}</span></label>)}</div></fieldset>}
+          <button className="cut" type="submit" disabled={busy}>{friend ? 'Make the invite' : broke ? 'Top up, it is free' : `Enter for ${naira(ENTRY)}`}</button>
+          {wrong && <p className="wrong" role="alert">{wrong}</p>}
+        </form>}
+
+        {step === 'wait' && <div className="sheet row">
+          {m && m.friend ? <div><h2>Send your friend this link</h2><p className="link"><code>{link.replace(/^https?:\/\//, '')}</code></p>{m.playAt && <p>You play {clock(m.playAt)}.</p>}</div>
+            : m && filling === null ? <div><h2>You are through</h2><p>The other match is still being played. You meet whoever wins it, so stay close.</p></div>
+            : <div><h2>You are in</h2><p>{g.name} cup, {dayIn(d)}. {taken < PLACES ? `${taken} of ${PLACES} places are taken${people}. ${filling !== null ? 'Practice ghosts are taking the rest.' : `It starts when it is full, or ${cup ? startsAt(cup) : 'in the evening'}. You do not have to wait: practice ghosts can take the empty places now.`}` : 'All the places are taken. The draw is picking who you meet.'}</p></div>}
+          {filling === null && !(m && !m.friend) && <div className="acts">
+            {m ? <><button className="cut" type="button" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? 'Copied' : 'Copy the link'}</button>
+                <button className="cut dark" type="button" disabled={busy} onClick={() => act(async () => { await api(`friendlies/${m.invite}`, { practice: true }); setOpened(null); })}>Play a practice ghost</button>
+                {opened && <button className="plain" type="button" onClick={() => setOpened(null)}>Back to the cups</button>}
+                <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { await api(`matches/${m.id}/quit`, {}); setOpened(null); })}>Cancel the match</button></>
+              : <><button className="cut" type="button" disabled={busy} onClick={fill}>Start with practice ghosts</button>
+                <a className="cut dark" href="/join">See who is waiting</a>
+                <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { await api(`cups/${cup!.id}/leave`, {}); cups.refresh(); })}>Leave and get {naira(ENTRY)} back</button></>}
+          </div>}
+          {wrong && <p className="wrong" role="alert">{wrong}</p>}
+        </div>}
+
+        {step === 'play' && m && <div className="sheet row">
+          <div><h2>{late ? `You play ${clock(m.playAt!)}` : `${g.name}: ${g.rule.charAt(0).toLowerCase() + g.rule.slice(1)}`}</h2>
+            <ol><li>Start recording your screen. Show the code <b className="code">{m.code}</b> first.</li><li>Open {g.name} and add <b>{theirName.toLowerCase().replace(/ /g, '_')}</b>.</li><li>Play, then come back here.</li></ol>
+            {m.them?.practice && <p className="tell">{theirName} is a practice ghost, so there is nobody to play. Just say how it ended to see what happens next.</p>}
+            <Field m={m} busy={busy} onAsk={w => act(() => api(`matches/${m.id}/time`, w))} /><GoLive m={m} guest={who.kind === 'guest'} busy={busy} onLink={l => act(() => api(`matches/${m.id}/stream`, { link: l }))} /></div>
+          <div className="acts"><button className="cut" type="button" onClick={() => { setWrong(''); setFinished(turn(m)); }}>We have finished</button>
+            {!m.friend && cup?.real === 1 && round < ROUNDS.length - 2 && <button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`cups/${cup.id}/skip`, {}))}>Skip to the final</button>}
+            {opened && <button className="plain" type="button" onClick={() => setOpened(null)}>Back to the cups</button>}
+            {m.friend && <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { await api(`matches/${m.id}/quit`, {}); setOpened(null); })}>Cancel the match</button>}</div>
+          {wrong && <p className="wrong" role="alert">{wrong}</p>}
+        </div>}
+
+        {step === 'claim' && m && <div className="sheet row">
+          <div><h2>How did it end?</h2>
+            <p>{theirName} answers the same question without seeing your answer.{big ? ` This is a ${ROUNDS[round].toLowerCase()}, so you both add the final score screen first.` : m.friend ? ' If your answers are different, the match does not count.' : ''}</p>
+            {big && <Proof kind="score" done={m.score} sample={!!m.them?.practice} busy={busy} onSend={(b, q) => act(() => api(`matches/${m.id}/proof?kind=${q}`, b))} onWrong={setWrong} />}
+            {m.them?.practice && <div className="chips sample"><span className="tag">This is a practice ghost. It will:</span><label><input type="radio" name="sample" checked={bot === 'agree'} onChange={() => setBot('agree')} /><span>Agree</span></label><label><input type="radio" name="sample" checked={bot === 'disagree'} onChange={() => setBot('disagree')} /><span>Disagree</span></label></div>}</div>
+          <div className="acts three">{(Object.keys(SAID) as Said[]).map(k => <button key={k} className={k === 'won' ? 'cut' : 'cut dark'} type="button" disabled={busy || (big && !m.score)} onClick={() => answer(k)}>{SAID[k]}</button>)}</div>
+          {wrong && <p className="wrong" role="alert">{wrong}</p>}
+        </div>}
+
+        {step === 'check' && m && <div className="sheet row"><div><h2>You said: {SAID[m.said!].toLowerCase()}</h2><p>Waiting for {theirName}. If you both say the same, {m.friend ? 'it counts' : m.final ? 'the pot is paid out' : 'the winner goes through'} straight away.</p></div></div>}
+
+        {step === 'clash' && m && <div className="sheet row">
+          <div><h2>A referee will decide</h2>
+            <p>The cup waits for this match. You both send your recording, and the referee decides from those.</p>
+            <ul><li>Only the recordings count. Friends and fans have no vote.</li><li>The referee sees &ldquo;Player 1&rdquo; and &ldquo;Player 2&rdquo;, never your names.</li><li>The recording must start with your code, <b className="code">{m.code}</b>.</li><li>Whoever lied is out of the cup and can be banned.</li></ul></div>
+          <div className="acts"><Proof kind="recording" done={m.recording} sample={!!m.them?.practice} busy={busy} onSend={(b, q) => act(() => api(`matches/${m.id}/proof?kind=${q}`, b))} onWrong={setWrong} /></div>
+          {wrong && <p className="wrong" role="alert">{wrong}</p>}
+        </div>}
+
+        {step === 'referee' && m && <div className="sheet row"><div><h2>A referee is looking at both</h2><p>{m.them?.practice ? 'This is a practice match, so it only takes a moment.' : 'If no referee answers in 30 minutes, the one who sent a recording goes through. If you both did, you play again.'}</p></div></div>}
+
+        {step === 'done' && D && <div className="sheet row">
+          {D.friend ? <div><h2>{won ? `You beat ${theirName}` : beat ? `${theirName} beat you` : end === 'void' ? 'This one does not count' : 'Nobody won'}</h2><p>{end === 'void' ? (D.how === 'late' ? 'One of you never said how it ended.' : 'Your answers were different.') : 'This one was free, so no money moves.'}</p></div>
+            : <div><h2>{paid ? (won ? `You get ${naira(PRIZE)}` : `${theirName} gets ${naira(PRIZE)}`) : through ? `Next: the ${ROUNDS[round + 1].toLowerCase()}` : beat ? 'You are out of the cup' : again?.why === 'referee' ? 'The referee wants a replay' : 'A cup match needs a winner'}</h2>
+              <p>{paid ? `${PLACES} players put in ${naira(POT)}, and GhostPot keeps ${FEE * 100}%.` : through ? (m?.them ? `You are through. The draw has picked ${m.them.name}.` : 'You are through. Your next match starts when the other one is over.') : beat ? `${theirName} goes through to the ${ROUNDS[round + 1].toLowerCase()}.` : again?.why === 'referee' ? 'The recordings did not settle it. Play once more, with a new code.' : 'Play them again as a decider. The winner goes through.'}{why}</p></div>}
+          <div className="acts">
+            {D.friend ? <button className="cut" type="button" onClick={() => fresh(true)}>Call someone out again</button>
+              : again ? <button className="cut" type="button" onClick={seen}>{again.why === 'referee' ? 'Play it again' : 'Play the decider'}</button>
+              : through ? <button className="cut" type="button" onClick={seen}>Play the {ROUNDS[round + 1].toLowerCase()}</button>
+              : <button className="cut" type="button" onClick={() => fresh(false)}>Enter another cup</button>}
+            {!again && !through && <a className="plain" href="/leaderboard" onClick={seen}>See the leaderboard</a>}
+          </div>
+        </div>}
+
+        {now.later.length > 0 && step !== 'done' && filling === null && <ul className="diary">{now.later.map(l => <li key={l.id}><button type="button" onClick={() => { setFinished(''); setOpened(l.id); }}><b>{GAMES[l.game].name}</b> {l.them ? `against ${l.them.name}` : 'with a friend'}{l.playAt ? `, ${clock(l.playAt)}` : ''}{l.asked && !l.asked.mine ? <em>New time</em> : null}</button></li>)}</ul>}
+        </>}
+        <p className="fine">{now && <button type="button" onClick={() => setPurse(true)}>You have {naira(now.balance)}</button>} Test money only. Nothing here is real naira.</p>
+      </div>
+      {purse && <Purse onShut={() => { setPurse(false); refresh(); }} />}
+    </div>
+  );
+}

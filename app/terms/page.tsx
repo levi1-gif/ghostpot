@@ -1,0 +1,14 @@
+import Scene from '../../components/Scene';
+import Terms from '../../components/Terms';
+import { SCENE_OF } from '../../lib/data';
+
+export const metadata = { title: 'Terms and conditions | GhostPot' };
+export default function Page() {
+  const { name, fx, alt } = SCENE_OF['/terms'];
+  return (
+    <main className="app terms">
+      <div className="back"><Scene name={name} fx={fx} alt={alt} now words={<h1 aria-label="Terms and conditions"><span><i>The</i></span> <span><i>terms</i></span></h1>} /></div>
+      <div className="sheet"><Terms /></div>
+    </main>
+  );
+}
