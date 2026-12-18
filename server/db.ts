@@ -10,7 +10,7 @@ async function open(): Promise<Db> {
   const url = process.env.DATABASE_URL;
   if (url) {
     const { default: pg } = await import('pg');
-    pg.types.setTypeParser(20, Number);   // counts and kobo arrive as numbers. Both stay far below the largest safe one
+    pg.types.setTypeParser(20, Number);   // counts and amounts arrive as numbers. Both stay far below the largest safe one
     const pool = new pg.Pool({ connectionString: url, max: 5 });
     pool.on('error', e => console.error('database connection dropped', e.message));
     const ask = (c: { query: (s: string, a?: unknown[]) => Promise<{ rows: unknown[] }> }): Q => async (s, a) => (await c.query(s, a)).rows as never;

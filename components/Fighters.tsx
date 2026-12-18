@@ -1,9 +1,11 @@
 'use client';
 import { useRef, useState } from 'react';
 import { gsap, useGSAP, arrive, PIN } from '../lib/motion';
+import { card, wide } from '../lib/art';
 import { FIGHTERS } from '../lib/data';
 import { PaintedEyes } from './Eyes';
 import { EDGE } from './Ghost';
+import { Cuts, Lines } from './Scene';
 
 export default function Fighters() {
   const el = useRef<HTMLElement>(null), [now, setNow] = useState(0);
@@ -11,35 +13,38 @@ export default function Fighters() {
     const mm = gsap.matchMedia(), q = gsap.utils.selector(el);
     mm.add(PIN, () => {
       el.current!.classList.add('pinned');
-      const cards = q('.card') as HTMLElement[], p = { at: 0 }, stage = q('.stage')[0], flat = arrive(q('[data-deep]')[0], stage, q('header, .who')), last = cards.length - 1;
+      const cards = q('.card') as HTMLElement[], p = { at: 0 }, stage = q('.stage')[0] as HTMLElement, last = cards.length - 1;
+      arrive(q('[data-deep]')[0] as HTMLElement, stage, q('header, .who'));
       const draw = () => {
         const w = cards[0].offsetWidth, gap = w * 1.1;
         gsap.set(q('.far'), { xPercent: -14 * p.at / (cards.length - 1) });   // the scene behind drifts slower than the cards
-        cards.forEach((c, i) => { const n = cards.length, d = ((((i - p.at + n / 2) % n) + n) % n) - n / 2; gsap.set(c, { x: d * gap, y: d * d * w * 0.055, rotation: d * 5.5, scale: 1 - Math.min(Math.abs(d) * 0.08, 0.24), zIndex: 20 - Math.round(Math.abs(d)) }); gsap.set(c.querySelector('.duelist'), { xPercent: gsap.utils.clamp(-5, 5, d * -2.5) }); });
+        cards.forEach((c, i) => { const n = cards.length, d = ((((i - p.at + n / 2) % n) + n) % n) - n / 2; gsap.set(c, { x: d * gap, y: d * d * w * 0.055, rotation: d * 5.5, scale: 1 - Math.min(Math.abs(d) * 0.08, 0.24), zIndex: 20 - Math.round(Math.abs(d)) }); });
       };
       draw();
       // the first and the last fighter each get a moment before anything moves on
       gsap.timeline({ scrollTrigger: { trigger: stage, start: 'top top', end: '+=' + (last + 1.2) * 52 + '%', pin: true, scrub: 0.5, onRefresh: draw } })
         .to(p, { at: last, duration: last, ease: 'none', onUpdate: () => { draw(); setNow(Math.round(p.at)); } }, 0.4).to({}, { duration: 0.8 });
       gsap.from(q('.arc'), { yPercent: 35, rotation: 8, duration: 1.1, ease: 'power3.out', scrollTrigger: { trigger: stage, start: 'top 60%' } });
-      return () => { el.current?.classList.remove('pinned'); flat(); cards.forEach(c => gsap.set([c, c.querySelector('.duelist')], { clearProps: 'transform,zIndex' })); };
+      return () => { el.current?.classList.remove('pinned'); gsap.set(cards, { clearProps: 'transform,zIndex' }); };
     });
   }, { scope: el });
   return (
     <section ref={el} id="characters" className="fighters">
+      <Lines v={[33, 66]} h={[22]} />
       <div className="stage"><div data-deep>
-        <img className="far" src="/art/green-pot.webp" width={1344} height={756} alt="" loading="lazy" />
+        <img className="far" {...wide('green-pot')} width={1344} height={756} alt="" loading="lazy" />
         <header data-ride="0.3"><h2>No two ghosts alike</h2><p>Pick your fighter, then <a className="mend" href="/characters">make it yours</a>. You&rsquo;ll be able to claim it as an NFT later.</p></header>
         <div className="arc" data-ride="0.3">
           {FIGHTERS.map((f, i) => (
             <figure className={i === now ? 'card on' : 'card'} key={f.name} style={{ ['--eye' as string]: f.eye }}>
-              <div className="face" style={{ background: f.ground }}><div className="duelist"><img src={`/art/${f.art}.webp`} width={1024} height={1024} alt="" loading="lazy" />{f.art === 'duelist' && <svg viewBox="0 0 1024 1024" aria-hidden="true"><PaintedEyes /></svg>}</div></div>
+              <div className="face" style={{ background: f.ground }}><div className="duelist"><img {...card(f.art)} width={1024} height={1024} alt="" loading="lazy" />{f.art === 'duelist' && <svg viewBox="0 0 1024 1024" aria-hidden="true"><PaintedEyes /></svg>}</div></div>
               <svg className="neon" viewBox="0 0 100 125" aria-hidden="true"><polygon points={EDGE} /><polygon points={EDGE} /></svg>
               <figcaption>{f.name}</figcaption>
             </figure>
           ))}
         </div>
         <p className="who" data-ride="0.34" aria-hidden="true" style={{ ['--eye' as string]: FIGHTERS[now].eye }}><b key={now}>{FIGHTERS[now].name}</b><span>{FIGHTERS[now].line}</span></p>
+        <Cuts />
       </div></div>
     </section>
   );

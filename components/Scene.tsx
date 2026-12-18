@@ -13,3 +13,15 @@ export default function Scene({ name, alt, fx, words, children, now = false, sof
     </div>
   );
 }
+
+// Hairlines that split a space into cells, in the text colour of wherever they stand. v and h are percentages across and down,
+// and a small cross marks every place where two of them meet. On the landing page they draw themselves (components/Smooth.tsx).
+export const Lines = ({ v = [], h = [], className = '' }: { v?: number[]; h?: number[]; className?: string }) => (
+  <div className={`lines ${className}`} aria-hidden="true">
+    {v.map(x => <i key={x} className="ln v" style={{ left: `${x}%` }} />)}{h.map(y => <i key={y} className="ln h" style={{ top: `${y}%` }} />)}
+    {v.flatMap(x => h.map(y => <i key={`${x} ${y}`} className="cross" style={{ left: `${x}%`, top: `${y}%` }} />))}
+  </div>
+);
+
+// The folder's corners, in the colour behind the painting. See unfold in lib/motion.ts.
+export const Cuts = () => <div className="cuts" aria-hidden="true"><i /><i /><i /></div>;

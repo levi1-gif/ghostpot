@@ -1,106 +1,82 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, ScrollTrigger, useGSAP, folder, mix, opened, MOVE, WIDE, SMALL } from '../lib/motion';
-import { tall, wide } from '../lib/art';
-import { ENTRY, PLACES, naira, type Finish } from '../lib/data';
-import { Mask, PaintedEyes, type Mood } from './Eyes';
-import Slip from './Slip';
+import { gsap, ScrollTrigger, useGSAP, opened, MOVE, SMALL, WIDE } from '../lib/motion';
+import { DECK } from '../lib/deck';
+import { ENTRY, PLACES, coins } from '../lib/data';
+import { BACKS } from '../lib/look';
+import Portrait from './Portrait';
+import Scene, { Lines } from './Scene';
 
-// Masks circling her: start angle, distance, height, size, which way they face.
-const RING: { a: number; r: number; y: number; s: number; flip: number; finish: Finish; eye: string }[] = [
-  { a: 0.2, r: 0.5, y: -0.03, s: 0.18, flip: 1, finish: 'hacker', eye: '#b45cff' },
-  { a: 1.25, r: 0.58, y: 0.03, s: 0.15, flip: -1, finish: 'boss', eye: '#ff5fa8' },
-  { a: 2.3, r: 0.52, y: -0.06, s: 0.18, flip: -1, finish: 'brawler', eye: '#4de8f4' },
-  { a: 3.35, r: 0.5, y: 0.02, s: 0.16, flip: -1, finish: 'wanderer', eye: '#7dff5a' },
-  { a: 4.3, r: 0.58, y: -0.04, s: 0.15, flip: 1, finish: 'king', eye: '#ffb02e' },
-  { a: 5.3, r: 0.54, y: 0.04, s: 0.17, flip: 1, finish: 'striker', eye: '#ff3a2e' }
-];
+// How far a card stands from the middle (in cards) and how big it is, by its place in the fan.
+const FAR = [0, 0.57, 1.04, 1.44, 1.77, 2.05, 2.2], SIZE = [1, 0.86, 0.76, 0.68, 0.62, 0.57, 0.5], N = DECK.length;
+const wrap = (d: number) => ((((d + N / 2) % N) + N) % N) - N / 2;
+const along = (list: number[], d: number) => { const i = Math.min(Math.floor(d), list.length - 2); return list[i] + (list[i + 1] - list[i]) * Math.min(d - i, 1); };
 
+// A fan of ghosts in front of the city, dealing themselves round. As you scroll, the fan closes into the one in the middle
+// and you move into the city.
 export default function Hero() {
-  const el = useRef<HTMLElement>(null), [mood, setMood] = useState<Mood>('calm');
+  const el = useRef<HTMLElement>(null), deal = useRef<(to: number) => void>(() => {}), [front, setFront] = useState(0);
 
   useGSAP(() => {
-    const q = gsap.utils.selector(el), mm = gsap.matchMedia();
-    const stage = q('.stage')[0], win = q('.window')[0], cast = q('.cast')[0], masks = q('.ring') as HTMLElement[];
-    const orbit = { spread: 1, pull: 1, time: 0 };
-
-    const place = () => {
-      const g = cast.offsetWidth, wide = innerWidth > 899 || innerHeight < 501;   // on a wide screen the headline is on the left, so the ring stays clear of it
-      RING.forEach((m, i) => {
-        const a = m.a + orbit.time * 0.16, deep = Math.sin(a), near = (deep + 1) / 2, size = 0.62 + near * 0.55;
-        const c = Math.cos(a), x = c * (c < 0 && wide ? 0.66 : 1) * m.r * g * orbit.spread * orbit.pull, y = (m.y + deep * 0.2 - 0.04) * g + Math.sin(orbit.time * 0.9 + i * 1.7) * g * 0.018;
-        masks[i].style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(Math.sin(orbit.time * 0.5 + i * 2) * 7).toFixed(2)}deg) scale(${(size * m.flip).toFixed(3)},${size.toFixed(3)})`;
-        masks[i].style.zIndex = deep > 0.1 ? '3' : '1';
-        masks[i].style.opacity = (0.55 + near * 0.45).toFixed(2);
+    const q = gsap.utils.selector(el), cards = q('.fan .card') as HTMLElement[], s = { at: 0, open: 1 };
+    const draw = () => {
+      const w = cards[0].offsetWidth;
+      cards.forEach((c, i) => {
+        const d = wrap(i - s.at), a = Math.abs(d);
+        c.style.transform = `translate3d(${(Math.sign(d) * along(FAR, a) * w * s.open).toFixed(1)}px,0,0) scale(${(1 + (along(SIZE, a) - 1) * (0.5 + s.open * 0.5)).toFixed(4)})`;
+        c.style.opacity = String(gsap.utils.clamp(0, 1, N / 2 - a)); c.style.zIndex = String(50 - Math.round(a * 4));
       });
+      setFront(((Math.round(s.at) % N) + N) % N);
     };
-    place();
-
-    mm.add(MOVE, () => {
+    draw();
+    gsap.matchMedia().add({ move: MOVE, small: SMALL, wide: WIDE }, c => {
+      if (!c.conditions!.move) return;
+      const small = !!c.conditions!.small, stage = q('.stage')[0];
       let alive = true;
-      const step = (_: number, dt: number) => { orbit.time += Math.min(dt, 50) / 1000; place(); };
-      const seen = ScrollTrigger.create({ trigger: el.current, start: 'top bottom', end: 'bottom top', onToggle: t => t.isActive ? gsap.ticker.add(step) : gsap.ticker.remove(step) });
-      if (seen.isActive) gsap.ticker.add(step);
-      const intro = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } })
-        .from(q('.duelist'), { yPercent: 8, scale: 1.16, duration: 1.8 }, 0).from(q('.vista'), { scale: 1.25, duration: 2.2 }, 0)
-        .from(orbit, { spread: 2.6, duration: 2.4 }, 0)
-        .from(q('h1 i'), { yPercent: 110, duration: 1.2, stagger: 0.1 }, 0.15)
-        .from(q('.lede p'), { y: 24, autoAlpha: 0, duration: 0.9 }, 0.6)
-        .from(q('.slip'), { y: 120, rotation: 5, autoAlpha: 0, duration: 1.2 }, 0.5);
-      opened.then(() => { if (alive) intro.play(); });
-      return () => { alive = false; gsap.ticker.remove(step); };
-    });
-
-    // scrolling folds the whole scene into a card and uncovers the page behind it
-    const fold = (target: (w: number, h: number) => { x: number; y: number; w: number; h: number }, length: string) => {
-      const p = { t: 0 };
-      const draw = () => {
-        const w = stage.clientWidth, h = stage.clientHeight, card = target(w, h), t = p.t, b = mix({ x: 0, y: 0, w, h }, card, t);
-        win.style.clipPath = t < 0.001 ? 'none' : folder(b, Math.min(1, t * 1.6), Math.sin(t * Math.PI) * 1.1 + t * 0.35);
-        // keep her mask in the middle of the card as it closes in
-        const g = cast.offsetWidth, s = 1 + (Math.max(card.w, card.h * 0.82) * 1.28 / g - 1) * t;
-        const cx = cast.offsetLeft + g * 0.45, cy = cast.offsetTop + g * 0.42;
-        gsap.set(cast, { x: (card.x + card.w * 0.46 - cx) * t, y: (card.y + card.h * 0.47 - cy) * t, scale: s });
-        orbit.pull = 1 + t * 0.06;
-        gsap.set(q('.vista img'), { scale: 1.06 + t * 0.2 });
-      };
       el.current!.classList.add('pinned');
-      gsap.timeline({ scrollTrigger: { trigger: stage, start: 'top top', end: length, pin: true, scrub: 0.6, invalidateOnRefresh: true, onRefresh: draw } })
-        .to(p, { t: 1, duration: 1, ease: 'power2.inOut', onUpdate: draw }, 0)
-        .fromTo(q('h1'), { xPercent: 0, autoAlpha: 1 }, { xPercent: -30, autoAlpha: 0, duration: 0.4, ease: 'power1.in', immediateRender: false }, 0.02)
-        .fromTo(q('.lede'), { y: 0, autoAlpha: 1 }, { y: 50, autoAlpha: 0, duration: 0.25, immediateRender: false }, 0)
-        .fromTo(q('.slipbox'), { y: 0, autoAlpha: 1 }, { y: 160, autoAlpha: 0, duration: 0.35, ease: 'power1.in', immediateRender: false }, 0)
-        .from(q('.about > *'), { y: 70, autoAlpha: 0, duration: 0.45, stagger: 0.1, ease: 'power3.out' }, 0.62)
-        .to({}, { duration: 0.2 });
-      return () => { el.current?.classList.remove('pinned'); win.style.clipPath = ''; gsap.set(cast, { clearProps: 'transform' }); };
-    };
-    mm.add(WIDE, () => fold((w, h) => ({ x: w * 0.53, y: h * 0.1, w: w * 0.4, h: h * 0.72 }), '+=130%'));
-    mm.add(SMALL, () => fold((w, h) => ({ x: w * 0.06, y: h * 0.09, w: w * 0.88, h: h * (w > 600 ? 0.47 : 0.4) }), '+=100%'));
+      const turn = (to: number) => { gsap.to(s, { at: to, duration: 0.9, ease: 'power3.inOut', overwrite: 'auto', onUpdate: draw }); };
+      deal.current = i => { const now = Math.round(s.at); turn(now + wrap(i - now)); };
+
+      const t = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: stage, start: 'top top', end: '+=150%', pin: true, scrub: 0.5, invalidateOnRefresh: true, onRefresh: draw } });
+      t.to(q('h1, .lede > :not(.ln)'), { y: -70, autoAlpha: 0, duration: 0.24, ease: 'power1.in' }, 0).to(q('.opening > .lines .ln, .lede > .ln'), { scale: 0, duration: 0.24, ease: 'power1.in' }, 0)
+        .fromTo(s, { open: 1 }, { open: 0, duration: 0.36, ease: 'power2.inOut', immediateRender: false, onUpdate: draw }, 0.04)
+        .fromTo(q('.cam'), { scale: 1 }, { scale: small ? 1.2 : 1.28, duration: 0.9, ease: 'power1.inOut' }, 0).fromTo(q('.scene > .fg'), { scale: 1, yPercent: 0 }, { scale: 1.45, yPercent: 9, duration: 0.9, ease: 'power1.inOut' }, 0)
+        .fromTo(q('.dim'), { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.36)
+        .to(q('.fan'), { x: () => (small ? 0 : innerWidth * 0.22), y: () => (small ? -innerHeight * 0.12 : -innerHeight * 0.1), rotation: small ? 0 : 3, duration: 0.44, ease: 'power2.inOut' }, 0.36)
+        .from(q('.about .ln.h'), { scaleX: 0, duration: 0.3, stagger: 0.05, ease: 'power2.out' }, 0.64).from(q('.about .ln.v'), { scaleY: 0, duration: 0.3, ease: 'power2.out' }, 0.68).from(q('.about .cross'), { scale: 0, duration: 0.1 }, 0.86)
+        .from(q('.about > :not(.lines)'), { y: 60, autoAlpha: 0, duration: 0.2, stagger: 0.05, ease: 'power3.out' }, 0.72).to({}, { duration: 0.22 });
+
+      // every few seconds the next ghost steps forward, until you start scrolling
+      const next = gsap.delayedCall(2.8, () => { if (t.scrollTrigger!.progress < 0.01 && !document.hidden) turn(Math.round(s.at) + 1); next.restart(true); }).pause();
+      const seen = ScrollTrigger.create({ trigger: el.current, start: 'top bottom', end: 'bottom top', onToggle: v => next.paused(!v.isActive) });
+      const intro = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } })
+        .from(q('.hand'), { yPercent: 60, scale: 0.8, duration: 1.1 }, 0).from(q('.hand'), { autoAlpha: 0, duration: 0.2, ease: 'none' }, 0)
+        .fromTo(s, { open: 0 }, { open: 1, duration: 1.3, onUpdate: draw, immediateRender: false }, 0.15)
+        .from(q('h1 i'), { yPercent: 110, duration: 1, stagger: 0.09 }, 0.1).from(q('.lede > :not(.ln)'), { y: 24, autoAlpha: 0, duration: 0.8, stagger: 0.07 }, 0.35)
+        .from(q('.opening > .lines .ln'), { scaleX: 0, duration: 1.1, ease: 'expo.inOut' }, 0.2).from(q('.lede > .ln'), { scaleY: 0, duration: 0.9, ease: 'expo.inOut' }, 0.4);
+      opened.then(() => { if (alive) { intro.play(); if (seen.isActive) next.paused(false); } });
+      return () => { alive = false; next.kill(); el.current?.classList.remove('pinned'); s.open = 1; draw(); };
+    });
   }, { scope: el });
 
   return (
     <section ref={el} id="mask" className="hero">
-      <div className="stage">
-        <div className="about">
+      <div className="stage"><div className="opening" data-deep>
+        <div className="vista"><Scene name="city" fx={0.56} alt="A city on the water at sunset, with a giant fallen mask in the lagoon" now /><i className="dim" /></div>
+        <Lines h={[100]} />
+        <h1><span><i>Campus cups.</i></span> <span><i>Winner takes</i></span> <span><i>the pot.</i></span></h1>
+        <div className="lede"><i className="ln v" />
+          <p>Free to play. {PLACES} players drop {coins(ENTRY)} each, then play 1v1 on their own phones and consoles until one is left.</p>
+          <div><a className="cut big" href="/play">Enter a cup</a><a className="plain" href="/watch">Watch a match</a></div>
+        </div>
+        <div className="fan" aria-hidden="true"><div className="hand">
+          {DECK.map((l, i) => <div key={i} className={i === front ? 'card near' : 'card'} onClick={() => deal.current(i)}><div className="face" style={{ background: BACKS[l.back].css }}><Portrait look={l} /></div></div>)}
+        </div></div>
+        <div className="about"><Lines v={[56]} h={[0, 100]} />
           <h2>Everyone sees the mask. Only GhostPot knows the name.</h2>
           <p>You sign in with Google and put on a mask. Other players and fans only ever see that. GhostPot keeps the real account private, so anyone who cheats can still be caught.</p>
         </div>
-        <div className="window" data-deep>
-          <div className="vista"><img {...wide('hero-city')} width={1344} height={756} alt="" /></div>
-          <div className="cast">
-            {RING.map((m, i) => <div className="ring" key={i} style={{ width: `${m.s * 100}%` }}><Mask finish={m.finish} eye={m.eye} /></div>)}
-            <div className="duelist">
-              <img {...tall('duelist')} width={1024} height={1024} alt="A fighter in a white ghost mask with glowing red eyes, holding up a red coin" fetchPriority="high" />
-              <svg viewBox="0 0 1024 1024" aria-hidden="true"><PaintedEyes mood={mood} /></svg>
-            </div>
-          </div>
-          <div className="pitch">
-            <h1><span><i>Campus cups.</i></span> <span><i>Winner</i></span> <span><i>gets paid.</i></span></h1>
-            <div className="lede"><p>{PLACES} players pay {naira(ENTRY)} each, then play 1v1 <span className="more">on their own phones and consoles </span>until one is left. The winner takes the pot. Fans can back a side.</p></div>
-            <div className="slipbox"><Slip onMood={setMood} /></div>
-          </div>
-        </div>
-      </div>
+      </div></div>
     </section>
   );
 }

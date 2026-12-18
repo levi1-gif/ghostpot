@@ -1,5 +1,5 @@
 import { FIGHTERS } from '../lib/data';
-import { tall } from '../lib/art';
+import { card, tall } from '../lib/art';
 import { EYES, MOODS, SKINS, bodyArt, type Look } from '../lib/look';
 import { Mask, type Mood } from './Eyes';
 
@@ -9,7 +9,7 @@ export default function Portrait({ look, mood, big = false }: { look: Look; mood
   const skin = SKINS[look.skin].art;
   return (
     <div className="duelist">
-      <img {...tall(bodyArt(look.body).slice(5, -5), big ? undefined : '400px')} width={1024} height={1024} alt="" />
+      <img {...(big ? tall : card)(bodyArt(look.body).slice(5, -5))} width={1024} height={1024} alt="" />
       {skin && <img className="tone" key={skin} src={`/art/${FIGHTERS[look.body].art}-${skin}.webp`} width={1024} height={1024} alt="" />}
       <Mask className="fits" finish={FIGHTERS[look.mask].mask} eye={EYES[look.eye].c} mood={mood ?? MOODS[look.mood]} big={big} />
     </div>

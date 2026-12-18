@@ -4,7 +4,7 @@
 
 Knockout cups for people who play eFootball, EA FC, Mortal Kombat, COD Mobile and Free Fire. Twenty players enter, they play 1v1 until one is left, and the winner takes the pot. Everybody wears a mask: other players only ever see a ghost name and a character.
 
-**This is a portfolio project. The naira is test money, and nobody can pay in or be paid.** Practice ghosts fill empty places so one person can try a whole cup, and they are always marked as practice.
+**It is free.** Everybody starts with 2,000 coins and gets more for free when they run out. Coins cannot be bought, sold or turned into money. Practice ghosts fill empty places so a cup can always start, and they are always marked as practice.
 
 ![The home page](docs/home.jpg)
 
@@ -25,13 +25,13 @@ Open http://localhost:3000. There is nothing else to set up: a small Postgres ru
 
 - Press **Play**, go in as a guest, and enter a cup.
 - Against a practice ghost there is no game to play, so just say how it ended. Say "I won" when they say they won too, and you will see how a disagreement is settled.
-- Open `/owner` to see the owner's page: disagreements to settle, the test money record, and who is behind each mask.
+- Open `/owner` to see the owner's page: disagreements to settle, the coin record, and who is behind each mask.
 
 To put it online, follow [docs/going-online.md](docs/going-online.md).
 
 ## What it does
 
-- **Cups.** The server draws the bracket, runs five rounds and pays the winner's test naira.
+- **Cups.** The server draws the bracket, runs five rounds and gives the winner the pot.
 - **Who won.** Both players answer without seeing the other's answer. From the quarter-finals on, each also needs a score screen. If the answers differ, recordings go to the owner. Nobody can win by getting friends to vote.
 - **Free matches with a friend**, from an invite link.
 - **Pick when to play.** Either player can ask for another time, and it changes once the other agrees.
@@ -47,11 +47,11 @@ Next.js 16, React 19, TypeScript and GSAP, with Postgres behind it. No UI kit, O
 |---|---|
 | `app` | Pages, styles and the HTTP endpoints in `app/api` |
 | `components` | Each screen and its animation |
-| `server` | The rules: cups, matches, money, players |
+| `server` | The rules: cups, matches, coins, players |
 | `lib` | What the pages and the server share |
-| `tests` | 20 tests that play real cups against a real database |
+| `tests` | 20 tests that play real cups against a real database, and one that keeps page styles apart |
 
-The parts I would point to first are in [docs/how-it-works.md](docs/how-it-works.md): a money record that cannot be edited, what happens when forty people rush for three places, and how a cup moves on with no background worker.
+The parts I would point to first are in [docs/how-it-works.md](docs/how-it-works.md): a coin record that cannot be edited, what happens when forty people rush for three places, and how a cup moves on with no background worker.
 
 ```bash
 npm test
@@ -59,6 +59,6 @@ npm test
 
 ## Not included
 
-Real money, on purpose. It would need a licence, age and identity checks, and permission from each game's publisher.
+Real money, on purpose. There is no way to pay in, cash out or win a prize worth money.
 
 GhostPot is not connected to any of the games or companies named here.

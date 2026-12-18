@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { FIGHTERS, GAMES, ROUNDS, SCENE_OF, naira } from '../lib/data';
+import { FIGHTERS, GAMES, ROUNDS, SCENE_OF, coins } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, begin, clock, me, said } from '../lib/me';
 import { pageOf } from '../lib/stream';
@@ -10,7 +10,7 @@ import Scene from './Scene';
 
 const SAYS: Record<Said, string> = { won: 'says they won', lost: 'says they lost', draw: 'says it was a draw' };
 
-// For the owner only: settle fights, see that the money adds up, take a stream down, and find out who is behind a mask when it matters.
+// For the owner only: settle fights, see that the coins add up, take a stream down, and find out who is behind a mask when it matters.
 export default function Owner() {
   const who = me.use(), start = begin.use(), { name, fx, alt } = SCENE_OF['/owner'], [wrong, setWrong] = useState('');
   const known = who !== undefined;
@@ -32,7 +32,7 @@ function Room() {
   useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 10000); return () => clearInterval(t); }, [load]);
   const act = async (work: () => Promise<unknown>) => { setBusy(true); setWrong(''); try { await work(); await load(); } catch (e) { setWrong(said(e)); } finally { setBusy(false); } };
   if (!v) return <div className="sheet door"><p>{wrong || 'Opening.'}</p></div>;
-  const m = v.money, sums: [string, number][] = [['Given out', m.made], ['Players hold', m.players], ['In pots', m.pots], ['Your 10%', m.fees], ['Cashed out', m.bank]];
+  const m = v.money, sums: [string, number][] = [['Given out', m.made], ['Players hold', m.players], ['In pots', m.pots], ['The 10%', m.fees], ...(m.bank ? [['Cashed out before', m.bank] as [string, number]] : [])];
   return (
     <div className="desk">
       {wrong && <p className="wrong" role="alert">{wrong}</p>}
@@ -46,12 +46,12 @@ function Room() {
         </li>)}</ul> : <p>When two real players disagree, both of their recordings wait here for you. If you take longer than 30 minutes, the server decides from who sent one.</p>}
       </section>
 
-      <section className="sheet"><h2>Test money</h2><dl className="sums">{sums.map(([n, x]) => <div key={n}><dt>{n}</dt><dd>{naira(Math.abs(x))}</dd></div>)}</dl><p className={m.off ? 'wrong' : 'right'}>{m.off ? `The record is off by ${naira(m.off)}. Something is wrong.` : 'Every naira is accounted for.'}</p></section>
+      <section className="sheet"><h2>Coins</h2><dl className="sums">{sums.map(([n, x]) => <div key={n}><dt>{n}</dt><dd>{coins(Math.abs(x))}</dd></div>)}</dl><p className={m.off ? 'wrong' : 'right'}>{m.off ? `The record is off by ${coins(m.off)}. Something is wrong.` : 'Every coin is accounted for.'}</p></section>
 
       {v.live.length > 0 && <section className="sheet"><h2>On the Watch page</h2><ul className="people">{v.live.map(l => <li key={l.id}><b>{l.names.join(' and ')}</b><span>{GAMES[l.game].name}</span><span>{l.links.map(s => <a key={s.id} className="plain" href={pageOf(s)} target="_blank" rel="noreferrer">{s.site === 'youtube' ? 'YouTube' : s.id}</a>)}</span><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/matches/${l.id}/stream`, undefined, 'DELETE'))}>Take it down</button></li>)}</ul></section>}
 
       <section className="sheet"><h2>{v.people.length} {v.people.length === 1 ? 'person' : 'people'}</h2><p>Each time you look behind a mask, it is written down.</p>
-        <ul className="people">{v.people.map(p => { const l = fromCode(p.look) ?? ownLook(0); return <li key={p.id}><Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} /><b>{p.name}</b><span>{p.won} won, {p.lost} lost</span><span>{naira(p.balance)}</span>
+        <ul className="people">{v.people.map(p => { const l = fromCode(p.look) ?? ownLook(0); return <li key={p.id}><Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} /><b>{p.name}</b><span>{p.won} won, {p.lost} lost</span><span>{coins(p.balance)}</span>
           {p.kind === 'guest' ? <span>Guest</span> : real[p.id] ? <span className="real">{real[p.id]}</span> : <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { const r = await api<{ email: string; name: string | null }>(`owner/people/${p.id}`, {}); setReal(o => ({ ...o, [p.id]: `${r.name ?? 'No name'}, ${r.email}` })); })}>Show who this is</button>}</li>; })}</ul></section>
     </div>
   );

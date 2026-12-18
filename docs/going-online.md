@@ -1,6 +1,6 @@
 # Putting GhostPot online
 
-All three services have a free plan that is enough for a portfolio. You make the accounts and copy the keys yourself. Never put a key in the code, in a chat or in a screenshot.
+All three services have a free plan that is enough to start with. You make the accounts and copy the keys yourself. Never put a key in the code, in a chat or in a screenshot.
 
 Buttons may have moved or been renamed since this was written. Look for the closest match.
 

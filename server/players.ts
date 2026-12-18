@@ -3,7 +3,8 @@ import { LAST, LONGEST, NAME, ghostName, isGhostName, tidy } from '../lib/names.
 import { fromCode } from '../lib/look.ts';
 import { DAY, MINUTE, now } from './clock.ts';
 import type { Q } from './db.ts';
-import { START, move, player as purse } from './money.ts';
+import { START } from '../lib/data.ts';
+import { move, player as purse } from './money.ts';
 import { Stop } from './stop.ts';
 
 export type Who = { id: string; kind: 'google' | 'guest' | 'practice'; name: string; look: string; owner: boolean };

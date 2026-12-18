@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { gsap, useGSAP, travel, MOVE } from '../lib/motion';
-import { DAYS, ENTRY, FIGHTERS, GAMES, PLACES, PRIZE, SCENE_OF, dayIn, naira } from '../lib/data';
+import { DAYS, ENTRY, FIGHTERS, GAMES, PLACES, PRIZE, SCENE_OF, coins, dayIn } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, clock, cups, me, next, pick, said, useCups, type Me } from '../lib/me';
 import type { InviteView, WaitingRow } from '../lib/views';
@@ -101,10 +101,10 @@ function Room({ who }: { who: Me }) {
         {open && them && <div className="sheet">
           <div className="duo"><Ghost className="mine" look={who.look} name={who.name} sub="You" lit mood="angry" /><b className="versus" aria-hidden="true">VS</b><Ghost className="theirs" look={face(them.look)} name={them.name} sub={them.sub} lit mood="angry" /></div>
           <div className="deal">
-            {'invite' in open ? <><h2>{them.name} wants {GAMES[open.invite.game].name}</h2><p>{open.invite.playAt ? `You would play ${clock(open.invite.playAt)}. ` : ''}{GAMES[open.invite.game].rule} This is a free match between the two of you, so there is nothing to pay.</p></>
-              : <><h2>{them.name} is in the {GAMES[open.at.game].name} cup</h2><p>{DAYS[open.at.day]}, with {PLACES - open.at.taken} of {PLACES} places left. You pay {naira(ENTRY)} in test money to enter, and the winner gets {naira(PRIZE)}.</p><p>The draw decides who you meet, so nobody can pick an easy match.</p></>}
+            {'invite' in open ? <><h2>{them.name} wants {GAMES[open.invite.game].name}</h2><p>{open.invite.playAt ? `You would play ${clock(open.invite.playAt)}. ` : ''}{GAMES[open.invite.game].rule} This is a free match between the two of you, so it costs no coins.</p></>
+              : <><h2>{them.name} is in the {GAMES[open.at.game].name} cup</h2><p>{DAYS[open.at.day]}, with {PLACES - open.at.taken} of {PLACES} places left. You drop {coins(ENTRY)} to enter, and the winner takes {coins(PRIZE)}.</p><p>The draw decides who you meet, so nobody can pick an easy match.</p></>}
             {wrong && <p className="wrong" role="alert">{wrong}</p>}
-            <div className="acts"><button className="cut" type="button" disabled={busy} onClick={take}>{'invite' in open ? 'Play for free' : `Enter for ${naira(ENTRY)}`}</button><button className="plain" type="button" onClick={shut}>Not this one</button></div>
+            <div className="acts"><button className="cut" type="button" disabled={busy} onClick={take}>{'invite' in open ? 'Play for free' : `Enter for ${coins(ENTRY)}`}</button><button className="plain" type="button" onClick={shut}>Not this one</button></div>
           </div>
         </div>}
       </dialog>

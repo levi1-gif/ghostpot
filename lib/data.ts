@@ -14,14 +14,17 @@ export const ARENAS: { art: string; layers: string[]; at: string; flip?: boolean
   { art: 'city', layers: ['bg', 'mid', 'fg'], at: '30%', ground: '#e5bd68', who: 3 },
   { art: 'green-pot', layers: [''], at: '60%', flip: true, ground: '#7fced6', who: 2 }
 ];
-// A cup: 20 players pay to get in, they knock each other out in 1v1 matches, and the last one standing takes the pot. GhostPot keeps FEE of it.
+// A cup: 20 players drop free coins in the pot, they knock each other out in 1v1 matches, and the last one standing takes the pot. GhostPot keeps FEE of it.
 // Change the entry, the places or the fee here and every page follows.
-export const ENTRY = 5000;
+export const ENTRY = 500;
 export const PLACES = 20;
 export const FEE = 0.1;
 export const POT = ENTRY * PLACES;
 export const PRIZE = POT * (1 - FEE);
-export const naira = (n: number) => '\u20a6' + Math.round(n).toLocaleString('en-US');
+// Coins are free. Nobody can buy them, and they cannot be turned into money
+export const START = 2000;   // what every new player gets, and gets again when they run out
+export const amount = (n: number) => Math.round(n).toLocaleString('en-US');
+export const coins = (n: number) => amount(n) + ' coins';
 export const DAYS = ['Tonight', 'Friday', 'Saturday'];
 // the same words in the middle of a sentence
 export const dayIn = (n: number) => (n ? DAYS[n] : 'tonight');
@@ -61,15 +64,15 @@ export const RANKS: { name: string; look: string; g: [number, number][] }[] = [
 export const ranked = (game: number) => RANKS.map(r => { const g = game < 0 ? r.g : [r.g[game]]; return { name: r.name, look: r.look, won: g.reduce((n, x) => n + x[0], 0), lost: g.reduce((n, x) => n + x[1], 0) }; }).sort((a, b) => b.won - a.won || a.lost - b.lost);
 // The trailer for the Watch page, for when nobody is live. Put the film in public/video and write its address here, like '/video/trailer.mp4'
 export const TRAILER = '';
-// The pages, each with the mask that stands for it in the menu.
-export const PAGES: { name: string; href: string; says: string; mask: Finish; eye: string }[] = [
-  { name: 'Home', href: '/', says: 'Back to the start', mask: 'bone', eye: '#ff3048' },
-  { name: 'Play', href: '/play', says: 'Enter a cup', mask: 'brawler', eye: '#4de8f4' },
-  { name: 'Join', href: '/join', says: 'See who is waiting', mask: 'boss', eye: '#ff5fa8' },
-  { name: 'Watch', href: '/watch', says: 'See a match live', mask: 'striker', eye: '#ff3a2e' },
-  { name: 'Characters', href: '/characters', says: 'Choose your ghost', mask: 'wanderer', eye: '#7dff5a' },
-  { name: 'Leaderboard', href: '/leaderboard', says: 'See who is on top', mask: 'king', eye: '#ffb02e' },
-  { name: 'Rules', href: '/rules', says: 'How a match is judged', mask: 'hacker', eye: '#b45cff' }
+// The pages, with the words the menu and the footer use for them.
+export const PAGES: { name: string; href: string }[] = [
+  { name: 'Home', href: '/' },
+  { name: 'Play', href: '/play' },
+  { name: 'Cups', href: '/join' },
+  { name: 'Watch', href: '/watch' },
+  { name: 'Ranks', href: '/leaderboard' },
+  { name: 'Characters', href: '/characters' },
+  { name: 'Rules', href: '/rules' }
 ];
 
 // Which painted scene stands behind each page.

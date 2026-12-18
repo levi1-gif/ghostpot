@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { DAYS, ENTRY, FEE, GAMES, PLACES, POT, PRIZE, ROUNDS, naira } from '../lib/data.ts';
+import { DAYS, ENTRY, FEE, GAMES, PLACES, POT, PRIZE, ROUNDS, coins } from '../lib/data.ts';
 import { DAY, HOUR, MINUTE, SECOND, now } from './clock.ts';
 import type { Q } from './db.ts';
 import { balance, cup as pot, move, player as purse } from './money.ts';
@@ -77,7 +77,7 @@ export async function enter(q: Q, id: string, me: string) {
   await free(q, me);
   const taken = (await q<{ n: number }>('select count(*)::int as n from seats where cup_id = $1', [id]))[0].n;
   if (c.status !== 'open' || taken >= PLACES) throw new Stop(409, 'full', 'That cup has just filled up. Pick another one.');
-  if (await balance(q, purse(me)) < ENTRY) throw new Stop(402, 'broke', `You need ${naira(ENTRY)} in test naira to enter. Top up first.`);
+  if (await balance(q, purse(me)) < ENTRY) throw new Stop(402, 'broke', `You need ${coins(ENTRY)} to enter. Get more first, they are free.`);
   const [seat] = await q<{ id: string }>('insert into seats (cup_id, player_id, at) values ($1, $2, $3) returning id', [id, me, now()]);
   await move(q, `entry:${seat.id}`, 'entry', id, [[purse(me), -ENTRY], [pot(id), ENTRY]]);
   await note(q, 'entered', id, null, me);
@@ -213,7 +213,7 @@ export class Table {
     if (this.champion) {
       const w = this.champion;
       await q(`update cups set status = 'won', winner = $2, won_at = $3 where id = $1`, [cup.id, w, this.t]); cup.status = 'won'; cup.winner = w;
-      // a practice ghost cannot keep money, so its prize goes back where test naira comes from
+      // a practice ghost cannot keep coins, so its prize goes back where coins come from
       await move(q, `prize:${cup.id}`, 'prize', cup.id, [[pot(cup.id), -POT], [this.practice(w) ? 'mint' : purse(w), PRIZE], ['house', POT * FEE]]);
       await note(q, 'won', cup.id, null, w);
     }

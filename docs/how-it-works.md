@@ -4,11 +4,11 @@ The browser shows things and asks for things. It is never trusted to say who won
 
 ## Money
 
-Amounts are whole kobo. Every movement is a transfer with two or more lines that add up to zero, so money can move but never appear or vanish. The database itself refuses to change or delete a line. A player's balance is the sum of their lines.
+Amounts are whole units, a thousand to a coin. Every movement is a transfer with two or more lines that add up to zero, so coins can move but never appear or vanish. The database itself refuses to change or delete a line. A player's balance is the sum of their lines.
 
 Each transfer has a key, such as "this player's entry to this cup", so the same thing can never be charged twice, even with two tabs open.
 
-A cup takes ₦5,000 from 20 players. ₦90,000 goes to the winner and ₦10,000 (10%) to GhostPot. It is all test money.
+A cup takes 500 coins from 20 players. 9,000 go to the winner and 1,000 (10%) leave the game. Coins are free, and nothing turns them into money.
 
 ## Rushes
 
@@ -52,5 +52,5 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 | `POST /api/friendlies`, `GET` and `POST /api/friendlies/:invite` | Make, look at and accept an invite |
 | `POST /api/matches/:id/claim`, `/proof`, `/time`, `/stream`, `/quit` | Answer, send proof, change the time, go live, cancel |
 | `GET /api/watch`, `GET /api/ranks` | Live matches, and the leaderboard |
-| `GET /api/wallet`, `POST /api/wallet/topup`, `/withdraw` | Test naira. A withdrawal sends nothing anywhere |
+| `GET /api/wallet`, `POST /api/wallet/topup` | Your coins, and more of them for free when you run out |
 | `GET /api/owner` and the calls under it | Owner only |

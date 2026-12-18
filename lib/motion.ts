@@ -20,56 +20,29 @@ export const land = (id: string) => {
   return el ? (s ? s.offset(el, 'top top') : el.getBoundingClientRect().top + scrollY) + parseFloat(getComputedStyle(el).paddingTop) : 0;
 };
 
-export function go(id: string) {
-  const smoother = ScrollSmoother.get(), held = ScrollTrigger.getById(id.slice(1));
-  // a section whose content slides in while you scroll: go to where it has arrived, and see it happen on the way
-  if (held) { const y = held.start + (held.end - held.start) * 0.9; if (smoother) smoother.scrollTo(y, true); else scrollTo({ top: y, behavior: 'smooth' }); return; }
-  if (smoother) smoother.scrollTo(land(id), true);
-  else scrollTo({ top: land(id), behavior: matchMedia(MOVE).matches ? 'smooth' : 'auto' });
+export const top = () => { const s = ScrollSmoother.get(); if (s) s.scrollTo(0, true); else scrollTo({ top: 0, behavior: matchMedia(MOVE).matches ? 'smooth' : 'auto' }); };
+
+// A painting opens from a small leaning folder until it fills the screen. Nothing is ever cut to shape, because recutting a
+// picture this big on every frame is what made scrolling stutter. The painting is only moved, turned and scaled, and three small
+// pieces in the colour behind it (Cuts in components/Scene.tsx) sit on its corners and slide away as it opens.
+// shut plays it the other way: the open painting folds up.
+export function unfold(el: Element, { small = 0.6, lean = -4, ease = 'power1.inOut', shut = false } = {}) {
+  const t = gsap.timeline(), cuts = el.querySelector(':scope > .cuts');
+  const go = (what: Element, folded: gsap.TweenVars, open: gsap.TweenVars, how: gsap.TweenVars) => t.fromTo(what, shut ? open : folded, { ...(shut ? folded : open), ...how }, shut ? 0 : 1 - (how.duration as number));
+  go(el, { scale: small, rotation: lean }, { scale: 1, rotation: 0 }, { duration: 1, ease });
+  if (cuts) {
+    gsap.set(cuts, { visibility: 'visible' });
+    const [step, corner, side] = cuts.children, how = { duration: 0.5, ease: shut ? 'power1.out' : 'power1.in' };
+    go(step, { yPercent: 0 }, { yPercent: -110 }, how); go(corner, { xPercent: 0, yPercent: 0 }, { xPercent: 110, yPercent: 110 }, how); go(side, { xPercent: 0 }, { xPercent: -110 }, how);
+  }
+  return t;
 }
 
-type P = [number, number];
-type Box = { x: number; y: number; w: number; h: number };
-
-// The GhostPot card: a folder shape with a stepped top, a cut corner and rounded turns.
-// t 0 is a plain rectangle, t 1 is the full shape. lean tips it in perspective.
-export function folder(b: Box, t: number, lean = 0) {
-  const n = Math.min(b.w, b.h) * 0.09 * t, r = Math.min(b.w, b.h) * 0.045 * t;
-  const pts: P[] = [[0, 0], [b.w * 0.56, 0], [b.w * 0.56 + n, n], [b.w, n], [b.w, b.h - n * 1.5], [b.w - n * 1.5, b.h], [n * 0.6, b.h], [n * 0.6, b.h * 0.7], [0, b.h * 0.7 - n * 0.6]];
-  const tip = ([x, y]: P): P => [b.x + x + lean * b.w * 0.07 * (y / (b.h || 1) - 0.5), b.y + y + lean * b.h * 0.1 * (x / (b.w || 1) - 0.5)];
-  return rounded(pts.map(tip), r);
-}
-
-// A leaning four-sided window. t 0 is fully tipped, t 1 is a plain rectangle.
-export function tipped(b: Box, t: number) {
-  const k = 1 - t, q: P[] = [[b.x + b.w * 0.04 * k, b.y], [b.x + b.w * (1 - 0.1 * k), b.y + b.h * 0.12 * k], [b.x + b.w, b.y + b.h * (1 - 0.05 * k)], [b.x + b.w * 0.02 * k, b.y + b.h]];
-  return rounded(q, 14 * k);
-}
-
-function rounded(p: P[], r: number) {
-  let d = '';
-  p.forEach((c, i) => {
-    const a = p[(i + p.length - 1) % p.length], z = p[(i + 1) % p.length];
-    const to = (o: P): P => { const l = Math.hypot(o[0] - c[0], o[1] - c[1]) || 1, m = Math.min(r, l / 2); return [c[0] + ((o[0] - c[0]) / l) * m, c[1] + ((o[1] - c[1]) / l) * m]; };
-    const s = to(a), e = to(z);
-    d += `${i ? 'L' : 'M'}${s[0].toFixed(1)} ${s[1].toFixed(1)}Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${e[0].toFixed(1)} ${e[1].toFixed(1)}`;
-  });
-  return `path("${d}Z")`;
-}
-
-export const mix = (a: Box, b: Box, t: number): Box => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
-
-// A painting arrives on plain colour as a small leaning card, and opens until it fills the screen just as it reaches the top.
-// hold is the part that gets pinned, box is the part that gets cut to shape. The words wait until the card is open, so they are never cut in half.
+// A painting arrives on plain colour as a folder, and has opened by the time it reaches the top.
+// hold is the part that gets pinned, box is the part that opens. The words wait until it is open.
 export function arrive(box: HTMLElement, hold: HTMLElement = box, words: gsap.TweenTarget = null) {
-  const p = { t: 0 }, draw = () => {
-    const w = box.clientWidth, h = box.clientHeight, k = 1 - p.t;
-    box.style.clipPath = k < 0.001 ? 'none' : folder(mix({ x: 0, y: 0, w, h }, { x: w * 0.14, y: h * 0.12, w: w * 0.72, h: h * 0.7 }, k), k, k * 0.6);
-  };
-  draw();
-  gsap.to(p, { t: 1, ease: 'power1.inOut', onUpdate: draw, scrollTrigger: { trigger: hold, start: 'top 85%', end: 'top 8%', scrub: 0.4, onRefresh: draw } });
+  gsap.timeline({ scrollTrigger: { trigger: hold, start: 'top 88%', end: 'top 4%', scrub: 0.4 } }).add(unfold(box)).fromTo(box, { y: () => innerHeight * 0.1 }, { y: 0, duration: 1, ease: 'none' }, 0);
   if (words) gsap.from(words, { autoAlpha: 0, duration: 0.45, ease: 'power2.out', scrollTrigger: { trigger: hold, start: 'top 24%', toggleActions: 'play none none reverse' } });
-  return () => { box.style.clipPath = ''; };
 }
 export { gsap, ScrollTrigger, ScrollSmoother, useGSAP };
 

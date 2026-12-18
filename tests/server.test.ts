@@ -1,13 +1,13 @@
 // Run with: npm test. It uses a throwaway database in memory, or a real Postgres when DATABASE_URL is set.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { ENTRY, FEE, PLACES, POT, PRIZE, PROOF_FROM } from '../lib/data.ts';
+import { ENTRY, FEE, PLACES, POT, PRIZE, PROOF_FROM, START } from '../lib/data.ts';
 import { readLink } from '../lib/stream.ts';
 import { DAY, HOUR, MINUTE, SECOND, jump, now } from '../server/clock.ts';
 import { FINAL, enter, fill, leave, openCups, refresh, skip, startOf, type Match } from '../server/cups.ts';
 import { db, shut, type Db } from '../server/db.ts';
 import { accept, challenge, claim, goLive, prove, quit, rule, setTime } from '../server/matches.ts';
-import { START, balance, cashOut, cup as pot, move, player as purse, topUp } from '../server/money.ts';
+import { balance, cup as pot, move, player as purse, topUp } from '../server/money.ts';
 import { goodName, guest, inside, signIn, whoIs, type Who } from '../server/players.ts';
 import { cupsNow, inviteOf, ownerRoom, playOf, ranks, unmask, wallet, watch } from '../server/views.ts';
 
@@ -140,16 +140,19 @@ test('leaving gives the money back, until the cup is full', async () => {
   await d.tx(q => fill(q, id, me.id)); await assert.rejects(d.tx(q => leave(q, id, me.id)), no('started'));
 });
 
-test('two tabs cannot enter two cups or spend the same money twice', async () => {
+// takes everything a player has, so they have to ask for more
+const broke = async (id: string) => { const all = await money(id); await d.tx(q => move(q, `test:${id}`, 'test', null, [[purse(id), -all], ['mint', all]])); };
+
+test('two tabs cannot enter two cups or spend the same coins twice', async () => {
   const me = await ghost(), [a, b] = [await cup(0, 1), await cup(3, 1)], got = await Promise.allSettled([a, b, a, b].map(id => d.tx(q => enter(q, id, me.id))));
   assert.equal(got.filter(r => r.status === 'fulfilled').length, 1); assert.equal(await money(me.id), START - ENTRY);
-  const out = await Promise.allSettled([1, 2, 3].map(() => d.tx(q => cashOut(q, me.id)))); assert.equal(out.filter(r => r.status === 'fulfilled').length, 1); assert.equal(await money(me.id), 0);
+  await broke(me.id);
   const up = await Promise.allSettled([1, 2, 3].map(() => d.tx(q => topUp(q, me.id)))); assert.equal(up.filter(r => r.status === 'fulfilled').length, 1); assert.equal(await money(me.id), START);
   assert.equal((await wallet(d.q, me)).lines.length, 4);
 });
 
-test('no test naira, no entry', async () => {
-  const me = await ghost(), id = await cup(1, 2); await d.tx(q => cashOut(q, me.id)); await assert.rejects(d.tx(q => enter(q, id, me.id)), no('broke'));
+test('no coins, no entry', async () => {
+  const me = await ghost(), id = await cup(1, 2); await broke(me.id); await assert.rejects(d.tx(q => enter(q, id, me.id)), no('broke'));
 });
 
 test('skipping to the final only works alone, and says nothing on the leaderboard', async () => {
@@ -197,7 +200,7 @@ test('players pick when to play', async () => {
 test('streaming: only real accounts go live, and only with a link we can show', async () => {
   assert.deepEqual(readLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3'), { site: 'youtube', id: 'dQw4w9WgXcQ' }); assert.deepEqual(readLink('youtube.com/live/dQw4w9WgXcQ?si=x'), { site: 'youtube', id: 'dQw4w9WgXcQ' }); assert.deepEqual(readLink('twitch.tv/Some_Ghost'), { site: 'twitch', id: 'some_ghost' });
   for (const bad of ['https://evil.com/watch?v=dQw4w9WgXcQ', 'https://youtube.com.evil.com/live/dQw4w9WgXcQ', 'https://youtube.com/@me', 'https://twitch.tv/videos/123', 'javascript:alert(1)', '', 'twitch.tv/a"><b>']) assert.equal(readLink(bad), null, bad);
-  const g = await ghost(), me = await google(), id = await bare(4, 1); for (const p of [g, me]) await d.tx(q => enter(q, id, p.id)); await d.tx(q => fill(q, id, me.id));
+  const g = await ghost(), me = await google(), id = await bare(4); for (const p of [g, me]) await d.tx(q => enter(q, id, p.id)); await d.tx(q => fill(q, id, me.id));
   const mine = (await playOf(d, me)).match!, theirs = (await playOf(d, g)).match!;
   await assert.rejects(goLive(d.tx, theirs.id, g, 'twitch.tv/some_ghost'), no('guest')); await assert.rejects(goLive(d.tx, mine.id, me, 'https://example.com'), no('link'));
   await goLive(d.tx, mine.id, me, 'twitch.tv/some_ghost'); let w = await watch(d, null); assert.equal(w.shows.length, 1); assert.equal(w.shows[0].live, true); assert.ok(w.cups.length === 15);
@@ -217,7 +220,7 @@ test('Tonight is never in the past, and Friday and Saturday are the next ones', 
   for (let h = 0; h < 24 * 8; h++) { const at = new Date(Date.UTC(2026, 11, 14, h)); const [t, f, s] = [0, 1, 2].map(x => startOf(x, at)); assert.ok(t.getTime() - at.getTime() >= HOUR && t.getTime() - at.getTime() <= DAY + HOUR); assert.equal(f.getUTCDay(), 5); assert.equal(s.getUTCDay(), 6); for (const x of [f, s]) assert.ok(x > at && x.getTime() - at.getTime() <= 8 * DAY); }
 });
 
-test('after all of that, every kobo is still accounted for', async () => {
+test('after all of that, every coin is still accounted for', async () => {
   const { money: m } = await ownerRoom(d.q); assert.equal(m.off, 0); assert.equal(m.made, m.fees + m.pots + m.players + m.bank);
   const [bad] = await d.q<{ n: number }>("select count(*)::int as n from (select account from lines where account <> 'mint' group by account having sum(amount) < 0) x"); assert.equal(bad.n, 0, 'nobody is below zero');
 });

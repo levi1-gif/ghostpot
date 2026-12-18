@@ -4,7 +4,7 @@ import { ENTRY } from '../lib/data.ts';
 import { DAY, now } from './clock.ts';
 import { FINAL, cupOf, friendliesOf, isOn, openCups, refresh, refreshFriendly, type Match } from './cups.ts';
 import type { Db, Q } from './db.ts';
-import { balance, history, player as purse } from './money.ts';
+import { UNIT, balance, history, player as purse } from './money.ts';
 import type { Who } from './players.ts';
 import { Stop } from './stop.ts';
 
@@ -84,7 +84,7 @@ export async function ranks(q: Q, game: number, me: Who | null): Promise<RanksVi
 
 export async function wallet(q: Q, me: Who): Promise<WalletView> {
   const b = await balance(q, purse(me.id));
-  return { balance: b, canTopUp: b < ENTRY, lines: (await history(q, purse(me.id))).map(l => ({ ...l, naira: Number(l.naira), at: l.at.toISOString() })) };
+  return { balance: b, canTopUp: b < ENTRY, lines: (await history(q, purse(me.id))).map(l => ({ ...l, coins: Number(l.coins), at: l.at.toISOString() })) };
 }
 
 export async function watch(db: Db, me: Who | null): Promise<WatchView> {
@@ -108,12 +108,12 @@ export async function ownerRoom(q: Q): Promise<OwnerView> {
     `select m.id, m.game, m.round, m.code, m.said_a, m.said_b, m.disputed_at, m.again, (select json_agg(json_build_object('id', p.id, 'side', case when p.player_id = m.a then 'a' else 'b' end, 'kind', p.kind, 'link', p.link) order by p.kind desc) from proofs p where p.match_id = m.id and p.again = m.again) as proofs
      from matches m join players a on a.id = m.a join players b on b.id = m.b where m.status = 'disputed' and a.kind <> 'practice' and b.kind <> 'practice' order by m.disputed_at`);
   const [m] = await q(`select (-coalesce(sum(amount) filter (where account = 'mint'), 0))::bigint as made, coalesce(sum(amount) filter (where account = 'house'), 0)::bigint as fees, coalesce(sum(amount) filter (where account like 'cup:%'), 0)::bigint as pots, coalesce(sum(amount) filter (where account like 'player:%'), 0)::bigint as players, coalesce(sum(amount) filter (where account = 'bank'), 0)::bigint as bank, coalesce(sum(amount), 0)::bigint as off from lines`);
-  const people = await q(`select p.id, p.name, p.look, p.kind, p.created_at, ${RECORD}, coalesce((select sum(amount) from lines where account = 'player:' || p.id), 0)::bigint as kobo from players p where p.kind <> 'practice' order by p.created_at desc limit 100`);
+  const people = await q(`select p.id, p.name, p.look, p.kind, p.created_at, ${RECORD}, coalesce((select sum(amount) from lines where account = 'player:' || p.id), 0)::bigint as held from players p where p.kind <> 'practice' order by p.created_at desc limit 100`);
   const live = await q('select m.id, m.game, m.stream_a, m.stream_b, a.name as an, b.name as bn from matches m join players a on a.id = m.a join players b on b.id = m.b where m.stream_a is not null or m.stream_b is not null order by m.ready_at desc limit 20');
   return {
     fights: fights.map(f => ({ id: f.id, game: f.game, round: f.round, code: f.code, a: f.said_a, b: f.said_b, again: f.again, since: f.disputed_at.toISOString(), proofs: f.proofs ?? [] })),
-    money: { made: m.made / 100, fees: m.fees / 100, pots: m.pots / 100, players: m.players / 100, bank: m.bank / 100, off: m.off / 100 },
-    people: people.map(p => ({ id: p.id, name: p.name, look: p.look, kind: p.kind, since: p.created_at.toISOString(), won: p.won, lost: p.lost, balance: p.kobo / 100 })),
+    money: { made: m.made / UNIT, fees: m.fees / UNIT, pots: m.pots / UNIT, players: m.players / UNIT, bank: m.bank / UNIT, off: m.off / UNIT },
+    people: people.map(p => ({ id: p.id, name: p.name, look: p.look, kind: p.kind, since: p.created_at.toISOString(), won: p.won, lost: p.lost, balance: p.held / UNIT })),
     live: live.map(l => ({ id: l.id, game: l.game, names: [l.an, l.bn], links: [l.stream_a, l.stream_b].map(unkeep).filter(x => x !== null) }))
   };
 }

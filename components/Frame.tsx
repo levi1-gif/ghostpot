@@ -1,26 +1,25 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { gsap, useGSAP, go, opened, MOVE } from '../lib/motion';
+import { gsap, useGSAP, opened, top, MOVE } from '../lib/motion';
 import { FIGHTERS, PAGES } from '../lib/data';
-import { EYES } from '../lib/look';
+import { DECK } from '../lib/deck';
+import { BACKS, EYES } from '../lib/look';
 import { me } from '../lib/me';
-import { Eyes, Mask, Wordmark } from './Eyes';
+import { Mask, Wordmark } from './Eyes';
+import Portrait from './Portrait';
 
-const LEFT = [['Games', '#games'], ['Match', '#match']], RIGHT = [['Fans', '#fans'], ['Characters', '#characters']];
-
-// What stays on screen on every page: the name, the game dock and the mask ring menu.
-// It also runs the wandering eyes and the blinking.
+// The frame around every page: thin lines, a menu button, the name, and Play in the corner. Nothing is filled in, so the page shows
+// through. The menu opens the pages as a list of big names. This also runs the wandering eyes and the blinking.
 export default function Frame() {
-  const path = usePathname(), home = path === '/';
-  const el = useRef<HTMLDivElement>(null), menu = useRef<HTMLDialogElement>(null);
-  const [here, setHere] = useState(''), [near, setNear] = useState(-1), who = me.use();
+  const path = usePathname(), home = path === '/', bar = useRef<HTMLElement>(null), menu = useRef<HTMLDialogElement>(null), who = me.use();
+  const now = Math.max(PAGES.findIndex(p => p.href === path), 0), [at, setAt] = useState<number | null>(null);   // the page being pointed at, null while the menu is shut
 
   useGSAP(() => {
-    const root = document.documentElement, mm = gsap.matchMedia();
-    const at = { x: 0, y: 0 }, put = () => { root.style.setProperty('--lx', at.x.toFixed(3)); root.style.setProperty('--ly', at.y.toFixed(3)); };
+    const root = document.documentElement;
+    const at = { x: 0, y: 0 }, put = () => { root.style.setProperty('--lx', at.x.toFixed(2)); root.style.setProperty('--ly', at.y.toFixed(2)); };
     const x = gsap.quickTo(at, 'x', { duration: 0.5, ease: 'power3', onUpdate: put }), y = gsap.quickTo(at, 'y', { duration: 0.5, ease: 'power3', onUpdate: put });
-    mm.add(MOVE, () => {
+    gsap.matchMedia().add(MOVE, () => {
       const look = (e: PointerEvent) => { if (e.pointerType === 'mouse') { x((e.clientX / innerWidth - 0.5) * 2); y((e.clientY / innerHeight - 0.5) * 2); } };
       addEventListener('pointermove', look, { passive: true });
       // with no mouse to follow, the eyes look around on their own
@@ -28,55 +27,63 @@ export default function Frame() {
       // every ghost on the page blinks now and then
       const blink = gsap.timeline({ repeat: -1, repeatDelay: 4.2 }).call(() => root.classList.add('blink'), [], 1).call(() => root.classList.remove('blink'), [], 1.6);
       if (home) {
-        const rise = gsap.from('.dock', { yPercent: 180, duration: 1.1, ease: 'expo.out', paused: true });
-        opened.then(() => rise.play());
+        // the lines draw themselves as the loader clears
+        const q = gsap.utils.selector(bar), draw = gsap.timeline({ paused: true, defaults: { duration: 1.1, ease: 'expo.inOut' } }).from(q('.ln.h'), { scaleX: 0 }, 0).from(q('.ln.v'), { scaleY: 0 }, 0.1).from(q('.more, .home, .go, .you'), { autoAlpha: 0, y: -14, duration: 0.6, stagger: 0.06, ease: 'power3.out' }, 0.35);
+        opened.then(() => draw.play());
       }
       return () => { removeEventListener('pointermove', look); wander?.kill(); blink.kill(); root.classList.remove('blink'); };
     });
   });
 
-  // the landing page says which section is on screen
-  useEffect(() => {
-    const at = (e: Event) => setHere((e as CustomEvent<string>).detail);
-    setHere(''); addEventListener('gp-here', at);
-    return () => removeEventListener('gp-here', at);
-  }, [path]);
+  // The frame has no ground of its own, so it takes the text colour of whatever is under the menu button: white on a painting, ink on plain colour.
+  // Away from the landing page it also makes room: once you scroll the name goes, and on a phone the whole bar hides on the way down.
+  useGSAP(() => {
+    const el = bar.current!; let last = 0, was = scrollY;
+    const see = (t: number) => {
+      if (t - last < 0.14 || document.hidden) return; last = t;
+      const b = el.querySelector('.more')!.getBoundingClientRect(), y = scrollY;
+      const hit = document.elementsFromPoint(b.left + b.width / 2, Math.max(b.top, 8) + b.height / 2).find(e => !el.contains(e) && !e.closest('#loader, .menu'));
+      const [r, g, u] = hit ? getComputedStyle(hit).color.match(/[\d.]+/g)!.map(Number) : [0, 0, 0];
+      el.classList.toggle('on-dark', r * 0.3 + g * 0.6 + u * 0.1 > 140);
+      el.classList.toggle('past', !home && y > 40);
+      if (home || y < 40 || y < was - 6) el.classList.remove('off'); else if (y > was + 6) el.classList.add('off');
+      was = y;
+    };
+    gsap.ticker.add(see);
+    return () => gsap.ticker.remove(see);
+  }, { dependencies: [home], revertOnUpdate: true });
 
   const { contextSafe } = useGSAP({ scope: menu });
   const show = contextSafe(() => {
-    menu.current!.showModal();
-    if (matchMedia(MOVE).matches) gsap.timeline({ defaults: { ease: 'expo.out', duration: 1.1 } })
-      .fromTo('.wheel', { '--turn': -150, '--far': 0.25 }, { '--turn': 0, '--far': 1 }, 0)
-      .fromTo('.wheel li', { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.4, stagger: 0.05, ease: 'none' }, 0);
+    setAt(now); menu.current!.showModal();
+    if (matchMedia(MOVE).matches) gsap.timeline().fromTo(menu.current, { yPercent: -100 }, { yPercent: 0, duration: 0.5, ease: 'expo.out', clearProps: 'transform' }, 0)
+      .fromTo('.names .ln', { scaleX: 0 }, { scaleX: 1, duration: 0.9, stagger: 0.04, ease: 'expo.out' }, 0.1).fromTo('.names a', { yPercent: 110 }, { yPercent: 0, duration: 0.6, stagger: 0.04, ease: 'expo.out' }, 0.14)
+      .from('.guide', { x: 120, rotation: 8, autoAlpha: 0, duration: 0.7, ease: 'expo.out', clearProps: 'all' }, 0.2);
   });
-  const jump = (e: React.MouseEvent, to: string) => { if (home) { e.preventDefault(); menu.current?.close(); go(to); } };
-  const tab = ([n, h]: string[]) => <a key={h} href={home ? h : '/' + h} aria-current={(home && here === h) || undefined} onClick={e => jump(e, h)}>{n}</a>;
-
-  // away from home the dock moves between pages instead of sections
-  const page = (n: string, h: string, wide = false) => <a key={h} className={wide ? 'wide' : undefined} href={h} aria-current={path === h ? 'page' : undefined}>{n}</a>;
+  const here = (h: string) => (path === h ? 'page' as const : undefined);
+  const up = (e: React.MouseEvent) => { if (home) { e.preventDefault(); menu.current?.close(); top(); } };
+  const lines = <><i className="ln h t" /><i className="ln h r" /><i className="ln h b" /><i className="ln v s" /><i className="ln v l" /><i className="ln v e" /><i className="ln x" /></>;
+  const you = who !== undefined && <a className="you" href="/enter" aria-label={who ? `You are ${who.name}` : 'Sign in'}><Mask finish={who ? FIGHTERS[who.look.mask].mask : 'bone'} eye={who ? EYES[who.look.eye].c : '#ff3048'} /><b>{who ? who.name : 'Sign in'}</b></a>;
 
   return (
     <>
-      <div ref={el} className="frame">
-        <a className="tab" href="/" onClick={e => home && jump(e, '#top')}><Wordmark /></a>
-        {who !== undefined && <a className="you" href="/enter">{who ? <><Mask finish={FIGHTERS[who.look.mask].mask} eye={EYES[who.look.eye].c} />{who.name}</> : 'Sign in'}</a>}
-        <nav className="dock" aria-label="Main">
-          <div className="plate">{home && <i className="progress" />}</div>
-          <button type="button" onClick={show}>Menu</button>{home ? <>{tab(LEFT[0])}{tab(LEFT[1])}</> : <>{page('Join', '/join')}{page('Characters', '/characters', true)}</>}
-          <a className="go" href="/play" aria-current={path === '/play' ? 'page' : undefined}>Play</a>
-          {home ? <>{tab(RIGHT[0])}{tab(RIGHT[1])}{page('Ranks', '/leaderboard', true)}</> : <>{page('Watch', '/watch')}{page('Ranks', '/leaderboard')}{page('Rules', '/rules', true)}</>}
-        </nav>
-      </div>
-      <dialog ref={menu} className="menu" aria-label="Menu">
-        <ul className="wheel" onPointerLeave={() => setNear(-1)}>
-          {PAGES.map((p, i) => (
-            <li key={p.href} style={{ ['--i' as string]: i }} className={near >= 0 && near !== i ? 'dim' : ''}>
-              <a href={p.href} aria-current={path === p.href ? 'page' : undefined} onClick={e => p.href === path && (e.preventDefault(), menu.current?.close(), home && go('#top'))} onPointerEnter={() => setNear(i)} onFocus={() => setNear(i)} onBlur={() => setNear(-1)}><Mask finish={p.mask} eye={p.eye} mood={near === i ? 'happy' : 'calm'} /><b>{p.name}</b></a>
-            </li>
-          ))}
-        </ul>
-        <p className="hub" aria-hidden="true" style={{ ['--eye' as string]: near >= 0 ? PAGES[near].eye : '#fff' }}><Eyes mood={near >= 0 ? 'happy' : 'calm'} /><span>{near >= 0 ? PAGES[near].says : 'Pick a mask'}</span></p>
-        <button type="button" className="shut" onClick={() => menu.current?.close()}>Close</button>
+      <header ref={bar} className="bar">
+        {lines}
+        <button type="button" className="more" aria-label="Menu" onClick={show}><i /><i /><i /></button>
+        <a className="home" href="/" onClick={up}><Wordmark /></a>
+        <a className="go" href="/play" aria-current={here('/play')}>Play</a>
+        {you}
+      </header>
+      <dialog ref={menu} className="menu" aria-label="Menu" onClose={() => setAt(null)}>
+        <div className="bar">
+          {lines}
+          <button type="button" className="more shut" aria-label="Close" onClick={() => menu.current?.close()}><i /><i /><i /></button>
+          <a className="home" href="/" onClick={up}><Wordmark /></a>
+          <a className="go" href="/play" aria-current={here('/play')}>Play</a>
+        </div>
+        <nav aria-label="Main"><ul className="names">{PAGES.map((p, i) => <li key={p.href}><i className="ln h" /><a href={p.href} aria-current={here(p.href)} onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={e => { if (p.href === path) { e.preventDefault(); menu.current?.close(); if (home) top(); } }}>{p.name}</a></li>)}</ul></nav>
+        {at !== null && <div className="guide" aria-hidden="true"><div className="face" key={at} style={{ background: BACKS[DECK[at].back].css }}><Portrait look={DECK[at]} /></div></div>}
+        {you}
       </dialog>
     </>
   );
