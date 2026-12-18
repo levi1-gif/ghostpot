@@ -19,6 +19,8 @@ export default function Hero() {
 
   useGSAP(() => {
     const q = gsap.utils.selector(el), cards = q('.fan .card') as HTMLElement[], s = { at: 0, open: 1 };
+    // on a computer the card settles in the middle of the two lines around the words
+    const middle = (e: HTMLElement) => e.offsetTop + e.offsetHeight / 2;
     const draw = () => {
       const w = cards[0].offsetWidth;
       cards.forEach((c, i) => {
@@ -42,7 +44,7 @@ export default function Hero() {
         .fromTo(s, { open: 1 }, { open: 0, duration: 0.36, ease: 'power2.inOut', immediateRender: false, onUpdate: draw }, 0.04)
         .fromTo(q('.cam'), { scale: 1 }, { scale: small ? 1.2 : 1.28, duration: 0.9, ease: 'power1.inOut' }, 0).fromTo(q('.scene > .fg'), { scale: 1, yPercent: 0 }, { scale: 1.45, yPercent: 9, duration: 0.9, ease: 'power1.inOut' }, 0)
         .fromTo(q('.dim'), { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.36)
-        .to(q('.fan'), { x: () => (small ? 0 : innerWidth * 0.22), y: () => (small ? -innerHeight * 0.12 : -innerHeight * 0.1), rotation: small ? 0 : 3, duration: 0.44, ease: 'power2.inOut' }, 0.36)
+        .to(q('.fan'), { x: () => (small ? 0 : innerWidth * 0.22), y: () => (small ? -innerHeight * 0.12 : middle(q('.about')[0]) - middle(q('.fan')[0])), scale: small ? 1 : 0.88, duration: 0.44, ease: 'power2.inOut' }, 0.36)
         .from(q('.about .ln.h'), { scaleX: 0, duration: 0.3, stagger: 0.05, ease: 'power2.out' }, 0.64).from(q('.about .ln.v'), { scaleY: 0, duration: 0.3, ease: 'power2.out' }, 0.68).from(q('.about .cross'), { scale: 0, duration: 0.1 }, 0.86)
         .from(q('.about > :not(.lines)'), { y: 60, autoAlpha: 0, duration: 0.2, stagger: 0.05, ease: 'power3.out' }, 0.72).to({}, { duration: 0.22 });
 

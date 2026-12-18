@@ -8,9 +8,18 @@ export default function Smooth() {
     if (matchMedia('(hover: hover) and (min-width: 900px)').matches && matchMedia(MOVE).matches) ScrollSmoother.create({ wrapper: '#smooth-wrapper', content: '#smooth-content', smooth: 0.9, effects: false });
   });
   useGSAP((_, safe) => {
+    let off = () => {};
     const id = requestAnimationFrame(safe!(() => {
       // only what is on screen, or about to be, is kept ready on the graphics chip (.moving in the styles)
       document.querySelectorAll<HTMLElement>('main > section, .foot').forEach(s => ScrollTrigger.create({ trigger: s, start: 'top 160%', end: 'bottom -60%', toggleClass: 'moving' }));
+      // a layer on the graphics chip keeps the size it was drawn at, so a painting the camera has zoomed into goes soft.
+      // So the layers are only kept while the page moves: once it has been still for a moment they are let go (.rest in the styles),
+      // and the browser draws every picture again, sharp, at the size it is now.
+      const root = document.documentElement;
+      let rest = 0;
+      const moved = () => { root.classList.remove('rest'); clearTimeout(rest); rest = window.setTimeout(() => root.classList.add('rest'), 1300); };
+      addEventListener('scroll', moved, { passive: true }); moved();
+      off = () => { removeEventListener('scroll', moved); clearTimeout(rest); root.classList.remove('rest'); };
       // each section sinks back as the next one slides over it
       if (matchMedia(MOVE).matches) document.querySelectorAll<HTMLElement>('[data-deep]').forEach(d => {
         const t = gsap.timeline({ defaults: { ease: 'none', duration: 1, immediateRender: false }, scrollTrigger: { trigger: d.closest('section'), start: () => ScrollTrigger.getAll().find(t => t.pin && d.closest('section')!.contains(t.pin))?.end ?? 'bottom bottom', end: () => '+=' + innerHeight, scrub: true, invalidateOnRefresh: true } })
@@ -43,7 +52,7 @@ export default function Smooth() {
       const spot = location.hash.length > 1 && document.querySelector(location.hash);
       if (spot) { const s = ScrollSmoother.get(), y = land(location.hash); if (s) s.scrollTo(y, false); else scrollTo(0, y); }
     }));
-    return () => cancelAnimationFrame(id);
+    return () => { cancelAnimationFrame(id); off(); };
   });
   return null;
 }

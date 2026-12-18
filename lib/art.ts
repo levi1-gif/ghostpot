@@ -6,4 +6,4 @@ export const wide = (name: string) => two(name, 1344, '(max-width: 899px) 40vw, 
 export const tall = (name: string, sizes = '(max-width: 899px) 40vw, 60vw') => two(name, 1024, sizes);
 export const face = (name: string, sizes = '150px') => two(name, 344, sizes);
 // the same person inside a card, where the small copy is plenty
-export const card = (name: string, sizes = '(max-width: 899px) 170px, 400px') => ({ src: `/art/${name}@s.webp`, srcSet: `/art/${name}@s.webp 512w, /art/${name}.webp 1024w`, sizes });
+export const card = (name: string, sizes = '(max-width: 899px) 170px, 460px') => ({ src: `/art/${name}@s.webp`, srcSet: `/art/${name}@s.webp 512w, /art/${name}.webp 1024w`, sizes });

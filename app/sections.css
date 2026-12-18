@@ -13,10 +13,11 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .cuts i:nth-child(1) { left: 56%; right: -2px; top: -2px; height: var(--n); clip-path: polygon(0 0, 100% 0, 100% 100%, var(--n) 100%); }
 .cuts i:nth-child(2) { right: -2px; bottom: -2px; width: calc(var(--n) * 1.6); aspect-ratio: 1; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
 .cuts i:nth-child(3) { left: -2px; bottom: -2px; width: calc(var(--n) * .6); height: 34%; clip-path: polygon(0 0, 100% 14%, 100% 100%, 0 100%); }
-.match { --behind: #fff; } .fans { --behind: var(--red); } .fighters { --behind: var(--green); } .board { --behind: #e5bd68; } .foot { --behind: #34325f; } .games { --behind: var(--now); } .s-pot { --behind: #fff4dc; }
+.match { --behind: #fff; } .fans { --behind: var(--red); } .fighters { --behind: var(--green); } .board { --behind: #e5bd68; } .foot { --behind: #34325f; } .games { --behind: var(--now); } 
 /* kept ready on the graphics chip while its section is near, so moving it costs nothing */
-.moving :is([data-deep], .worlds, .world.on, .scape img, .champ, .cam, .scene > .fg, .half, .half img, .foe, .shot.s-pot, .window, .stands, .crowd, .tier, .far, .neon, .peeker) { will-change: transform; }
+.moving :is([data-deep], .worlds, .world.on, .scape img, .champ, .cam, .scene > .fg, .half, .half img, .foe, .window, .stands, .crowd, .tier, .far, .neon, .peeker) { will-change: transform; }
 .moving .champ svg { will-change: transform; }
+.rest :is(.moving, .fan) :is([data-deep], .worlds, .world.on, .scape img, .champ, .champ svg, .cam, .scene > .fg, .half, .half img, .foe, .window, .stands, .crowd, .tier, .far, .neon, .peeker, .card), .rest .pinned .worlds, .rest .fighters.pinned .card { will-change: auto !important; }
 /* room to breathe: plain colour first, then the painting comes up as a card and opens (arrive in lib/motion.ts) */
 :is(.match, .fighters, .board, .foot) { padding-top: 64svh; scroll-margin-top: -64svh; }
 .fans { padding-top: 26svh; scroll-margin-top: -26svh; }
@@ -29,8 +30,8 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .yard h2 span { display: inline-block; overflow: hidden; padding-top: .06em; vertical-align: top; }
 .yard h2 i { display: block; font-style: normal; }
 .intro p { max-width: 36ch; font-size: clamp(17px, 1.3vw, 22px); line-height: 1.45; text-wrap: balance; }
-.worlds { position: relative; height: max(100svh, 520px); }
-.pinned .yard, .pinned .yard > div { height: 100svh; min-height: 520px; }
+.worlds { position: relative; height: max(var(--screen), 520px); }
+.pinned .yard, .pinned .yard > div { height: var(--screen); min-height: 520px; }
 .pinned .intro { position: absolute; inset: 0; padding: 0 var(--pad) 8svh; }
 .pinned .worlds { position: absolute; inset: 0; height: auto; will-change: transform; }
 .world { position: absolute; inset: 0; overflow: hidden; background: var(--ink); visibility: hidden; }
@@ -43,7 +44,8 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 /* shade where the words stand, nowhere else */
 .scape::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #100a18e0, #100a1800 56%); }
 .scape.flip::after { scale: -1 1; }
-.champ { position: absolute; right: 2vw; bottom: -9svh; width: min(88svh, 50vw); }
+/* the whole painted bust shows, fan and hands included, with room above the head */
+.champ { position: absolute; right: 4vw; bottom: -2svh; width: min(76svh, 44vw); }
 :is(.champ, .bust, .person) .duelist { position: relative; aspect-ratio: 1; }
 .choose { position: absolute; z-index: 3; left: var(--pad); top: var(--top); bottom: 0; display: grid; align-content: center; justify-items: start; color: #fff; pointer-events: none; }
 .choose > * { opacity: 0; translate: -26px 0; transition: opacity .3s, translate .5s var(--out); }
@@ -69,7 +71,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .choose .rule { margin-top: 2svh; font-size: clamp(15px, 1.1vw, 18px); line-height: 1.4; }
 
 /* a painted scene in layers: covers its box and keeps the point --fx of the picture in view */
-.scene { --w: max(100vw, calc(100svh * 1.7778)); --l: clamp(calc(100vw - var(--w)), calc(50vw - var(--w) * var(--fx)), 0px); position: absolute; top: 0; left: var(--l); width: var(--w); aspect-ratio: 16 / 9; }
+.scene { --w: max(100vw, calc(var(--screen) * 1.7778)); --l: clamp(calc(100vw - var(--w)), calc(50vw - var(--w) * var(--fx)), 0px); position: absolute; top: 0; left: var(--l); width: var(--w); aspect-ratio: 16 / 9; }
 .scene img { width: 100%; height: 100%; }
 .cam, .cam > img, .scene > .fg { position: absolute; inset: 0; max-width: none; }
 .cam > .mask img { height: auto; }
@@ -90,8 +92,8 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .match { background: #fff; color: var(--ink); }
 .match [data-deep] { background: var(--ink); }
 .trip { position: relative; overflow: hidden; }
-.shot { position: relative; height: 100svh; min-height: 540px; overflow: hidden; isolation: isolate; }
-.match.pinned .trip, .match.pinned .trip > div { height: 100svh; min-height: 540px; }
+.shot { position: relative; height: var(--screen); min-height: 540px; overflow: hidden; isolation: isolate; }
+.match.pinned .trip, .match.pinned .trip > div { height: var(--screen); min-height: 540px; }
 .match.pinned .shot { position: absolute; inset: 0; height: auto; }
 .shot h3 { font-size: min(8.4vw, 14svh); }
 /* the split: the King's side and the Brawler's side, with a clean bright line between them */
@@ -105,6 +107,8 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .s-arena h3 { text-align: center; font-size: min(7vw, 12.5svh); }
 /* each scene has its own colour underneath, for the moment before its painting has loaded */
 .s-pot { background: #8a8c93; }
+/* the pot is dim while the doors open in front of it, then the light comes up */
+.veil { position: absolute; inset: 0; z-index: 1; background: #1a1424; opacity: 0; pointer-events: none; }
 .s-arena { background: #505278; }
 .note { position: absolute; z-index: 3; right: var(--pad); bottom: calc(var(--low) + 6px); width: min(350px, 30vw); padding: 18px 22px 20px; background: var(--ink); color: #fff; font-weight: 500; line-height: 1.42; clip-path: polygon(0 0, 50% 0, calc(50% + 12px) 10px, 100% 10px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); }
 .s-face .note { right: auto; left: calc(50% - min(175px, 15vw)); }
@@ -140,8 +144,8 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 
 /* fans */
 .fans { background: var(--red); color: var(--ink); }
-.fans .stage { position: relative; min-height: 100svh; display: grid; }
-.fans .window { position: relative; overflow: hidden; background: #505278; display: grid; align-content: end; min-height: max(100svh, 620px); }
+.fans .stage { position: relative; min-height: var(--screen); display: grid; }
+.fans .window { position: relative; overflow: hidden; background: #505278; display: grid; align-content: end; min-height: max(var(--screen), 620px); }
 .stands { position: absolute; inset: 0; }
 .stands .scene { top: -17svh; }
 .crowd { position: absolute; inset: 36% 0 0; transform-origin: 50% 100%; }
@@ -188,7 +192,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .who { display: none; }
 .bob { animation: bob 4s ease-in-out infinite alternate; }
 .fighters .stage { overflow-x: clip; }
-.fighters.pinned [data-deep] { height: 100svh; min-height: 560px; display: flex; flex-direction: column; justify-content: space-between; padding-top: calc(var(--top) + 4.5svh); padding-bottom: calc(var(--low) + 8px); }
+.fighters.pinned [data-deep] { height: var(--screen); min-height: 560px; display: flex; flex-direction: column; justify-content: space-between; padding-top: calc(var(--top) + 4.5svh); padding-bottom: calc(var(--low) + 8px); }
 .fighters.pinned .arc { position: relative; overflow: visible; display: block; padding: 0; width: 100%; height: calc(var(--w) * 1.25); }
 .fighters.pinned .card { position: absolute; left: 50%; margin-left: calc(var(--w) / -2); will-change: transform; }
 .fighters.pinned .who { display: flex; max-width: none; justify-content: space-between; align-items: end; gap: 24px; }
@@ -197,7 +201,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 
 /* top ghosts: five steps up to the pot */
 .board { background: #e5bd68; color: var(--ink); overflow-x: clip; }
-.ascent { --s: 13.4vw; --b: min(16vw, 27svh); position: relative; height: max(100svh, 560px); overflow: clip; background: #251d2c; color: #fff; }
+.ascent { --s: 13.4vw; --b: min(16vw, 27svh); position: relative; height: max(var(--screen), 560px); overflow: clip; background: #251d2c; color: #fff; }
 .ascent .words { z-index: 1; }
 /* a little shade behind the words, so they read against the bright sky */
 .ascent .cam::after { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(80deg, #2b1a14c4, #2b1a1400 50%); }
@@ -223,8 +227,15 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 /* end */
 .foot { background: #34325f; color: #fff; }
 .base { position: relative; z-index: 2; padding: 0 var(--pad) calc(var(--low) + 6px); overflow-x: clip; background: var(--red); color: var(--ink); }
-.town { position: relative; height: 100svh; min-height: 560px; overflow: hidden; background: #34325f; }
-.town h2 { display: flex; flex-wrap: wrap; gap: 0 .2em; font-size: min(9.6vw, 17svh); }
+.town { position: relative; height: var(--screen); min-height: 560px; overflow: hidden; background: #34325f; }
+.town h2 { display: flex; flex-wrap: wrap; gap: 0 .2em; font-size: min(8.6vw, 15svh); }
+/* the words and the button sit together low on the left, over the dark water, far from the menu */
+.call { position: absolute; z-index: 2; left: var(--pad); right: var(--pad); bottom: calc(var(--low) + 34px); display: grid; justify-items: start; gap: clamp(22px, 4svh, 40px); }
+.call h2 { max-width: 12em; }
+.hush { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to top, #1b1533e6, #1b153300 62%); }
+.hush.deep { background: #120e24; opacity: 0; }
+/* while the red card slides over it, the city stays where it is */
+.foot.pinned .base { margin-top: 70svh; }
 .name { position: relative; padding-top: .48em; font-size: 22.4vw; line-height: .8; word-spacing: 0; }
 .name .wordmark { z-index: 2; }
 .name .glass { stroke-width: 4; }
@@ -244,7 +255,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .missing .mask { width: 190px; }
 
 /* white, because the red of the last part slides up right under it */
-.town .meet { background: #fff; }
+.town .meet { position: relative; background: #fff; }
 .town .meet:hover { background: var(--ink); color: #fff; }
 /* phones and tablets held upright */
 @media (max-width: 899px) and (min-height: 501px) {
@@ -266,7 +277,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .peep { grid-area: 1 / 1; z-index: 3; align-self: end; justify-self: end; width: calc(var(--bar) * 1.28); height: calc(var(--bar) * 1.12); margin: 0 14px 0 0; }
   .bust { width: 100%; }
   /* on a phone the painting sits lower, its sky fades up into a plain colour and the words get that space */
-  .scene { --drop: 21svh; --w: max(100vw, calc((100svh - var(--drop)) * 1.7778)); top: var(--drop); }
+  .scene { --drop: 21svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
   .cam > .bg { -webkit-mask: linear-gradient(#0000, #000 15%); mask: linear-gradient(#0000, #000 15%); }
   .scene .words { top: calc(var(--top) + 3.5svh - var(--drop)); }
   .shot h3 { display: block; text-align: left; font-size: min(12.5vw, 7.6svh); }
@@ -278,7 +289,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .foe, .s-face .foe.r { --f: min(78vw, 40svh); bottom: calc(var(--low) + 40px); }
   .foe.l { left: calc(22vw - var(--f) * .5); }
   .foe.r { left: calc(78vw - var(--f) * .5); }
-  .s-face::after { content: ''; position: absolute; z-index: 2; inset: auto 0 0; height: calc(var(--low) + 200px); background: linear-gradient(#1a142400, #1a1424 58%); }
+  .s-face::after { content: ''; position: absolute; z-index: 2; inset: auto 0 0; height: calc(var(--low) + 200px); background: linear-gradient(#1a142400, #1a1424 58%); opacity: var(--hide, 1); }
   .s-win .foe.r { --f: min(82vw, 40svh); left: calc(56vw - var(--f) * .5); bottom: 45svh; }
   .shade { background: linear-gradient(#14102200 32%, #141022 57%); }
   .s-win .shade { z-index: 1; }
@@ -289,7 +300,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .giver-l { left: 55%; }
   .giver-r { left: 72%; }
   .tag-l, .tag-r { width: 5.4%; top: 44.5%; }
-  .fans .window { min-height: max(100svh, 600px); }
+  .fans .window { min-height: max(var(--screen), 600px); }
   .stands .scene { top: -12svh; }
   .crowd { inset: 27% -20% auto; height: 52%; }
   .fans .window::after { display: none; }
@@ -311,7 +322,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 /* a phone held sideways */
 @media (max-height: 500px) {
   .pinned .yard, .pinned .yard > div { min-height: 0; }
-  .worlds { height: 100svh; }
+  .worlds { height: var(--screen); }
   .yard h2 { font-size: 15svh; }
   .intro p { max-width: 52ch; font-size: 15px; }
   .ask { margin-bottom: 5px; font-size: 13px; }
@@ -319,7 +330,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .choose li button { font-size: min(27px, 7.4svh); }
   .choose .cut { min-height: 38px; padding: 0 18px; font-size: 14.5px; }
   .choose .rule { margin-top: 5px; font-size: 12.5px; }
-  .ascent { --b: 34svh; height: max(100svh, 330px); }
+  .ascent { --b: 34svh; height: max(var(--screen), 330px); }
   .told { font-size: 13px; gap: 6px; line-height: 1.3; }
   .told .cut { min-height: 36px; padding: 0 14px; }
   .riser { padding: 6px 8px 0; }
@@ -334,7 +345,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .fans .window::after { inset: 16% 0 0; background: linear-gradient(#0e0b1100, #0e0b11cc 45%, var(--ink) 75%); }
   .s-pot .coin { width: 16px; height: 16px; margin: -8px; }
   .rain .coin { width: 22px; height: 22px; }
-  .fans .window { min-height: 100svh; }
+  .fans .window { min-height: var(--screen); }
   .say { gap: 8px 4vw; }
   .say h2 { font-size: 14svh; }
   .say p { font-size: 14px; line-height: 1.35; }

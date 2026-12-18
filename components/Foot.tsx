@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, useGSAP, arrive, PIN } from '../lib/motion';
+import { gsap, ScrollTrigger, useGSAP, arrive, PIN } from '../lib/motion';
 import { FIGHTERS, PAGES } from '../lib/data';
 import { Mask, Wordmark } from './Eyes';
 import Scene, { Cuts, Lines } from './Scene';
@@ -12,22 +12,35 @@ export default function Foot() {
   const el = useRef<HTMLElement>(null), [near, setNear] = useState(-1);
   useGSAP(() => {
     gsap.matchMedia().add(PIN, () => {
-      // the city starts as a card, opens to fill the screen, then the words rise from behind the towers
-      const q = gsap.utils.selector(el), town = q('.town')[0] as HTMLElement;
+      // the city starts as a card and opens to fill the screen. Then it stays put: the words rise at the bottom,
+      // and the red card slides up over the city while it sinks into the dark. Nothing ever passes under the menu.
+      const q = gsap.utils.selector(el), town = q('.town')[0] as HTMLElement, base = q('.base')[0] as HTMLElement;
+      el.current!.classList.add('pinned');
       arrive(town);
-      gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: town, start: 'top bottom', end: '+=170%', scrub: 0.4 } })
-        .fromTo(q('.night .cam'), { scale: 1.16 }, { scale: 1, duration: 1.7 }, 0).fromTo(q('.night .fg'), { scale: 1.5 }, { scale: 1, duration: 1.7 }, 0);
-      gsap.timeline({ scrollTrigger: { trigger: town, start: 'top top', end: '+=70%', pin: true, scrub: 0.4 } })
-        .fromTo(q('.night .words h2 i'), { yPercent: 130 }, { yPercent: 0, duration: 0.5, stagger: 0.12, ease: 'power3.out' }, 0).from(q('.meet'), { y: 60, autoAlpha: 0, duration: 0.3, ease: 'power3.out' }, 0.45).to({}, { duration: 0.2 });
-      // the last card slides over the city, and the ghosts pop up from behind the name
-      gsap.fromTo(q('.town .scene'), { y: 0 }, { y: () => innerHeight * 0.2, ease: 'none', scrollTrigger: { trigger: q('.base')[0], start: 'top bottom', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true } });
+      gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: town, start: 'top bottom', end: 'top top', scrub: 0.4 } })
+        .fromTo(q('.night .cam'), { scale: 1.16 }, { scale: 1.05 }, 0).fromTo(q('.night .fg'), { scale: 1.5 }, { scale: 1.1 }, 0);
+      // the pin holds the box around the city, so it never fights with the city's own opening
+      ScrollTrigger.create({ trigger: town.parentElement, start: 'top top', endTrigger: base, end: 'bottom bottom', pin: true, pinSpacing: false });
+      gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: town, start: 'top top', end: '+=70%', scrub: 0.4 } })
+        .to(q('.night .cam'), { scale: 1, duration: 1 }, 0).to(q('.night .fg'), { scale: 1, duration: 1 }, 0)
+        .fromTo(q('.call h2 i'), { yPercent: 130 }, { yPercent: 0, duration: 0.45, stagger: 0.1, ease: 'power3.out' }, 0.05).fromTo(q('.meet'), { y: 50, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.3, ease: 'power3.out' }, 0.4);
+      gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: base, start: 'top bottom', end: 'bottom bottom', scrub: 0.4 } })
+        .to(q('.call'), { y: () => -innerHeight * 0.12, autoAlpha: 0, duration: 0.45, ease: 'power1.in' }, 0)
+        .to(q('.night .cam'), { scale: 0.94, duration: 1 }, 0).fromTo(q('.town .deep'), { opacity: 0 }, { opacity: 0.6, duration: 1 }, 0);
+      // the ghosts pop up from behind the name
       gsap.from(q('.peeker'), { yPercent: 115, duration: 0.8, ease: 'back.out(1.7)', stagger: { each: 0.07, from: 'center' }, scrollTrigger: { trigger: q('.name')[0], start: 'top 70%', toggleActions: 'play none none reverse' } });
+      return () => el.current?.classList.remove('pinned');
     });
   }, { scope: el });
   return (
     <footer ref={el} id="end" className="foot">
       <Lines v={[20, 80]} h={[22]} />
-      <div className="town"><Scene name="night" fx={0.56} soft alt="Two people on a rooftop at night, looking over a city on the water with a giant fallen mask in the lagoon" words={<h2><span><i>Somebody</i></span> <span><i>is waiting</i></span> <span><i>to play you</i></span></h2>} /><a className="cut big meet" href="/join">See who is waiting</a><Cuts /></div>
+      <div className="stay"><div className="town">
+        <Scene name="night" fx={0.56} soft alt="Two people on a rooftop at night, looking over a city on the water with a giant fallen mask in the lagoon" />
+        <i className="hush" /><i className="hush deep" />
+        <div className="call"><h2><span><i>Somebody</i></span> <span><i>is waiting</i></span> <span><i>to play you</i></span></h2><a className="cut big meet" href="/join">See who is waiting</a></div>
+        <Cuts />
+      </div></div>
       <div className="base">
       <div className="name">
         <div className="peekers" aria-hidden="true" onPointerLeave={() => setNear(-1)}>

@@ -307,7 +307,6 @@ h2[tabindex]:focus { outline: 0; }
 .shows figure:nth-child(1) { rotate: -5deg; }
 .shows figure:nth-child(2) { rotate: 4deg; translate: 0 5svh; }
 
-.town .meet { position: absolute; left: var(--pad); bottom: calc(var(--low) + 30px); z-index: 2; }
 
 /* the scroll bar, for a mouse only */
 .rail { display: none; }
