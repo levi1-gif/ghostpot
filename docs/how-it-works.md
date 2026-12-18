@@ -61,6 +61,7 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 |---|---|
 | `GET /api/me`, `PUT /api/me/ghost` | Who you are, and your character |
 | `PUT /api/me/tag` | Your in-game name for one game |
+| `PUT /api/me/links` | Your TikTok, YouTube, Twitch and Instagram names, if you want to be known. Accounts only, and empty ones come off |
 | `POST /api/auth/up`, `/in`, `/out`, `/forgot` | Make an account, sign in, sign out, use a recovery code |
 | `POST /api/auth/guest`, `/auth/keep` | Play as a guest, and turn a guest into an account |
 | `GET /api/cups` | Open cups and places left |
@@ -74,3 +75,5 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 | `GET /api/wallet`, `POST /api/wallet/topup` | Your coins, and more of them for free when you run out |
 | `POST /api/owner/claim` | Become the owner with the key, once |
 | `GET /api/owner` and the calls under it | Owner only |
+
+Every player also has a page at `/player/Their-Name`. It is drawn on the server from `playerPage` in `server/views.ts`, and holds only their ghost, their record, their last cup matches, the cup they are waiting in and the links they added themselves. Practice ghosts and closed accounts have no page. Links are kept as a name on one of the four sites and the address is built in `lib/links.ts`, so nobody can put any other address on the site.

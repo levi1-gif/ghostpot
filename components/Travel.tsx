@@ -52,6 +52,6 @@ export default function Travel() {
   }, [path]);
 
   if (!to) return null;
-  const scene = SCENE_OF[page] ?? SCENE_OF['/'];
+  const scene = SCENE_OF[page] ?? SCENE_OF[page.startsWith('/player/') ? '/join' : '/'];
   return <div ref={el} className={`travel ${scene.name}-ground`} aria-hidden="true"><Scene name={scene.name} fx={scene.fx} alt="" now /><Cuts /></div>;
 }

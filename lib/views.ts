@@ -1,3 +1,4 @@
+import type { Link } from './links.ts';
 import type { Stream } from './stream.ts';
 
 // What the server tells the site. Both sides use these, so they cannot drift apart.
@@ -22,6 +23,12 @@ export type PlayView = { balance: number; cup: CupView | null; match: MatchView 
 export type InviteView = { from: Face; game: number; mine: boolean; open: boolean; playAt: string | null };
 export type RankRow = { place: number; name: string; look: string; won: number; lost: number; waiting: boolean };
 export type RanksView = { top: RankRow[]; me: RankRow | null };
+// Everything anybody may see about one player. games: in the order of GAMES. place: on the leaderboard of all games, null before their first cup match.
+// matches: the last cup matches between two people. in: the cup they have a place in. live: their match is on the Watch page right now
+export type PlayerView = {
+  name: string; look: string; guest: boolean; since: string; links: Link[]; won: number; lost: number; place: number | null; cups: { game: number; at: string }[];
+  games: { won: number; lost: number }[]; matches: { won: boolean; game: number; round: number; at: string; them: Face }[]; in: { game: number; day: number } | null; live: boolean;
+};
 export type WalletView = { balance: number; canTopUp: boolean; lines: { what: string; coins: number; game: number | null; at: string }[] };
 export type Show = { id: string; match: string; game: number; round: number; friend: boolean; live: boolean; stream: Stream; from: 'a' | 'b'; a: Face; b: Face; winner: 'a' | 'b' | null };
 // a match fans can still back, and what is behind each side so far
@@ -33,6 +40,6 @@ export type WatchView = { shows: Show[]; champions: (Face & { game: number; at: 
 export type OwnerView = {
   fights: { id: string; game: number; round: number; code: string; a: string; b: string; again: number; since: string; proofs: { id: string; side: 'a' | 'b'; kind: string; link: string | null }[] }[];
   money: { made: number; fees: number; pots: number; players: number; bank: number; off: number };
-  people: { id: string; name: string; look: string; kind: string; since: string; won: number; lost: number; balance: number; closed: boolean }[];
+  people: { id: string; name: string; look: string; kind: string; since: string; won: number; lost: number; balance: number; closed: boolean; links: Link[] }[];
   live: { id: string; game: number; names: [string, string]; links: Stream[] }[];
 };

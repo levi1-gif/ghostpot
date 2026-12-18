@@ -5,6 +5,7 @@ import { gsap, useGSAP, travel, MOVE } from '../lib/motion';
 import { DAYS, ENTRY, FEE, FIGHTERS, GAMES, PLACES, RANKS, SCENE_OF, coins, dayIn } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, clock, cups, me, next, pick, said, startsAt, useCups, type Me } from '../lib/me';
+import { pageFor } from '../lib/names';
 import type { InviteView, WaitingRow } from '../lib/views';
 import { Tag } from './Asks';
 import Ghost from './Ghost';
@@ -112,7 +113,7 @@ function Room({ who }: { who: Me }) {
               : <><h2>{them.name} is in the {GAMES[open.at.game].name} cup</h2><p>{open.at.taken} of {PLACES} places are taken. It starts when it is full, or {cup ? startsAt(cup) : DAYS[open.at.day]}. You drop {coins(ENTRY)} in the pot like everybody else, and the winner gets it, minus {FEE * 100}%.</p><p>The draw decides who you meet, so you may not play {them.name}.</p></>}
             {!('bot' in open) && <form id="take" onSubmit={e => { e.preventDefault(); take(); }}><Tag game={GAMES[playing!].name} value={tag} onValue={setTyped} /></form>}
             {wrong && <p className="wrong" role="alert">{wrong}</p>}
-            <div className="acts">{'bot' in open ? <button className="cut" type="button" disabled={busy} onClick={take}>Start practising</button> : <button className="cut" type="submit" form="take" disabled={busy}>{'invite' in open ? 'Play for free' : `Enter for ${coins(ENTRY)}`}</button>}<button className="plain" type="button" onClick={shut}>Not this one</button></div>
+            <div className="acts">{'bot' in open ? <button className="cut" type="button" disabled={busy} onClick={take}>Start practising</button> : <button className="cut" type="submit" form="take" disabled={busy}>{'invite' in open ? 'Play for free' : `Enter for ${coins(ENTRY)}`}</button>}{!('bot' in open) && <a className="plain" href={pageFor(them.name)}>See their page</a>}<button className="plain" type="button" onClick={shut}>Not this one</button></div>
           </div>
         </div>}
       </dialog>

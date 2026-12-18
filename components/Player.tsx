@@ -1,0 +1,93 @@
+'use client';
+import { useRef, useState } from 'react';
+import { gsap, useGSAP, MOVE } from '../lib/motion';
+import { wide } from '../lib/art';
+import { ARENAS, FIGHTERS, GAMES, ROUNDS, SCENE_OF, dayIn } from '../lib/data';
+import { SITES, linkTo, type Link, type Site } from '../lib/links';
+import { BACKS, EYES, fromCode, ownLook } from '../lib/look';
+import { api, me, pick, said } from '../lib/me';
+import { pageFor } from '../lib/names';
+import type { PlayerView } from '../lib/views';
+import { Mask } from './Eyes';
+import Portrait from './Portrait';
+import Scene from './Scene';
+
+// The scene behind a player is the background of their own card. A plain colour gets the city at night.
+const SCENES = { city: '/characters', arena: '/watch', night: '/join', pot: '/leaderboard' } as const;
+// How wide one line is, counted in ordinary letters: an M or a W takes the room of one and a half.
+const long = (lines: string[]) => Math.max(...lines.map(l => [...l.toUpperCase()].reduce((n, c) => n + ('MW'.includes(c) ? 1.55 : 1), 0)));
+// A name stands on one line or two, whichever keeps it biggest.
+const inLines = (name: string) => {
+  const w = name.split(' '); if (w.length < 2) return w;
+  const cuts = w.slice(1).map((_, i) => [w.slice(0, i + 1).join(' '), w.slice(i + 1).join(' ')]);
+  return cuts.reduce((a, b) => (long(b) < long(a) ? b : a));
+};
+const day = (iso: string, how: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' }) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', timeZone: 'Africa/Lagos', ...how });
+
+// One player, for anybody to open: the ghost standing tall, what they have won, and where to find them if they want to be known.
+export default function Player({ v }: { v: PlayerView }) {
+  const el = useRef<HTMLElement>(null), who = me.use(), mine = who?.name === v.name, look = (mine && who?.look) || fromCode(v.look) || ownLook(0), art = BACKS[look.back].art as keyof typeof SCENES | undefined, { name: scene, fx, alt } = SCENE_OF[SCENES[art ?? 'night']];
+  const [links, setLinks] = useState<Link[]>(v.links), [copied, setCopied] = useState(false), lines = inLines(v.name), their = mine ? 'Your' : 'Their';
+
+  useGSAP(() => {
+    if (!matchMedia(MOVE).matches) return;
+    gsap.timeline({ delay: 0.15 }).from('.back .words i', { yPercent: 120, duration: 0.9, stagger: 0.08, ease: 'expo.out' }, 0).from('.figure', { x: 120, autoAlpha: 0, duration: 1, ease: 'expo.out' }, 0)
+      .from('.tally > i', { scaleX: 0, duration: 0.9, ease: 'expo.out' }, 0.3).from('.tally div', { y: 40, autoAlpha: 0, duration: 0.7, stagger: 0.07, ease: 'power3.out' }, 0.35).from('.dossier > :not(.tally)', { y: 24, autoAlpha: 0, duration: 0.6, stagger: 0.07, ease: 'power3.out' }, 0.5);
+    gsap.utils.toArray<HTMLElement>('.bay').forEach(s => { gsap.from(s.querySelectorAll('h2, .pop'), { y: 60, autoAlpha: 0, duration: 0.7, stagger: 0.07, ease: 'power3.out', scrollTrigger: { trigger: s, start: 'top 78%' } }); });
+    gsap.from('.lanes .bar', { scaleX: 0, duration: 1, stagger: 0.06, ease: 'expo.out', scrollTrigger: { trigger: '.lanes', start: 'top 60%' } });
+  }, { scope: el });
+
+  const share = async () => {
+    const url = location.origin + pageFor(v.name);
+    try { if (navigator.share && matchMedia('(hover: none)').matches) return await navigator.share({ title: `${v.name} on GhostPot`, url }); await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* they closed it, or the browser said no */ }
+  };
+  const sums: [string, string | number][] = [['Place', v.place ?? 'Not yet'], ['Won', v.won], ['Lost', v.lost], ['Cups won', v.cups.length]];
+
+  return (
+    <main ref={el} className={`app player ${scene}-ground`} style={{ ['--eye' as string]: EYES[look.eye].c, ['--long' as string]: long(lines), ['--rows' as string]: lines.length }}>
+      <div className="back"><Scene name={scene} fx={fx} alt={alt} now words={<h1 aria-label={v.name}>{lines.map(l => <span key={l}><i>{l}</i></span>)}</h1>} /></div>
+      <div className="figure" aria-hidden="true"><Portrait look={look} big /></div>
+
+      <section className="dossier" aria-label="Record">
+        {v.live ? <a className="cut big" href="/watch">Watch live</a> : v.in && <p className="place-in">In the {GAMES[v.in.game].name} cup, {dayIn(v.in.day)}. <a href="/play" onClick={() => pick.set({ game: v.in!.game, day: v.in!.day })}>{mine ? 'See your cup' : 'Enter it too'}</a></p>}
+        <dl className="tally"><i />{sums.map(([n, x]) => <div key={n} className={x === 'Not yet' ? 'none-yet' : ''}><dt>{n}</dt><dd>{x}</dd></div>)}</dl>
+        <div className="acts"><button className="cut" type="button" onClick={share}>{copied ? 'Link copied' : 'Share this page'}</button>{mine && <a className="plain" href="/characters">Change your ghost</a>}</div>
+        <p className="since">{v.guest ? 'A guest, here' : 'Here'} since {day(v.since)}. {links.length ? '' : mine ? 'Nothing here says who you are.' : 'They have not said who they are.'}</p>
+      </section>
+
+      {links.length > 0 && <section className="bay found"><h2>{mine ? 'Where people find you' : `Find ${v.name}`}</h2>
+        <ul className="tonight">{links.map(l => <li key={l.site} className="pop"><a href={linkTo(l)} target="_blank" rel="noopener noreferrer nofollow"><b>{SITES.find(s => s.id === l.site)!.name}</b><span>@{l.name}</span><span>Open</span></a></li>)}</ul>
+        <p className="fine">{mine ? 'Everybody can see these.' : 'The player added these. GhostPot does not check whose they are.'}</p></section>}
+      {mine && <section className="bay unmask"><h2>{links.length ? 'Change your links' : 'Want to be known?'}</h2>{who!.kind === 'guest' ? <div className="sheet pop"><p>Add your TikTok, YouTube, Twitch or Instagram here and people can follow you. Guests cannot do this yet, so make an account and keep this ghost first.</p><div className="acts"><a className="cut" href="/enter">Make an account</a></div></div> : <Known links={links} onSaved={setLinks} />}</section>}
+
+      <section className="bay"><h2>{their} games</h2>
+        <ul className="lanes">{GAMES.map((g, i) => { const r = v.games[i], n = r.won + r.lost, a = ARENAS[i]; return <li key={g.name} className="pop" style={{ ['--at' as string]: a.at, background: a.ground }}>
+          <span className="pane" aria-hidden="true">{a.layers.map(l => <img key={l} {...wide(`${a.art}-${l}`)} sizes="(max-width: 899px) 100vw, 60vw" width={1344} height={756} alt="" loading="lazy" decoding="async" />)}</span>
+          <b>{g.name}</b><span className="rec">{n ? `${r.won} won, ${r.lost} lost` : 'Not played yet'}</span>{n > 0 && <i className="bar" style={{ width: `${(r.won / n) * 100}%` }} />}</li>; })}</ul></section>
+
+      <section className="bay bouts"><h2>Last matches</h2>
+        {v.matches.length ? <ol>{v.matches.map((m, i) => { const l = fromCode(m.them.look) ?? ownLook(0); return <li key={i} className={m.won ? 'pop beat' : 'pop'}>
+          <em>{m.won ? 'Won' : 'Lost'}</em><Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} mood={m.won ? 'lost' : 'happy'} /><b><a href={pageFor(m.them.name)}>{m.them.name}</a></b><span className="rec">{GAMES[m.game].name}, {ROUNDS[m.round].toLowerCase()}</span><span className="ago">{day(m.at, { month: 'short' })}</span></li>; })}</ol>
+          : <div className="nothing pop"><p>{mine ? 'You have not played a cup match yet. The first one shows up here.' : `${v.name} has not played a cup match yet.`}</p><a className="cut" href="/join">See the cups</a></div>}
+        <p className="fine">Only cup matches between two people are on this page. Practice cups, friend matches and empty places are not.</p></section>
+    </main>
+  );
+}
+
+// Choosing to be known: four names, all of them optional. Empty ones come off the page.
+function Known({ links, onSaved }: { links: Link[]; onSaved: (l: Link[]) => void }) {
+  const [f, setF] = useState<Record<Site, string>>(() => Object.fromEntries(SITES.map(s => [s.id, links.find(l => l.site === s.id)?.name ?? ''])) as Record<Site, string>), [busy, setBusy] = useState(false), [note, setNote] = useState(''), [wrong, setWrong] = useState('');
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setWrong(''); setNote('');
+    try { const r = await api<{ links: Link[] }>('me/links', f, 'PUT'); onSaved(r.links); setF(Object.fromEntries(SITES.map(s => [s.id, r.links.find(l => l.site === s.id)?.name ?? ''])) as Record<Site, string>); setNote(r.links.length ? 'Saved. Your page shows them now.' : 'Saved. Nothing on your page says who you are.'); }
+    catch (x) { setWrong(said(x)); } finally { setBusy(false); }
+  };
+  return (
+    <form className="sheet pop" onSubmit={save}>
+      <p>Your mask is yours to keep on. If you want people to know who you are and follow you, add your names here. <b>Everybody will be able to see them.</b> Leave them empty and your page says nothing about who you are.</p>
+      <div className="twin">{SITES.map(s => <label key={s.id} className="field text"><span>{s.name}</span><input name={s.id} value={f[s.id]} onChange={e => { setF(o => ({ ...o, [s.id]: e.target.value })); setNote(''); }} placeholder="@yourname" maxLength={120} autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>)}</div>
+      {wrong && <p className="wrong" role="alert">{wrong}</p>}
+      <div className="acts"><button className="cut" type="submit" disabled={busy}>Save</button>{note && <p className="right" role="status">{note}</p>}</div>
+    </form>
+  );
+}

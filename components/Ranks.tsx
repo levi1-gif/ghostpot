@@ -4,6 +4,7 @@ import { gsap, useGSAP, MOVE } from '../lib/motion';
 import { FIGHTERS, GAMES, SCENE_OF } from '../lib/data';
 import { EYES, fromCode } from '../lib/look';
 import { me, useRanks } from '../lib/me';
+import { pageFor } from '../lib/names';
 import { Mask } from './Eyes';
 import Ghost from './Ghost';
 import Scene from './Scene';
@@ -31,7 +32,7 @@ export default function Ranks() {
       <div className="summit">
         <div className="chips picks" role="group" aria-label="Show one game">{['All games', ...GAMES.map(g => g.name)].map((n, i) => <label key={n}><input type="radio" name="only" checked={game === i - 1} onChange={() => setGame(i - 1)} /><span>{n}</span></label>)}</div>
         <ol className="podium" key={game}>
-          {first.map((r, p) => <li key={p} className={`p${p}`}>{r ? <Ghost look={fromCode(r.look)} name={r.name} sub={record(r)} lit={p === 0} mood={p === 0 ? 'happy' : 'angry'} /> : <Ghost name="Open" sub="Nobody stands here yet" />}<div className="step"><b>{r?.place ?? p + 1}</b></div></li>)}
+          {first.map((r, p) => <li key={p} className={`p${p}`}>{r ? <a href={pageFor(r.name)}><Ghost look={fromCode(r.look)} name={r.name} sub={record(r)} lit={p === 0} mood={p === 0 ? 'happy' : 'angry'} /></a> : <Ghost name="Open" sub="Nobody stands here yet" />}<div className="step"><b>{r?.place ?? p + 1}</b></div></li>)}
         </ol>
       </div>
       <div className="climbers">
@@ -39,14 +40,14 @@ export default function Ranks() {
           {rest.map((r, i) => {
             const l = fromCode(r.look)!, c = EYES[l.eye].c;
             return <li key={r.name} style={{ ['--eye' as string]: c, ['--in' as string]: Math.min(i, 6) }} onPointerEnter={() => setNear(i)}>
-              <span className="no">{r.place}</span><Mask finish={FIGHTERS[l.mask].mask} eye={c} mood={near === i ? 'angry' : 'calm'} /><b>{r.name}</b>
+              <span className="no">{r.place}</span><Mask finish={FIGHTERS[l.mask].mask} eye={c} mood={near === i ? 'angry' : 'calm'} /><b><a href={pageFor(r.name)}>{r.name}</a></b>
               <span className="rec">{record(r)}</span>{r.waiting && <a className="cut" href="/join">Waiting<span>&nbsp;now</span></a>}
               <i className="bar" style={{ width: `${Math.max(4, (r.won / most) * 100)}%` }} />
             </li>;
           })}
           {Array.from({ length: open }, (_, i) => <li key={`open ${i}`} className="free" style={{ ['--eye' as string]: '#fff', ['--in' as string]: rest.length + i }}><span className="no">{Math.max(3, list.length) + i + 1}</span><Mask finish={FIGHTERS[(i + 3) % FIGHTERS.length].mask} eye="#fff" /><b>Open</b><span className="rec">Nobody yet</span></li>)}
         </ol>
-        {who !== undefined && <div className="yours">{who ? <><Mask finish={FIGHTERS[who.look.mask].mask} eye={EYES[who.look.eye].c} /><p><b>{mine ? `You are number ${mine.place}` : who.name}</b>{mine ? `${who.name}, with ${mine.won} won and ${mine.lost} lost.` : 'You have not played a cup match yet. Your place shows here after the first one.'}</p><a className="cut" href="/play">Play a match</a></> : <><p><b>Where would you be?</b>Put on a mask and find out.</p><a className="cut" href="/enter">Create account</a></>}</div>}
+        {who !== undefined && <div className="yours">{who ? <><Mask finish={FIGHTERS[who.look.mask].mask} eye={EYES[who.look.eye].c} /><p><b>{mine ? `You are number ${mine.place}` : who.name}</b>{mine ? `${who.name}, with ${mine.won} won and ${mine.lost} lost.` : 'You have not played a cup match yet. Your place shows here after the first one.'}</p><a className="plain" href={pageFor(who.name)}>Your page</a><a className="cut" href="/play">Play a match</a></> : <><p><b>Where would you be?</b>Put on a mask and find out.</p><a className="cut" href="/enter">Create account</a></>}</div>}
         <p className="fine">Most wins first. Only cup matches between two people count. Practice cups, friend matches and empty places do not.</p>
       </div>
     </main>

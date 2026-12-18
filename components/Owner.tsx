@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { FIGHTERS, GAMES, ROUNDS, SCENE_OF, coins } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, begin, clock, me, next, said } from '../lib/me';
+import { SITES, linkTo } from '../lib/links';
 import { pageOf } from '../lib/stream';
 import type { OwnerView, Said } from '../lib/views';
 import { Mask } from './Eyes';
@@ -56,7 +57,8 @@ function Room() {
       <section className="sheet"><h2>{v.people.length} {v.people.length === 1 ? 'person' : 'people'}</h2><p>You can look up the email behind a mask. Each time you do, it is written down. Closing an account signs that person out and keeps them out.</p>
         <ul className="people">{v.people.map(p => { const l = fromCode(p.look) ?? ownLook(0); return <li key={p.id}><Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} /><b>{p.name}</b><span>{p.won} won, {p.lost} lost</span><span>{coins(p.balance)}</span>
           <span className="does">{p.kind === 'guest' ? <span>Guest</span> : real[p.id] ? <span className="real">{real[p.id]}</span> : <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { const r = await api<{ email: string }>(`owner/people/${p.id}`, {}); setReal(o => ({ ...o, [p.id]: r.email })); })}>Show the email</button>}
-            <button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}`, { closed: !p.closed }, 'PUT'))}>{p.closed ? 'Open again' : 'Close account'}</button></span></li>; })}</ul></section>
+            <button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}`, { closed: !p.closed }, 'PUT'))}>{p.closed ? 'Open again' : 'Close account'}</button>
+            {p.links.length > 0 && <><span>{p.links.map(l => <a key={l.site} className="plain" href={linkTo(l)} target="_blank" rel="noreferrer nofollow">{SITES.find(s => s.id === l.site)!.name}</a>)}</span><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}/links`, undefined, 'DELETE'))}>Take the links off</button></>}</span></li>; })}</ul></section>
     </div>
   );
 }

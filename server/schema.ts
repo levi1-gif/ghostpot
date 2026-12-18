@@ -214,4 +214,13 @@ create table backs (
 );
 create index backs_player on backs (player_id);
 create index events_who on events (detail) where what in ('entered', 'alone');
+`, `
+-- Where a player can be found outside GhostPot. Empty until they choose to be known. Only their name on each site is here, never a whole address.
+create table links (
+  player_id uuid not null references players,
+  site text not null check (site in ('tiktok', 'youtube', 'twitch', 'instagram')),
+  name text not null,
+  at timestamptz not null,
+  primary key (player_id, site)
+);
 `];

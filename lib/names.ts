@@ -7,3 +7,6 @@ export const ghostName = () => { let n = ''; do n = `${any(FIRST)} ${any(LAST)}`
 export const isGhostName = (n: string) => { const [a, b, c] = n.split(' '); return c === undefined && FIRST.includes(a) && LAST.includes(b); };
 export const tidy = (n: string) => n.trim().replace(/\s+/g, ' ');
 export const NAME = /^[\p{L}\p{N}][\p{L}\p{N} ]{2,15}$/u;
+// The address of somebody's player page. Names have no hyphens in them, so a hyphen always stands for a space.
+export const pageFor = (name: string) => `/player/${encodeURIComponent(name.replace(/ /g, '-'))}`;
+export const nameIn = (part: string) => { try { const n = decodeURIComponent(part).replace(/-/g, ' '); return NAME.test(n) ? n : null; } catch { return null; } };

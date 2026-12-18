@@ -5,7 +5,7 @@ import { tall } from '../lib/art';
 import { FIGHTERS, SCENE_OF } from '../lib/data';
 import { EYES, bodyArt, SKINS, ownLook, toCode, type Look } from '../lib/look';
 import { api, draft, me, next, said } from '../lib/me';
-import { LONGEST, NAME, ghostName, isGhostName, tidy } from '../lib/names';
+import { LONGEST, NAME, ghostName, isGhostName, pageFor, tidy } from '../lib/names';
 import { Mask } from './Eyes';
 import Scene from './Scene';
 import Terms from './Terms';
@@ -81,7 +81,7 @@ export default function Enter() {
           {who.kind === 'guest' && (adding ? <><div className="twin">{mail}{pass}</div><div className="ways"><button className="cut" type="submit">Keep this ghost</button><button className="plain" type="button" onClick={() => { setAdding(false); setWrong(''); }}>Not now</button></div></>
             : <button className="cut" type="button" onClick={() => setAdding(true)}>Make an account and keep this ghost</button>)}
           {oops}
-          {!adding && <div className="acts"><a className={who.kind === 'guest' ? 'cut dark' : 'cut'} href="/play">Play a match</a>{who.kind !== 'guest' && <a className="cut dark" href="/join">See who is waiting</a>}<a className="plain" href="/characters">Change your ghost</a>{who.owner && <a className="plain" href="/owner">Owner&rsquo;s page</a>}<button className="plain" type="button" onClick={out}>{sure ? 'Sign out and lose this ghost' : 'Sign out'}</button></div>}
+          {!adding && <div className="acts"><a className={who.kind === 'guest' ? 'cut dark' : 'cut'} href="/play">Play a match</a>{who.kind !== 'guest' && <a className="cut dark" href="/join">See who is waiting</a>}<a className="plain" href={pageFor(who.name)}>Your player page</a><a className="plain" href="/characters">Change your ghost</a>{who.owner && <a className="plain" href="/owner">Owner&rsquo;s page</a>}<button className="plain" type="button" onClick={out}>{sure ? 'Sign out and lose this ghost' : 'Sign out'}</button></div>}
         </form> : <form className="sheet" onSubmit={e => { e.preventDefault(); submit(); }}>
           <div className="chips nums two" role="group" aria-label="New or returning"><label><input type="radio" name="new" checked={isNew} onChange={() => turn('new')} /><span>Create account</span></label><label><input type="radio" name="new" checked={!isNew} onChange={() => turn('back')} /><span>Sign in</span></label></div>
           {isNew && <>

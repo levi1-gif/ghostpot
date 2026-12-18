@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { LAST, LONGEST, NAME, ghostName, isGhostName, tidy } from '../lib/names.ts';
+import { SITES, readName, type Link } from '../lib/links.ts';
 import { fromCode } from '../lib/look.ts';
 import { DAY, now } from './clock.ts';
 import type { Q } from './db.ts';
@@ -137,6 +138,22 @@ export async function tagFor(q: Q, me: string, game: number, raw?: unknown) {
   } else if (!(await q('select 1 from tags where player_id = $1 and game = $2', [me, game])).length) throw new Stop(400, 'tag', `Add your ${GAMES[game].name} name first, so the other player can find you.`);
 }
 export const tagsOf = async (q: Q, me: string) => Object.fromEntries((await q<{ game: number; tag: string }>('select game, tag from tags where player_id = $1', [me])).map(r => [r.game, r.tag])) as Record<number, string>;
+
+// ---- Being known ----
+// The mask stays on unless the player adds one of these to their page themselves. Guests cannot: one who loses their browser could never take it down again.
+export const linksOf = async (q: Q, id: string) => { const all = await q<Link>('select site, name from links where player_id = $1', [id]); return SITES.flatMap(s => all.filter(l => l.site === s.id)); };
+export async function showLinks(q: Q, me: Who, f: Record<string, unknown>) {
+  if (me.kind !== 'account') throw new Stop(403, 'guest', 'Make an account first. Then you can show people where to find you.');
+  for (const s of SITES) {
+    const raw = tidy(String(f[s.id] ?? '')), name = raw && readName(s.id, raw);
+    if (raw && !name) throw new Stop(400, s.id, `That does not look like a ${s.name} name. Type it like @yourname.`);
+    if (name && UGLY.some(w => flat(name).includes(w))) throw new Stop(400, s.id, 'We cannot show that name to other players.');
+    if (name) await q('insert into links as l (player_id, site, name, at) values ($1, $2, $3, $4) on conflict (player_id, site) do update set name = excluded.name, at = excluded.at where l.name <> excluded.name', [me.id, s.id, name, now()]);
+    else await q('delete from links where player_id = $1 and site = $2', [me.id, s.id]);
+  }
+  return linksOf(q, me.id);
+}
+export const dropLinks = async (q: Q, id: string) => { await q('delete from links where player_id = $1', [id]); };
 
 // ---- The owner ----
 // Whoever runs GhostPot signs up like everybody else, then types the owner's key once. Only its fingerprint is here, so reading this file opens nothing.

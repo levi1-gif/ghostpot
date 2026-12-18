@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { ENTRY, FEE, PLACES, POT, PRIZE, PROOF_FROM, START, potOf, prizeOf } from '../lib/data.ts';
+import { linkTo, readName } from '../lib/links.ts';
+import { nameIn, pageFor } from '../lib/names.ts';
 import { readLink } from '../lib/stream.ts';
 import { DAY, HOUR, MINUTE, SECOND, jump, now } from '../server/clock.ts';
 import { shares } from '../server/backs.ts';
@@ -10,8 +12,8 @@ import { FINAL, enter as join, leave, openCups, practise, refresh, skip, startOf
 import { db, shut, type Db, type Q } from '../server/db.ts';
 import { accept as take, back, challenge as call, claim, goLive, prove, quit, rule, setTime } from '../server/matches.ts';
 import { balance, cup as pot, move, player as purse, topUp } from '../server/money.ts';
-import { claimOwner, closeAccount, goodName, guest, keepGhost, logIn, recover, signIn, signUp, tagFor, whoIs, type Who } from '../server/players.ts';
-import { cupsNow, inviteOf, ownerRoom, playOf, ranks, unmask, wallet, watch } from '../server/views.ts';
+import { claimOwner, closeAccount, dropLinks, goodName, guest, keepGhost, logIn, recover, showLinks, signIn, signUp, tagFor, whoIs, type Who } from '../server/players.ts';
+import { cupsNow, inviteOf, ownerRoom, playOf, playerPage, ranks, unmask, wallet, watch } from '../server/views.ts';
 
 let d: Db;
 before(async () => { process.env.PGLITE_DIR = 'memory'; d = await db(); });
@@ -293,6 +295,32 @@ test('two players swap in-game names, and only while they have a match', async (
   const m = (await playOf(d, a)).match!; assert.equal(m.tag, 'Keke_7, PC'); assert.equal((await playOf(d, b)).match!.tag, 'Danfo10, PS5');
   assert.ok(!JSON.stringify([await watch(d, c), await cupsNow(d, c), await ranks(d.q, -1, c), await ownerRoom(d.q)]).includes('Danfo10'), 'nobody else sees it');
   await tagFor(d.q, b.id, 3, 'Keke_8, PC'); assert.equal((await playOf(d, a)).match!.tag, 'Keke_8, PC'); await scores(m.id); await answer(m.id, a.id, 'won'); await answer(m.id, b.id, 'lost'); assert.equal((await playOf(d, a)).last!.tag, null, 'and it is gone when the match is over');
+});
+
+test('a player page: the ghost, the record, and nothing about who it is', async () => {
+  const f = form(), me = (await whoIs(d.q, (await signUp(d.tx, f)).token))!, [b, c] = [await ghost(), await ghost()], page = async (n = me.name) => (await playerPage(d.q, n))!;
+  const none = await page(); assert.deepEqual([none.won, none.lost, none.place, none.cups, none.matches, none.links, none.in, none.live], [0, 0, null, [], [], [], null, false]); assert.equal(none.games.length, 5);
+  assert.equal(nameIn(pageFor(me.name).split('/')[2]), me.name); assert.equal((await page(me.name.toUpperCase())).name, me.name); for (const bad of ['%E0%A4%A', 'a', '<b>hi</b>', "x' or 1=1", 'a'.repeat(40)]) assert.equal(nameIn(bad), null, bad);
+  assert.equal(await playerPage(d.q, 'Nobody At All'), null); const [bot] = await d.q<{ name: string }>("select name from players where kind = 'practice' limit 1"); assert.equal(await playerPage(d.q, bot.name), null, 'practice ghosts have no page');
+  const open = await cup(4, 1); await d.tx(q => enter(q, open, me.id)); assert.deepEqual((await page()).in, { game: 4, day: 1 }); await d.tx(q => leave(q, open, me.id));
+  const id = await group(4, 1, [me, b]); await playOut(id, me.id); const after = await page(), theirs = await page(b.name);
+  assert.deepEqual([after.won, after.lost, after.games[4].won, after.cups.length, after.cups[0].game, after.in], [1, 0, 1, 1, 4, null]); assert.ok(after.place! >= 1); assert.deepEqual([after.matches.length, after.matches[0].won, after.matches[0].them.name], [1, true, b.name]);
+  assert.deepEqual([theirs.won, theirs.lost, theirs.guest, theirs.cups.length, theirs.matches[0].won], [0, 1, true, 0, false]);
+  await solo(0, c); await win(c); assert.deepEqual((await page(c.name)).matches, [], 'practice is not on it');
+  const all = JSON.stringify([after, theirs]).toLowerCase(); for (const secret of [f.email, f.password, me.id, b.id, TAG]) assert.ok(!all.includes(secret.toLowerCase()), 'never on the page');
+});
+
+test('being known: only what the player adds, and they can take it off', async () => {
+  const me = await account(), g = await ghost(), show = (who: Who, f: object) => d.tx(q => showLinks(q, who, f as Record<string, unknown>)), links = async () => (await playerPage(d.q, me.name))!.links;
+  await assert.rejects(show(g, { tiktok: '@me' }), no('guest'));
+  assert.deepEqual(await show(me, { instagram: 'https://www.instagram.com/some.one/?hl=en', tiktok: ' @Some_One ', youtube: 'youtube.com/@some-one', twitch: 'someone' }), [{ site: 'tiktok', name: 'Some_One' }, { site: 'youtube', name: 'some-one' }, { site: 'twitch', name: 'someone' }, { site: 'instagram', name: 'some.one' }]);
+  for (const [site, bad] of [['tiktok', 'https://evil.com/@me'], ['tiktok', 'javascript:alert(1)'], ['youtube', 'https://youtube.com/watch?v=abc'], ['youtube', 'https://youtube.com.evil.com/@me'], ['twitch', 'a b c'], ['instagram', 'me@example.com'], ['instagram', 'https://instagram.com/p/123'], ['tiktok', 'fuck_you'], ['twitch', '"><script>']] as const)
+    await assert.rejects(show(me, { [site]: bad }), no(site), bad);
+  assert.equal((await links()).length, 4, 'a bad one changes nothing'); for (const l of await links()) assert.equal(new URL(linkTo(l)).protocol, 'https:');
+  assert.equal(readName('tiktok', 'https://www.tiktok.com/@me.too?lang=en'), 'me.too'); assert.equal(readName('twitch', 'https://www.twitch.tv/videos/123'), null);
+  await show(me, { tiktok: 'other' }); assert.deepEqual(await links(), [{ site: 'tiktok', name: 'other' }]); assert.deepEqual((await ownerRoom(d.q)).people.find(p => p.id === me.id)!.links, [{ site: 'tiktok', name: 'other' }]);
+  await dropLinks(d.q, me.id); assert.deepEqual(await links(), []);
+  await d.tx(q => closeAccount(q, g, me.id, true)); assert.equal(await playerPage(d.q, me.name), null, 'a closed account has no page');
 });
 
 test('backing a side: what each one gets', () => {
