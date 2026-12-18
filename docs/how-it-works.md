@@ -8,7 +8,17 @@ Amounts are whole units, a thousand to a coin. Every movement is a transfer with
 
 Each transfer has a key, such as "this player's entry to this cup", so the same thing can never be charged twice, even with two tabs open.
 
-A cup takes 500 coins from 20 players. 9,000 go to the winner and 1,000 (10%) leave the game. Coins are free, and nothing turns them into money.
+A cup takes 500 coins from each player, up to 20 of them. A full cup pays 9,000 to the winner, and 1,000 (10%) leave the game. With fewer players the pot is smaller and the split is the same. Coins are free, and nothing turns them into money.
+
+## Cups
+
+A real cup only has people in it. It starts when it is full, or at its time if at least two people are in. Somebody drawn against an empty place goes straight through, and that does not count on the leaderboard. Somebody who turns up alone gets their coins back.
+
+A practice cup is one person and 19 practice ghosts. It takes no coins, pays nothing and never touches the leaderboard, so there is nothing to farm.
+
+## Backing a side
+
+When a match between two people is drawn, fans have three minutes to put 10 to 500 coins behind one player, once. It closes when the match starts, or as soon as either player has answered. The winning side gets its coins back and shares what the other side put in, minus 10%. If only one side was backed, a player never answered or a coin toss decided it, everybody gets their coins back. Nobody can back a match in a cup they are in, and the owner, who settles disagreements, cannot back at all.
 
 ## Rushes
 
@@ -34,23 +44,33 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 
 ## Sign in and privacy
 
-- Google sign-in uses the code flow with PKCE, a state and a nonce. The name, email and Google ID of an account are kept in their own table.
-- Nothing leaves that table except when the owner presses "Show who this is", and each time that happens it is written down.
+- An account is an email and a password. The password and the recovery code are kept only as scrypt hashes. A wrong password and an unknown email get the same answer in about the same time.
+- GhostPot sends no emails. The recovery code, shown once, is the only way back into an account. Using it signs out every other browser.
+- Trying passwords, recovery codes or owner's keys one after another is stopped after a few goes.
+- Emails live in their own table. The only person who can see one is the owner, one at a time, and each time it is written down.
+- An in-game name is shown to the player you are matched with, until the match is over, and to nobody else.
+- Pictures and links sent as proof are deleted after a week.
 - The browser holds a random token in a cookie that scripts cannot read. The database holds only its hash.
 - Every request that changes something must come from the site itself, and nobody can send too many at once.
-- Guests can do everything except stream. They can keep their ghost later by adding Google.
+- The browser is told to load scripts, styles and data only from GhostPot, and to let only YouTube and Twitch play inside a page.
+- Guests can do everything except stream. They can keep their ghost later by adding an email and a password.
 
 ## Endpoints
 
 | Call | What it does |
 |---|---|
 | `GET /api/me`, `PUT /api/me/ghost` | Who you are, and your character |
-| `POST /api/auth/guest`, `/auth/google`, `/auth/out` | In and out |
+| `PUT /api/me/tag` | Your in-game name for one game |
+| `POST /api/auth/up`, `/in`, `/out`, `/forgot` | Make an account, sign in, sign out, use a recovery code |
+| `POST /api/auth/guest`, `/auth/keep` | Play as a guest, and turn a guest into an account |
 | `GET /api/cups` | Open cups and places left |
-| `POST /api/cups/:id/enter`, `/leave`, `/fill`, `/skip` | Join, leave, fill with practice ghosts, jump to the final |
+| `POST /api/cups/:id/enter`, `/leave` | Join a cup, or leave it before it starts |
+| `POST /api/cups/practice`, `/cups/:id/skip` | Start a practice cup, and jump to its final |
 | `GET /api/play` | Everything the Play screen needs |
 | `POST /api/friendlies`, `GET` and `POST /api/friendlies/:invite` | Make, look at and accept an invite |
 | `POST /api/matches/:id/claim`, `/proof`, `/time`, `/stream`, `/quit` | Answer, send proof, change the time, go live, cancel |
+| `POST /api/matches/:id/back` | Put coins behind one side |
 | `GET /api/watch`, `GET /api/ranks` | Live matches, and the leaderboard |
 | `GET /api/wallet`, `POST /api/wallet/topup` | Your coins, and more of them for free when you run out |
+| `POST /api/owner/claim` | Become the owner with the key, once |
 | `GET /api/owner` and the calls under it | Owner only |

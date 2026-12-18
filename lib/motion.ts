@@ -8,11 +8,11 @@ gsap.registerPlugin(useGSAP, ScrollTrigger, ScrollSmoother);
 ScrollTrigger.config({ ignoreMobileResize: true });   // the address bar sliding away must not make the scenes jump
 
 export const MOVE = '(prefers-reduced-motion: no-preference)';
-export const WIDE = '(prefers-reduced-motion: no-preference) and (min-width: 900px), (prefers-reduced-motion: no-preference) and (max-height: 500px)';
+export const WIDE = '(prefers-reduced-motion: no-preference) and (min-width: 900px), (prefers-reduced-motion: no-preference) and (max-height: 500px) and (min-width: 480px)';
 // phones and tablets get the same held scenes as a computer
 export const PIN = MOVE;
 // tall and narrow screens stack things, everything else sits side by side
-export const SMALL = `${MOVE} and (max-width: 899px) and (min-height: 501px)`;
+export const SMALL = `${MOVE} and (max-width: 899px) and (min-height: 501px), ${MOVE} and (max-width: 479px)`;
 
 // Where a section's painting begins. The plain colour above it is only there to be scrolled through, so links skip it.
 export const land = (id: string) => {

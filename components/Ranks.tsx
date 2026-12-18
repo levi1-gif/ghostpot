@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
-import { FIGHTERS, GAMES, SCENE_OF, ranked } from '../lib/data';
+import { FIGHTERS, GAMES, SCENE_OF } from '../lib/data';
 import { EYES, fromCode } from '../lib/look';
 import { me, useRanks } from '../lib/me';
 import { Mask } from './Eyes';
@@ -11,9 +11,9 @@ import Scene from './Scene';
 // The leaderboard: the top three stand on their steps in front of the burning pot, everybody else climbs below them.
 export default function Ranks() {
   const el = useRef<HTMLElement>(null), who = me.use(), [game, setGame] = useState(-1), [near, setNear] = useState(-1), { name, fx, alt } = SCENE_OF['/leaderboard'];
-  // the server's list, or the ten it opens with when it cannot be reached
-  const live = useRanks(game), known = live !== undefined, list = live?.top.length ? live.top : known ? ranked(game).map((r, i) => ({ ...r, place: i + 1, practice: true, waiting: false })) : [];
-  const top = list.slice(0, 3), rest = list.slice(3), most = list[0]?.won ?? 1, mine = live?.me, record = (r: { won: number; lost: number; practice: boolean }) => `${r.practice ? 'Practice, ' : ''}${r.won} won, ${r.lost} lost`;
+  // places nobody has earned yet are shown as open
+  const live = useRanks(game), known = live !== undefined, list = live?.top ?? [], first = (known ? [0, 1, 2] : []).map(p => list[p] ?? null), rest = list.slice(3), open = known ? Math.max(0, 7 - Math.max(3, list.length)) : 0;
+  const most = list[0]?.won || 1, mine = live?.me, record = (r: { won: number; lost: number }) => `${r.won} won, ${r.lost} lost`;
 
   useGSAP(() => { if (matchMedia(MOVE).matches) gsap.from('.back .words i', { yPercent: 120, duration: 0.9, stagger: 0.08, ease: 'expo.out', delay: 0.15 }); }, { scope: el });
   useGSAP(() => {
@@ -31,7 +31,7 @@ export default function Ranks() {
       <div className="summit">
         <div className="chips picks" role="group" aria-label="Show one game">{['All games', ...GAMES.map(g => g.name)].map((n, i) => <label key={n}><input type="radio" name="only" checked={game === i - 1} onChange={() => setGame(i - 1)} /><span>{n}</span></label>)}</div>
         <ol className="podium" key={game}>
-          {top.map((r, p) => <li key={p} className={`p${p}`}><Ghost look={fromCode(r.look)} name={r.name} sub={record(r)} lit={p === 0} mood={p === 0 ? 'happy' : 'angry'} /><div className="step"><b>{r.place}</b></div></li>)}
+          {first.map((r, p) => <li key={p} className={`p${p}`}>{r ? <Ghost look={fromCode(r.look)} name={r.name} sub={record(r)} lit={p === 0} mood={p === 0 ? 'happy' : 'angry'} /> : <Ghost name="Open" sub="Nobody stands here yet" />}<div className="step"><b>{r?.place ?? p + 1}</b></div></li>)}
         </ol>
       </div>
       <div className="climbers">
@@ -40,13 +40,14 @@ export default function Ranks() {
             const l = fromCode(r.look)!, c = EYES[l.eye].c;
             return <li key={r.name} style={{ ['--eye' as string]: c, ['--in' as string]: Math.min(i, 6) }} onPointerEnter={() => setNear(i)}>
               <span className="no">{r.place}</span><Mask finish={FIGHTERS[l.mask].mask} eye={c} mood={near === i ? 'angry' : 'calm'} /><b>{r.name}</b>
-              <span className="rec">{record(r)}</span>{r.waiting && !r.practice && <a className="cut" href="/join">Waiting<span>&nbsp;now</span></a>}
+              <span className="rec">{record(r)}</span>{r.waiting && <a className="cut" href="/join">Waiting<span>&nbsp;now</span></a>}
               <i className="bar" style={{ width: `${Math.max(4, (r.won / most) * 100)}%` }} />
             </li>;
           })}
+          {Array.from({ length: open }, (_, i) => <li key={`open ${i}`} className="free" style={{ ['--eye' as string]: '#fff', ['--in' as string]: rest.length + i }}><span className="no">{Math.max(3, list.length) + i + 1}</span><Mask finish={FIGHTERS[(i + 3) % FIGHTERS.length].mask} eye="#fff" /><b>Open</b><span className="rec">Nobody yet</span></li>)}
         </ol>
-        {who !== undefined && <div className="yours">{who ? <><Mask finish={FIGHTERS[who.look.mask].mask} eye={EYES[who.look.eye].c} /><p><b>{mine ? `You are number ${mine.place}` : who.name}</b>{mine ? `${who.name}, with ${mine.won} won and ${mine.lost} lost.` : 'No matches yet. Win one and your climb starts here.'}</p><a className="cut" href="/play">Play a match</a></> : <><p><b>Where would you be?</b>Put on a mask and find out.</p><a className="cut" href="/enter">Sign up</a></>}</div>}
-        <p className="fine">Most wins first. The ones marked Practice are run by GhostPot, so the board is never empty. Nobody can see who is behind a mask.</p>
+        {who !== undefined && <div className="yours">{who ? <><Mask finish={FIGHTERS[who.look.mask].mask} eye={EYES[who.look.eye].c} /><p><b>{mine ? `You are number ${mine.place}` : who.name}</b>{mine ? `${who.name}, with ${mine.won} won and ${mine.lost} lost.` : 'You have not played a cup match yet. Your place shows here after the first one.'}</p><a className="cut" href="/play">Play a match</a></> : <><p><b>Where would you be?</b>Put on a mask and find out.</p><a className="cut" href="/enter">Create account</a></>}</div>}
+        <p className="fine">Most wins first. Only cup matches between two people count. Practice cups, friend matches and empty places do not.</p>
       </div>
     </main>
   );

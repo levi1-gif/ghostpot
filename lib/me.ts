@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
-import { TAKEN } from './data.ts';
 import { fromCode, ownLook, type Look } from './look.ts';
 import type { CupView, MeView, RanksView, Start, WaitingRow } from './views.ts';
 
@@ -42,14 +41,14 @@ function remote<T>(load: () => Promise<T>) {
 
 // ---- who is here ----
 export type Me = Omit<MeView, 'look'> & { look: Look };
-type Begin = { me: Me | null; google: boolean; home: boolean };
+type Begin = { me: Me | null; home: boolean };
 const read = (m: MeView | null): Me | null => m && { ...m, look: fromCode(m.look) ?? ownLook(0) };
 export const begin = remote<Begin>(async () => { const s = await api<Start>('me'); return { ...s, me: read(s.me) }; });
 export const me = {
   // undefined: not known yet. null: nobody is signed in
   get: () => { const b = begin.get(); return b === undefined ? undefined : b?.me ?? null; },
   use: () => { const b = begin.use(); return b === undefined ? undefined : b?.me ?? null; },
-  set: (m: Me | null) => begin.set({ google: false, home: false, ...begin.get(), me: m }),
+  set: (m: Me | null) => begin.set({ home: false, ...begin.get(), me: m }),
   refresh: begin.refresh
 };
 
@@ -60,8 +59,8 @@ export function useCups() {
   useEffect(() => { if (cups.get() !== undefined && cups.age() > 8000) cups.refresh(); }, []);
   return c;
 }
-// How many places are taken. The design's own numbers stand in until the server has answered.
-export const placesIn = (c: { cups: CupView[] } | null | undefined, game: number, day: number) => c?.cups.find(x => x.game === game && x.day === day)?.taken ?? TAKEN[game][day];
+// How many people are in a cup.
+export const placesIn = (c: { cups: CupView[] } | null | undefined, game: number, day: number) => c?.cups.find(x => x.game === game && x.day === day)?.taken ?? 0;
 
 // ---- the leaderboard, one list for each game ----
 const boards = new Map<number, ReturnType<typeof remote<RanksView>>>();
@@ -74,7 +73,7 @@ export function useRanks(game: number) {
 
 // ---- kept in this browser ----
 // what somebody picked on another page before coming to Play
-export type Pick = { game: number; day: number; friend?: boolean };
+export type Pick = { game: number; day: number; how?: 'friend' | 'practice' };
 export const pick = kept<Pick>('gp-pick', () => sessionStorage);
 // a ghost made before signing in, waiting to be worn
 export const draft = kept<Look>('gp-look', () => sessionStorage);
@@ -91,6 +90,8 @@ export const clock = (iso: string) => {
 };
 // when a cup starts. Tonight stays tonight, even when it starts after midnight
 export const startsAt = (c: { day: number; startsAt: string }) => (c.day ? clock(c.startsAt) : clock(c.startsAt).replace(/^.* at /, 'tonight at '));
+// only the hour, when it is today
+export const hour = (iso: string) => clock(iso).replace(/^today at /, '');
 // the first half hour at least an hour from now
 export const soon = () => new Date(Math.ceil((Date.now() + 36e5) / 18e5) * 18e5);
 // what a date and time field wants: local time, to the minute

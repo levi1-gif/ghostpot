@@ -1,6 +1,6 @@
 # Putting GhostPot online
 
-All three services have a free plan that is enough to start with. You make the accounts and copy the keys yourself. Never put a key in the code, in a chat or in a screenshot.
+Both services have a free plan that is enough to start with. You make the accounts and copy the keys yourself. Never put a key in the code, in a chat or in a screenshot.
 
 Buttons may have moved or been renamed since this was written. Look for the closest match.
 
@@ -19,26 +19,21 @@ That is your `DATABASE_URL`. The site makes its own tables the first time it run
 4. Deploy, then copy the address it gives you, such as `https://ghostpot.vercel.app`.
 5. Put the region nearest your database in `vercel.json`, then push. Vercel has a list of the short names, such as `iad1` for US East. Otherwise every press has to cross an ocean and back.
 
-Guests can already play at this point.
+People can already make accounts and play at this point. Nothing else is needed for that: accounts use an email and a password, and GhostPot sends no emails.
 
-## 3. Sign in with Google
+## 3. Become the owner
 
-1. Open [console.cloud.google.com](https://console.cloud.google.com) and create a project.
-2. Fill in the sign-in screen: the app's name and a support email. **People signing in can see that email**, so use one you are happy to show.
-3. Create a client of type **Web application**. Under **Authorized redirect URIs**, add your address followed by `/api/auth/google/callback`:
-   - `https://ghostpot.vercel.app/api/auth/google/callback`
-   - `http://localhost:3000/api/auth/google/callback`, if you want to try it on your computer
-4. Publish the app. Until you do, only people you list as testers can sign in.
-5. In Vercel, add these and deploy again:
+The owner settles disagreements, closes accounts that cheat and can look up the email behind a mask. One account can be the owner, and it gets in with a key that works once.
 
-| Name | What to put |
-|---|---|
-| `GOOGLE_CLIENT_ID` | From the client you made |
-| `GOOGLE_CLIENT_SECRET` | From the same place |
-| `OWNER_EMAILS` | The Google email you will sign in with |
-| `SITE_URL` | Your address, with no slash at the end |
+The code only holds the fingerprint of the key, so reading it opens nothing. This copy of the code carries the fingerprint of the key for ghostpot.vercel.app. **For your own copy, make your own key:**
 
-Sign up with that email and `/owner` opens for you and nobody else.
+```bash
+node -e "const c=require('crypto'),s='ABCDEFGHJKMNPQRTUVWXY346789',k=Array.from({length:24},()=>s[c.randomInt(s.length)]).join('');console.log('Key, keep it private:',k.match(/.{4}/g).join('-'));console.log('OWNER_KEY_PRINT:',c.createHash('sha256').update(k).digest('base64url'))"
+```
+
+1. Save the key somewhere private.
+2. In Vercel, add `OWNER_KEY_PRINT` with the fingerprint, and deploy again.
+3. Make an account on your site, open `/owner` and type the key.
 
 ## On your own computer
 

@@ -85,7 +85,7 @@ export default function Maker() {
           <fieldset className={`parts p-${tab}`} key={tab}><legend>{names[tab][look[tab]]}</legend>{names[tab].map((n, i) => <label key={n} title={n}><input type="radio" name={tab} checked={look[tab] === i} onChange={() => set(tab, i)} aria-label={n} />{part(tab, i)}</label>)}</fieldset>
           <div className="acts"><button className="cut" type="button" onClick={wear} disabled={worn || busy || who === undefined}>{worn ? 'Wearing it' : 'Wear this ghost'}</button><button className="cut dark" type="button" onClick={surprise} disabled={busy}>Surprise me</button><button className="plain" type="button" onClick={keep} disabled={busy || saving}>{saving ? 'Painting it' : 'Save the picture'}</button></div>
           {wrong && <p className="wrong" role="alert">{wrong}</p>}
-          <p className="tip">{HOW_MANY.toLocaleString('en')} different ghosts, with more parts coming. You&rsquo;ll be able to claim yours as an NFT later.</p>
+          <p className="tip">{HOW_MANY.toLocaleString('en')} different ghosts. Yours is what players and fans see instead of you.</p>
         </div>
       </div>
       <section className="first">

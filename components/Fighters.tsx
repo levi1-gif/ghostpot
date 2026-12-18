@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { gsap, useGSAP, arrive, PIN } from '../lib/motion';
 import { card, wide } from '../lib/art';
 import { FIGHTERS } from '../lib/data';
+import { HOW_MANY } from '../lib/look';
 import { PaintedEyes } from './Eyes';
 import { EDGE } from './Ghost';
 import { Cuts, Lines } from './Scene';
@@ -33,7 +34,7 @@ export default function Fighters() {
       <Lines v={[33, 66]} h={[22]} />
       <div className="stage"><div data-deep>
         <img className="far" {...wide('green-pot')} width={1344} height={756} alt="" loading="lazy" />
-        <header data-ride="0.3"><h2>No two ghosts alike</h2><p>Pick your fighter, then <a className="mend" href="/characters">make it yours</a>. You&rsquo;ll be able to claim it as an NFT later.</p></header>
+        <header data-ride="0.3"><h2>{HOW_MANY.toLocaleString('en')} different ghosts</h2><p>Pick your fighter, then <a className="mend" href="/characters">make it yours</a>. Nobody else can have your ghost name.</p></header>
         <div className="arc" data-ride="0.3">
           {FIGHTERS.map((f, i) => (
             <figure className={i === now ? 'card on' : 'card'} key={f.name} style={{ ['--eye' as string]: f.eye }}>

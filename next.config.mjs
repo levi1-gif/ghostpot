@@ -1,12 +1,21 @@
-// What the browser is told about every page. Only YouTube and Twitch may play inside ours, and nobody may put ours inside theirs.
+// What the browser is told about every page. Scripts, styles, pictures and data only come from GhostPot itself, only YouTube and Twitch may play
+// inside our pages, and nobody may put ours inside theirs. Next's own start-up scripts are written into the page, so those are allowed.
+const DEV = process.env.NODE_ENV !== 'production';
+const rules = [
+  "default-src 'self'", `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self'", "font-src 'self'", `connect-src 'self'${DEV ? ' ws:' : ''}`,
+  'frame-src https://www.youtube-nocookie.com https://player.twitch.tv', "frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"
+];
 const headers = [
   { key: 'x-content-type-options', value: 'nosniff' },
   { key: 'referrer-policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'content-security-policy', value: "frame-ancestors 'none'; frame-src https://www.youtube-nocookie.com https://player.twitch.tv; object-src 'none'; base-uri 'self'" }
+  { key: 'strict-transport-security', value: 'max-age=63072000; includeSubDomains' },
+  { key: 'permissions-policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+  { key: 'content-security-policy', value: rules.join('; ') }
 ];
 export default {
   // Next's own floating badge sat on top of the Menu button while designing
   devIndicators: false,
+  poweredByHeader: false,
   serverExternalPackages: ['@electric-sql/pglite'],
   // a picture sent as proof brings its own, stricter rules, and these would replace them
   headers: async () => [{ source: '/((?!api/owner/proofs).*)', headers }]

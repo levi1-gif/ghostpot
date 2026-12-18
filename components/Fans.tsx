@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { gsap, useGSAP, unfold, PIN } from '../lib/motion';
-import { coins, type Finish } from '../lib/data';
+import { LEAST, MOST, coins, winBack, type Finish } from '../lib/data';
 import { Mask } from './Eyes';
 import Scene, { Cuts, Lines } from './Scene';
 
@@ -10,7 +10,7 @@ const ROWS = [{ n: 11, size: 7.4, y: 0, o: 0.45 }, { n: 8, size: 11, y: 9, o: 0.
 const FIN: Finish[] = ['bone', 'hacker', 'striker', 'boss', 'wanderer', 'brawler', 'king'];
 const BET = 50;
 // A sample sum: what the other side put in, minus 10%, shared by the size of each winning side.
-const back = (side: number) => BET + Math.floor((SIDES[1 - side].pool * 0.9 * BET) / (SIDES[side].pool + BET));
+const back = (side: number) => winBack(BET, SIDES[side].pool + BET, SIDES[1 - side].pool);
 
 export default function Fans() {
   const el = useRef<HTMLElement>(null), [side, setSide] = useState(0);
@@ -42,13 +42,13 @@ export default function Fans() {
         </div>
         <div className="say" data-ride="0.38">
           <i className="ln h" /><h2>Fans can back a side</h2>
-          <p>Choose who will win before the match starts, and put your free coins behind them. This part is opening soon. Watching is open now.</p>
+          <p>When a cup is drawn, its matches open on the <a href="/watch">Watch page</a> for three minutes. Put {LEAST} to {MOST} free coins behind the player you think will win. If they do, you share what the other side put in, minus 10%.</p>
           <div>
             <div className="sides" role="group" aria-label="Pick a side in this sample match">
               {SIDES.map((s, i) => <button key={s.name} aria-pressed={side === i} onClick={() => setSide(i)} style={{ ['--eye' as string]: s.eye }}>Back {s.name}</button>)}
             </div>
             <div className="pool" aria-hidden="true"><i style={{ width: `${left * 100}%` }} /></div>
-            <p className="back" aria-live="polite">Put {coins(BET)} on {SIDES[side].name}. A win pays back <b>{coins(back(side))}</b> in this sample match.</p>
+            <p className="back" aria-live="polite">This match is only an example. Put {coins(BET)} behind {SIDES[side].name}, and a win gives you back <b>{coins(back(side))}</b>.</p>
           </div>
         </div>
         <i className="dusk" />

@@ -46,7 +46,7 @@ export default function Games() {
     <section ref={el} id="games" className="games" style={{ ['--now' as string]: ARENAS[on].ground }}>
       <div className="yard"><div data-deep>
         <Lines v={[22, 78]} h={[32, 68]} />
-        <header className="intro"><h2><span><i>Pick</i></span> <span><i>your</i></span> <span><i>game</i></span></h2><p>You play on your own phone or console, the way you already do. GhostPot runs the cup.</p></header>
+        <header className="intro"><h2><span><i>Pick</i></span> <span><i>your</i></span> <span><i>game</i></span></h2><p>You play on your own phone or console, the way you already do. GhostPot draws the matches and keeps the score.</p></header>
         <div className="worlds">
           {ARENAS.map((a, i) => (
             <div key={i} className={i === on ? 'world on' : 'world'} aria-hidden="true" style={{ ['--at' as string]: a.at }}>

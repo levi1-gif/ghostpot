@@ -166,4 +166,52 @@ begin
   return null;
 end $$;
 create constraint trigger lines_balance after insert on lines deferrable initially deferred for each row execute function must_balance();
+`, `
+-- Accounts are an email and a password now. Passwords and recovery codes are only kept scrambled.
+alter table players drop constraint players_kind_check;
+update players set kind = 'account' where kind = 'google';
+alter table players add constraint players_kind_check check (kind in ('account', 'guest', 'practice'));
+alter table players add column owner boolean not null default false;
+alter table players add column closed_at timestamptz;
+alter table people alter column google_id drop not null;
+alter table people add column password text;
+alter table people add column recovery text;
+create unique index people_email on people (lower(email));
+
+-- How the other player finds you inside each game.
+create table tags (
+  player_id uuid not null references players,
+  game smallint not null,
+  tag text not null,
+  at timestamptz not null,
+  primary key (player_id, game)
+);
+
+-- A practice cup is one person and 19 practice ghosts. No coins go in or out, and it says nothing on the leaderboard.
+alter table cups add column practice boolean not null default false;
+-- Places in a real cup are for people only. One that somebody was already playing alone against practice ghosts carries on as practice.
+delete from seats s using cups c, players p where c.id = s.cup_id and c.status = 'open' and p.id = s.player_id and p.kind = 'practice';
+update cups c set practice = true where c.status = 'playing' and (select count(*) from seats s join players p on p.id = s.player_id where s.cup_id = c.id and p.kind <> 'practice') < 2;
+-- The leaderboard starts again from the cup matches that two people really played.
+delete from records;
+insert into records (player_id, game, won, lost)
+  select x.p, x.game, sum(x.w), sum(1 - x.w) from (
+    select unnest(array[m.a, m.b]) as p, m.game, unnest(array[(m.winner = m.a)::int, (m.winner = m.b)::int]) as w
+    from matches m join players a on a.id = m.a join players b on b.id = m.b
+    where m.cup_id is not null and m.status = 'decided' and m.winner is not null and m.how in ('agreed', 'referee', 'proof', 'late') and (m.said_a is not null or m.said_b is not null) and a.kind <> 'practice' and b.kind <> 'practice'
+  ) x group by x.p, x.game;
+
+-- Fans who put coins behind one side of a match. paid is what they got back, empty until the match is over.
+create table backs (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid not null references matches,
+  player_id uuid not null references players,
+  side text not null check (side in ('a', 'b')),
+  coins int not null check (coins > 0),
+  at timestamptz not null,
+  paid int,
+  unique (match_id, player_id)
+);
+create index backs_player on backs (player_id);
+create index events_who on events (detail) where what in ('entered', 'alone');
 `];

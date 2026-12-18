@@ -1,17 +1,17 @@
 'use client';
 import { useRef } from 'react';
 import { gsap, useGSAP, arrive, MOVE, SMALL } from '../lib/motion';
-import { SCENE_OF, ranked } from '../lib/data';
-import { EYES, fromCode } from '../lib/look';
+import { SCENE_OF } from '../lib/data';
+import { EYES, fromCode, ownLook } from '../lib/look';
 import { useRanks } from '../lib/me';
 import Portrait from './Portrait';
 import Scene, { Cuts, Lines } from './Scene';
 
 // The five best, climbing to the pot. On a wide screen each one stands on their own step. On an upright one the steps lie on
-// their side: five bars, the longest at the top, so every name can be read.
+// their side: five bars, the longest at the top, so every name can be read. A place nobody has earned yet is a shadow.
 export default function Board() {
   const el = useRef<HTMLElement>(null), { name, fx, alt } = SCENE_OF['/leaderboard'];
-  const live = useRanks(-1)?.top, best = (live?.length ? live : ranked(-1).map(r => ({ ...r, practice: true }))).slice(0, 5);
+  const live = useRanks(-1)?.top ?? [], best = [0, 1, 2, 3, 4].map(p => live[p] ?? null);
   useGSAP(() => {
     gsap.matchMedia().add({ move: MOVE, small: SMALL }, c => {
       if (!c.conditions!.move) return;
@@ -29,11 +29,11 @@ export default function Board() {
       <Lines v={[25, 50, 75]} h={[18, 34]} />
       <div className="stage"><div data-deep className="ascent">
         <Scene name={name} fx={fx} alt={alt} words={<h2><span><i>Top</i></span> <span><i>ghosts</i></span></h2>} />
-        <div className="told" data-ride="0.3"><p>Win and you climb. Everyone can see your record, but only behind your mask.</p><a className="cut" href="/leaderboard">See every game</a><p className="hint">{best.every(r => r.practice) ? 'All practice ghosts. Nobody real has beaten them yet.' : `${best.filter(r => r.practice).length} of these are practice ghosts.`}</p></div>
+        <div className="told" data-ride="0.3"><p>{live.length ? 'Win and you climb. Everyone can see your record, but only behind your mask.' : 'Win a cup match and you climb. The places below are still open.'}</p><a className="cut" href="/leaderboard">See every game</a></div>
         <ol className="stairs">
           {best.map((r, p) => {
-            const look = fromCode(r.look)!;
-            return <li key={p} className={`k${p}`} style={{ ['--eye' as string]: EYES[look.eye].c }}><div className="peep"><div className="bust"><Portrait look={look} mood={p ? 'angry' : 'happy'} /></div></div><div className="riser"><span className="no">{p + 1}</span><b>{r.name}</b><span className="rec">{r.won} won, {r.lost} lost</span></div></li>;
+            const look = r ? fromCode(r.look)! : ownLook([5, 0, 2, 3, 1][p]);
+            return <li key={p} className={`k${p} ${r ? '' : 'vacant'}`} style={{ ['--eye' as string]: EYES[look.eye].c }}><div className="peep"><div className="bust"><Portrait look={look} mood={p ? 'angry' : 'happy'} /></div></div><div className="riser"><span className="no">{p + 1}</span><b>{r ? r.name : 'Open'}</b><span className="rec">{r ? `${r.won} won, ${r.lost} lost` : p ? 'Nobody yet' : 'It could be you'}</span></div></li>;
           })}
         </ol>
         <Cuts />

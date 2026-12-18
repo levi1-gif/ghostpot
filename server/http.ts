@@ -1,21 +1,18 @@
-import { randomInt } from 'node:crypto';
+import { createHmac, randomInt } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { HOUR, MINUTE, now } from './clock.ts';
 import { db, type Db, type Q } from './db.ts';
-import { STAYS, print, whoIs, type Who } from './players.ts';
+import { STAYS, whoIs, type Who } from './players.ts';
 import { Stop } from './stop.ts';
 
 const LIVE = process.env.NODE_ENV === 'production';
 // the __Host- prefix makes the browser refuse the cookie on anything but this exact site over https
-const PASS = LIVE ? '__Host-gp' : 'gp', STATE = LIVE ? '__Host-gp-state' : 'gp-state';
+const PASS = LIVE ? '__Host-gp' : 'gp';
 const how = (maxAge: number) => ({ httpOnly: true, secure: LIVE, sameSite: 'lax' as const, path: '/', maxAge });
 export const pass = {
   read: async () => (await cookies()).get(PASS)?.value,
   give: async (token: string) => { (await cookies()).set(PASS, token, how(STAYS / 1000)); },
-  take: async () => { (await cookies()).delete(PASS); },
-  state: async () => (await cookies()).get(STATE)?.value,
-  giveState: async (s: string) => { (await cookies()).set(STATE, s, how(600)); },
-  takeState: async () => { (await cookies()).delete(STATE); }
+  take: async () => { (await cookies()).set(PASS, '', how(0)); }
 };
 
 // Counts how often somebody does something, and says no when it is too much.
@@ -24,12 +21,19 @@ export async function limit(q: Q, key: string, most: number, ms: number) {
   if (!randomInt(200)) await q('delete from tries where slot < $1', [now().getTime() - 2 * HOUR]);
   if (r.n > most) throw new Stop(429, 'slow', 'That is a lot at once. Wait a little and try again.');
 }
+// A fingerprint nobody can work backwards, not even with a copy of the database: the key to it is never stored there
+const blur = (s: string) => createHmac('sha256', process.env.DATABASE_URL ?? 'at home').update(s).digest('base64url').slice(0, 22);
 // where a request comes from, as a fingerprint that changes every day. Nobody's address is kept
 export const origin = (req: Request) => {
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
-  return !ip || ['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(ip) ? null : print(ip + new Date().toDateString()).slice(0, 22);
+  return !ip || ['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(ip) ? null : blur(ip + new Date().toDateString());
 };
-export const siteOf = (req: Request) => process.env.SITE_URL?.replace(/\/$/, '') ?? `${LIVE ? 'https' : 'http'}://${req.headers.get('x-forwarded-host') ?? req.headers.get('host')}`;
+// Somebody trying one password after another gets slowed down: from one place, on one email, and on one email from everywhere
+export async function limitGuesses(q: Q, req: Request, what: string, email: unknown) {
+  const who = blur(String(email ?? '').trim().toLowerCase().slice(0, 254)), from = origin(req);
+  if (from) { await limit(q, `${what}:${from}`, 200, HOUR); await limit(q, `${what}:${from}:${who}`, 10, 15 * MINUTE); }
+  await limit(q, `${what}:${who}`, 40, 15 * MINUTE);
+}
 
 export type Ask = Db & { req: Request; who: Who | null; me: Who; at: Record<string, string>; body: Record<string, unknown>; query: URLSearchParams };
 

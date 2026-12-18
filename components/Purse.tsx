@@ -4,7 +4,7 @@ import { ENTRY, GAMES, START, amount, coins } from '../lib/data';
 import { api, said } from '../lib/me';
 import type { WalletView } from '../lib/views';
 
-const WHAT: Record<string, string> = { welcome: 'Your first coins', entry: 'Cup entry', refund: 'Entry given back', prize: 'Cup won', 'top up': 'Free coins', 'cash out': 'Taken out' };
+const WHAT: Record<string, string> = { welcome: 'Your first coins', entry: 'Cup entry', refund: 'Entry given back', prize: 'Cup won', 'top up': 'Free coins', 'cash out': 'Taken out', back: 'Backed a side', 'back won': 'Your side won', 'back refund': 'Backing given back' };
 
 // The coins you have, and every time they moved.
 export default function Purse({ onShut }: { onShut: () => void }) {

@@ -1,14 +1,16 @@
 // Run with: npm test. It uses a throwaway database in memory, or a real Postgres when DATABASE_URL is set.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { ENTRY, FEE, PLACES, POT, PRIZE, PROOF_FROM, START } from '../lib/data.ts';
+import { createHash } from 'node:crypto';
+import { ENTRY, FEE, PLACES, POT, PRIZE, PROOF_FROM, START, potOf, prizeOf } from '../lib/data.ts';
 import { readLink } from '../lib/stream.ts';
 import { DAY, HOUR, MINUTE, SECOND, jump, now } from '../server/clock.ts';
-import { FINAL, enter, fill, leave, openCups, refresh, skip, startOf, type Match } from '../server/cups.ts';
-import { db, shut, type Db } from '../server/db.ts';
-import { accept, challenge, claim, goLive, prove, quit, rule, setTime } from '../server/matches.ts';
+import { shares } from '../server/backs.ts';
+import { FINAL, enter as join, leave, openCups, practise, refresh, skip, startOf, type Match } from '../server/cups.ts';
+import { db, shut, type Db, type Q } from '../server/db.ts';
+import { accept as take, back, challenge as call, claim, goLive, prove, quit, rule, setTime } from '../server/matches.ts';
 import { balance, cup as pot, move, player as purse, topUp } from '../server/money.ts';
-import { goodName, guest, inside, signIn, whoIs, type Who } from '../server/players.ts';
+import { claimOwner, closeAccount, goodName, guest, keepGhost, logIn, recover, signIn, signUp, tagFor, whoIs, type Who } from '../server/players.ts';
 import { cupsNow, inviteOf, ownerRoom, playOf, ranks, unmask, wallet, watch } from '../server/views.ts';
 
 let d: Db;
@@ -17,10 +19,26 @@ after(shut);
 
 const LOOK = '0-1-0-0-0-7', PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
 const ghost = async (): Promise<Who> => { const id = await d.tx(q => guest(q, { name: '', look: LOOK, adult: true, terms: true })); return (await whoIs(d.q, await signIn(d.q, id)))!; };
-const google = async () => { const g = await ghost(); await d.q("update players set kind = 'google' where id = $1", [g.id]); return { ...g, kind: 'google' as const }; };
+// every game name in these tests is the same, except where the names are what is being tested
+const TAG = 'Some Ghost, PS5', enter = (q: Q, id: string, me: string) => join(q, id, me, TAG), challenge = (q: Q, me: string, game: number, at?: unknown) => call(q, me, game, at, TAG), accept = (q: Q, invite: string, me: string, practice: boolean) => take(q, invite, me, practice, TAG);
+let made = 0;
+const form = (email = `Player${++made}@Example.com`) => ({ name: `Tester ${++made}`, look: LOOK, adult: true, terms: true, email, password: 'a long enough one' });
+const account = async (): Promise<Who> => (await whoIs(d.q, (await signUp(d.tx, form())).token))!;
 const cup = async (game: number, day = 0) => { await d.tx(openCups); return (await d.q<{ id: string }>("select id from cups where status = 'open' and game = $1 and day = $2", [game, day]))[0].id; };
-// a cup with no practice ghosts in it yet
-const bare = async (game: number, day = 2) => { const id = await cup(game, day); await d.q('delete from seats where cup_id = $1', [id]); return id; };
+// a practice cup, already drawn
+const solo = async (game: number, me: Who) => { await d.tx(q => practise(q, game, me.id)); return (await playOf(d, me)).cup!.id; };
+// a cup with these people in it, started at its time
+const group = async (game: number, day: number, people: Who[]) => { const id = await cup(game, day); for (const g of people) await d.tx(q => enter(q, id, g.id)); const [c] = await d.q<{ starts_at: Date }>('select starts_at from cups where id = $1', [id]); jump(c.starts_at.getTime() - now().getTime() + SECOND); await d.tx(q => refresh(q, id)); return id; };
+const readyIn = (id: string) => d.q<Match>("select * from matches where cup_id = $1 and status = 'ready' order by round, slot", [id]);
+// both score screens, for the late rounds that ask for them. Two people alone in a cup can meet as late as the final
+const scores = async (id: string) => { const [m] = await d.q<Match>('select * from matches where id = $1', [id]); if (m.round >= PROOF_FROM) for (const p of [m.a!, m.b!]) await d.tx(q => prove(q, id, p, 'score', { picture: PNG })); };
+// everybody plays until the cup is won, and champ wins every match
+async function playOut(id: string, champ: string) {
+  for (let go = 0; go < 40; go++) {
+    const all = await readyIn(id); if (!all.length) return;
+    for (const m of all) { const a = m.b !== champ; await scores(m.id); await answer(m.id, m.a!, a ? 'won' : 'lost'); await answer(m.id, m.b!, a ? 'lost' : 'won'); }
+  }
+}
 const no = (code: string) => (e: unknown) => (e as { code?: string }).code === code || assert.fail(`wanted ${code}, got ${(e as Error).message}`);
 const money = async (id: string) => balance(d.q, purse(id));
 const answer = (m: string, who: string, said: string, practice?: string) => d.tx(q => claim(q, m, who, said, practice));
@@ -41,38 +59,60 @@ test('the money record always balances and cannot be rewritten', async () => {
   assert.equal(await money(g.id), START);
 });
 
-test('a whole cup: enter, the draw, five rounds and the prize', async () => {
-  const me = await ghost(), id = await cup(0), house = await balance(d.q, 'house');
-  await d.tx(q => enter(q, id, me.id)); assert.equal(await money(me.id), START - ENTRY);
-  assert.equal((await playOf(d, me)).cup!.status, 'open');
-  await d.tx(q => fill(q, id, me.id));
+test('a full cup: twenty people, the draw, five rounds and the prize', async () => {
+  const id = await cup(0), house = await balance(d.q, 'house'), people = await Promise.all(Array.from({ length: PLACES }, ghost)), me = people[7];
+  for (const g of people) await d.tx(q => enter(q, id, g.id));
+  assert.equal(await money(me.id), START - ENTRY); assert.equal(await balance(d.q, pot(id)), POT);
   const all = await d.q<Match>('select * from matches where cup_id = $1', [id]);
   assert.equal(all.length, PLACES - 1); assert.deepEqual([0, 1, 2, 3, 4].map(r => all.filter(m => m.round === r).length), [4, 8, 4, 2, 1]);
-  assert.equal(await balance(d.q, pot(id)), POT, 'practice ghosts pay in too');
-  const first = (await playOf(d, me)).match!; assert.ok(first.them!.practice); assert.equal(first.status, 'ready');
-  let end; for (let i = first.round; i <= FINAL; i++) { end = await win(me); assert.equal(end.end, 'won'); assert.equal(end.round, i); }
-  assert.ok(end!.final); assert.equal(await money(me.id), START - ENTRY + PRIZE); assert.equal(await balance(d.q, pot(id)), 0);
-  assert.equal(await balance(d.q, 'house') - house, POT * FEE);
-  const r = await ranks(d.q, 0, me); assert.equal(r.me!.won, 5 - first.round); assert.equal(r.me!.lost, 0);
+  const first = (await playOf(d, me)).match ?? all.find(m => m.a === me.id || m.b === me.id)!; await playOut(id, me.id);
+  const end = (await playOf(d, me)).last!; assert.ok(end.final); assert.equal(end.end, 'won'); assert.equal(end.prize, PRIZE);
+  assert.equal(await money(me.id), START - ENTRY + PRIZE); assert.equal(await balance(d.q, pot(id)), 0); assert.equal(await balance(d.q, 'house') - house, POT * FEE);
+  const r = await ranks(d.q, 0, me); assert.equal(r.me!.won, 5 - first.round); assert.equal(r.me!.lost, 0); assert.equal(r.top.reduce((n, x) => n + x.won, 0), Math.min(PLACES - 1, r.top.reduce((n, x) => n + x.won, 0)));
   await d.tx(q => refresh(q, id)); assert.equal(await money(me.id), START - ENTRY + PRIZE, 'the prize is paid once');
   assert.equal((await playOf(d, me)).cup, null, 'free to enter another one');
 });
 
+test('a small cup: the pot is what people put in, and empty places are walked through', async () => {
+  const people = await Promise.all([ghost(), ghost(), ghost()]), [a] = people, id = await group(2, 1, people);
+  assert.equal((await playOf(d, a)).cup!.taken, 3, 'practice ghosts are never counted'); assert.equal(await balance(d.q, pot(id)), potOf(3));
+  await assert.rejects(d.tx(q => leave(q, id, a.id)), no('started'));
+  for (const m of await readyIn(id)) for (const s of [m.a, m.b]) assert.ok(people.some(p => p.id === s), 'nobody real ever waits for a practice ghost');
+  await playOut(id, a.id); const end = (await playOf(d, a)).last!; assert.ok(end.final); assert.equal(end.end, 'won'); assert.equal(end.prize, prizeOf(3));
+  assert.equal(await money(a.id), START - ENTRY + prizeOf(3)); assert.equal(await balance(d.q, pot(id)), 0);
+  const tally = await d.q<{ won: number; lost: number }>('select won, lost from records where player_id = any($1)', [people.map(p => p.id)]); assert.equal(tally.reduce((n, r) => n + r.won, 0), 2, 'three people play two matches'); assert.equal(tally.reduce((n, r) => n + r.lost, 0), 2);
+});
+
+test('nobody else comes: the coins come back and you are told', async () => {
+  const me = await ghost(), id = await group(4, 1, [me]); assert.equal(await money(me.id), START);
+  const p = await playOf(d, me); assert.equal(p.cup, null); assert.equal(p.alone, 4); const [c] = await d.q('select status, starts_at from cups where id = $1', [id]); assert.equal(c.status, 'open'); assert.ok(c.starts_at > now());
+  await d.tx(q => enter(q, id, me.id)); assert.equal((await playOf(d, me)).alone, null);
+});
+
+test('a practice cup: no coins, no prize, nothing on the leaderboard', async () => {
+  const me = await ghost(), id = await solo(0, me); let end, p = await playOf(d, me);
+  assert.equal(p.cup!.practice, true); assert.equal(p.cup!.taken, 1); assert.ok(p.match!.them!.practice); assert.equal(p.match!.prize, 0); assert.equal(p.match!.by, null);
+  for (let i = p.match!.round; i <= FINAL; i++) { end = await win(me); assert.equal(end.end, 'won'); assert.equal(end.round, i); }
+  assert.ok(end!.final); assert.equal(await money(me.id), START); assert.equal((await ranks(d.q, -1, me)).me, null); assert.equal((await watch(d, null)).champions.length, 2, 'and nothing on the Watch page');
+  const other = await ghost(); await assert.rejects(d.tx(q => enter(q, id, other.id)), no('gone'));
+  await solo(1, me); await assert.rejects(d.tx(q => practise(q, 1, me.id)), no('busy')); const again = (await playOf(d, me)).cup!.id; await d.tx(q => leave(q, again, me.id)); p = await playOf(d, me); assert.equal(p.cup, null); assert.equal(p.last?.id, end!.id, 'stopping is not a loss');
+});
+
 test('losing puts you out and the cup plays on to a winner', async () => {
-  const me = await ghost(), id = await cup(1); await d.tx(q => enter(q, id, me.id)); await d.tx(q => fill(q, id, me.id));
+  const me = await ghost(), id = await solo(1, me);
   const m = (await playOf(d, me)).match!; await answer(m.id, me.id, 'lost'); soon();
   const p = await playOf(d, me); assert.equal(p.last!.end, 'lost'); assert.equal(p.cup, null);
-  assert.equal((await d.q('select status from cups where id = $1', [id]))[0].status, 'won'); assert.equal(await money(me.id), START - ENTRY);
+  assert.equal((await d.q('select status from cups where id = $1', [id]))[0].status, 'won'); assert.equal(await money(me.id), START);
 });
 
 test('a draw is played again with a new code', async () => {
-  const me = await ghost(), id = await cup(1, 1); await d.tx(q => enter(q, id, me.id)); await d.tx(q => fill(q, id, me.id));
+  const me = await ghost(); await solo(1, me);
   const m = (await playOf(d, me)).match!; await answer(m.id, me.id, 'draw'); soon();
   const n = (await playOf(d, me)).match!; assert.equal(n.id, m.id); assert.equal(n.again, 1); assert.equal(n.why, 'draw'); assert.notEqual(n.code, m.code); assert.equal(n.said, null);
 });
 
 test('from the quarter-finals on, no answer without a score screen', async () => {
-  const me = await ghost(), id = await cup(2, 1); await d.tx(q => enter(q, id, me.id)); await d.tx(q => fill(q, id, me.id));
+  const me = await ghost(); await solo(2, me);
   while ((await playOf(d, me)).match!.round < PROOF_FROM) await win(me);
   const m = (await playOf(d, me)).match!; await assert.rejects(answer(m.id, me.id, 'won'), no('score'));
   await assert.rejects(d.tx(q => prove(q, m.id, me.id, 'score', { picture: Buffer.from('<script>alert(1)</script>') })), no('picture'));
@@ -81,7 +121,7 @@ test('from the quarter-finals on, no answer without a score screen', async () =>
 });
 
 test('a dispute with a practice ghost goes to the practice referee', async () => {
-  const me = await ghost(), id = await cup(3); await d.tx(q => enter(q, id, me.id)); await d.tx(q => fill(q, id, me.id));
+  const me = await ghost(); await solo(3, me);
   const m = (await playOf(d, me)).match!; await answer(m.id, me.id, 'won', 'disagree'); soon();
   assert.equal((await playOf(d, me)).match!.status, 'disputed');
   await assert.rejects(d.tx(q => prove(q, m.id, me.id, 'recording', { link: 'javascript:alert(1)' })), no('link'));
@@ -90,7 +130,7 @@ test('a dispute with a practice ghost goes to the practice referee', async () =>
 });
 
 test('only one person gets the last place, however many press at once', async () => {
-  const id = await bare(0), early = await Promise.all(Array.from({ length: PLACES - 1 }, ghost)); for (const g of early) await d.tx(q => enter(q, id, g.id));
+  const id = await cup(0, 2), early = await Promise.all(Array.from({ length: PLACES - 1 }, ghost)); for (const g of early) await d.tx(q => enter(q, id, g.id));
   const late = await Promise.all(Array.from({ length: 6 }, ghost)), got = await Promise.allSettled(late.map(g => d.tx(q => enter(q, id, g.id))));
   assert.equal(got.filter(r => r.status === 'fulfilled').length, 1);
   got.forEach(r => r.status === 'rejected' && no('full')(r.reason));
@@ -116,9 +156,9 @@ test('only one person gets the last place, however many press at once', async ()
 });
 
 test('somebody who never answers is out, and two liars cannot hold a cup up for ever', async () => {
-  const id = await bare(2), people = await Promise.all(Array.from({ length: PLACES }, ghost)); for (const g of people) await d.tx(q => enter(q, id, g.id));
+  const id = await cup(2, 2), people = await Promise.all(Array.from({ length: PLACES }, ghost)); for (const g of people) await d.tx(q => enter(q, id, g.id));
   const ready = await d.q<Match>("select * from matches where cup_id = $1 and status = 'ready' order by round, slot", [id]), [m, n] = ready, who = (x: string | null) => people.find(p => p.id === x)!;
-  jump(17 * MINUTE); await answer(m.id, m.a!, 'won'); jump(4 * MINUTE);
+  jump(20 * MINUTE); await answer(m.id, m.a!, 'won'); jump(4 * MINUTE);
   assert.equal((await playOf(d, who(m.a))).last, null, 'the other one still gets five minutes after the first answer'); jump(2 * MINUTE);
   const p = (await playOf(d, who(m.a))).last!; assert.equal(p.end, 'won'); assert.equal(p.how, 'late');
   // by now nobody else had answered either, so the server settled all of those
@@ -126,18 +166,17 @@ test('somebody who never answers is out, and two liars cannot hold a cup up for 
   for (let go = 0; go < 40 && (await d.tx(q => refresh(q, id)))!.status !== 'won'; go++) jump(HOUR);
   assert.equal((await d.q('select status from cups where id = $1', [id]))[0].status, 'won', 'an empty cup still ends'); assert.equal(await balance(d.q, pot(id)), 0); assert.ok(n);
 
-  const two = await bare(4), more = await Promise.all(Array.from({ length: PLACES }, ghost)); for (const g of more) await d.tx(q => enter(q, two, g.id));
+  const two = await cup(4, 2), more = await Promise.all(Array.from({ length: PLACES }, ghost)); for (const g of more) await d.tx(q => enter(q, two, g.id));
   const [x] = await d.q<Match>("select * from matches where cup_id = $1 and status = 'ready' order by round, slot", [two]);
   for (let go = 0; go <= 2; go++) { await answer(x.id, x.a!, 'won'); await answer(x.id, x.b!, 'won'); jump(31 * MINUTE); await d.tx(q => refresh(q, two)); }
   const [done] = await d.q<Match>('select * from matches where id = $1', [x.id]); assert.equal(done.status, 'decided'); assert.equal(done.how, 'coin');
 });
 
-test('leaving gives the money back, until the cup is full', async () => {
+test('leaving gives the money back, until the cup starts', async () => {
   const me = await ghost(), id = await cup(4); await d.tx(q => enter(q, id, me.id));
   await assert.rejects(d.tx(q => enter(q, id, me.id)), no('busy'));
   await d.tx(q => leave(q, id, me.id)); assert.equal(await money(me.id), START); await assert.rejects(d.tx(q => leave(q, id, me.id)), no('gone'));
   await d.tx(q => enter(q, id, me.id)); assert.equal(await money(me.id), START - ENTRY, 'coming back costs the same again');
-  await d.tx(q => fill(q, id, me.id)); await assert.rejects(d.tx(q => leave(q, id, me.id)), no('started'));
 });
 
 // takes everything a player has, so they have to ask for more
@@ -155,17 +194,19 @@ test('no coins, no entry', async () => {
   const me = await ghost(), id = await cup(1, 2); await broke(me.id); await assert.rejects(d.tx(q => enter(q, id, me.id)), no('broke'));
 });
 
-test('skipping to the final only works alone, and says nothing on the leaderboard', async () => {
-  const me = await ghost(), id = await cup(3, 2); await d.tx(q => enter(q, id, me.id)); await d.tx(q => fill(q, id, me.id)); await d.tx(q => skip(q, id, me.id));
-  const p = await playOf(d, me); assert.equal(p.match!.round, FINAL); assert.equal(p.last, null); assert.equal((await ranks(d.q, -1, me)).me, null); await win(me); assert.equal(await money(me.id), START - ENTRY + PRIZE);
-  const two = await bare(1), a = await ghost(), b = await ghost(); await d.tx(q => enter(q, two, a.id)); await d.tx(q => enter(q, two, b.id)); await d.tx(q => fill(q, two, a.id)); await assert.rejects(d.tx(q => skip(q, two, a.id)), no('others'));
+test('only a practice cup can be skipped to the final', async () => {
+  const me = await ghost(), id = await solo(3, me); await d.tx(q => skip(q, id, me.id));
+  const p = await playOf(d, me); assert.equal(p.match!.round, FINAL); assert.equal(p.last, null); await win(me); assert.equal(await money(me.id), START); assert.equal((await ranks(d.q, -1, me)).me, null);
+  const two = await group(1, 1, [await ghost(), await ghost()]), [m] = await readyIn(two); await assert.rejects(d.tx(q => skip(q, two, m.a!)), no('others'));
 });
 
-test('a cup starts by itself when its evening comes, if anybody real is in it', async () => {
-  const me = await ghost(), id = await cup(0, 0), other = await cup(3, 0); await d.tx(q => enter(q, id, me.id)); jump(25 * HOUR); await cupsNow(d, null);
-  assert.equal((await playOf(d, me)).cup!.status, 'playing'); const [o] = await d.q('select status, starts_at from cups where id = $1', [other]); assert.equal(o.status, 'open'); assert.ok(o.starts_at > now());
-  assert.equal((await d.q("select count(*)::int as n from cups where status = 'open'"))[0].n, 15, 'and a new one opens in its place');
-  jump(DAY + HOUR); const p = await playOf(d, me); assert.equal(p.last!.how, 'late', 'a day of silence, and you are told that you ran out of time'); assert.equal(p.last!.end, 'lost'); assert.equal(p.cup, null); jump(2 * DAY); assert.equal((await playOf(d, me)).last, null);
+test('a cup starts by itself when its time comes, and whoever never answers is out', async () => {
+  const a = await ghost(), b = await ghost(), id = await cup(0, 0), other = await cup(3, 0); for (const g of [a, b]) await d.tx(q => enter(q, id, g.id));
+  jump(25 * HOUR); await cupsNow(d, null); assert.equal((await playOf(d, a)).cup!.status, 'playing');
+  const [o] = await d.q('select status, starts_at from cups where id = $1', [other]); assert.equal(o.status, 'open'); assert.ok(o.starts_at > now()); assert.equal((await d.q("select count(*)::int as n from cups where status = 'open'"))[0].n, 15, 'and a new one opens in its place');
+  const m = (await playOf(d, a)).match!; assert.equal(new Date(m.from!).getTime() - now().getTime() <= 3 * MINUTE, true); assert.equal(new Date(m.by!).getTime() - new Date(m.from!).getTime(), 20 * MINUTE);
+  await scores(m.id); await answer(m.id, b.id, 'won'); jump(24 * MINUTE); const lost = await playOf(d, a); assert.equal(lost.last!.how, 'late'); assert.equal(lost.last!.end, 'lost'); assert.equal(lost.cup, null); assert.equal((await ranks(d.q, 0, b)).me!.won, 1); assert.equal(await money(b.id), START - ENTRY + prizeOf(2));
+  jump(2 * DAY); assert.equal((await playOf(d, a)).last, null);
 });
 
 test('a free match between friends', async () => {
@@ -191,7 +232,7 @@ test('players pick when to play', async () => {
   for (let i = 0; i < 5; i++) await d.tx(q => challenge(q, a.id, 0, at(20 + i))); await assert.rejects(d.tx(q => challenge(q, a.id, 0, at(30))), no('busy'));
 
   // in a cup: the clock waits for the time they agreed on, and no longer
-  const two = await bare(2, 1), all = await Promise.all(Array.from({ length: PLACES }, ghost)); for (const g of all) await d.tx(q => enter(q, two, g.id));
+  const two = await cup(2, 1), all = await Promise.all(Array.from({ length: PLACES }, ghost)); for (const g of all) await d.tx(q => enter(q, two, g.id));
   const [x] = await d.q<Match>("select * from matches where cup_id = $1 and status = 'ready' order by round, slot", [two]), who = (s: string | null) => all.find(g => g.id === s)!;
   await assert.rejects(time(x.id, who(x.a), { at: at(30) }), no('time')); await time(x.id, who(x.a), { at: at(3) }); await time(x.id, who(x.b), { agree: true });
   jump(3 * HOUR + 10 * MINUTE); await d.tx(q => refresh(q, two)); assert.equal((await d.q('select status from matches where id = $1', [x.id]))[0].status, 'ready'); jump(11 * MINUTE); await d.tx(q => refresh(q, two)); assert.equal((await d.q('select how from matches where id = $1', [x.id]))[0].how, 'late');
@@ -200,20 +241,85 @@ test('players pick when to play', async () => {
 test('streaming: only real accounts go live, and only with a link we can show', async () => {
   assert.deepEqual(readLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3'), { site: 'youtube', id: 'dQw4w9WgXcQ' }); assert.deepEqual(readLink('youtube.com/live/dQw4w9WgXcQ?si=x'), { site: 'youtube', id: 'dQw4w9WgXcQ' }); assert.deepEqual(readLink('twitch.tv/Some_Ghost'), { site: 'twitch', id: 'some_ghost' });
   for (const bad of ['https://evil.com/watch?v=dQw4w9WgXcQ', 'https://youtube.com.evil.com/live/dQw4w9WgXcQ', 'https://youtube.com/@me', 'https://twitch.tv/videos/123', 'javascript:alert(1)', '', 'twitch.tv/a"><b>']) assert.equal(readLink(bad), null, bad);
-  const g = await ghost(), me = await google(), id = await bare(4); for (const p of [g, me]) await d.tx(q => enter(q, id, p.id)); await d.tx(q => fill(q, id, me.id));
+  const g = await ghost(), me = await account(); await group(4, 2, [g, me]);
   const mine = (await playOf(d, me)).match!, theirs = (await playOf(d, g)).match!;
   await assert.rejects(goLive(d.tx, theirs.id, g, 'twitch.tv/some_ghost'), no('guest')); await assert.rejects(goLive(d.tx, mine.id, me, 'https://example.com'), no('link'));
   await goLive(d.tx, mine.id, me, 'twitch.tv/some_ghost'); let w = await watch(d, null); assert.equal(w.shows.length, 1); assert.equal(w.shows[0].live, true); assert.ok(w.cups.length === 15);
   await goLive(d.tx, mine.id, me, null); w = await watch(d, null); assert.equal(w.shows.length, 0);
 });
 
-test('names, pages to return to, and who sees what', async () => {
+test('names, and who sees what', async () => {
   for (const bad of ['ab', 'a'.repeat(17), '<b>x</b>', 'Sh1t Head', 'The Referee', 'GhostPot']) assert.throws(() => goodName(bad), no('name'), bad); assert.equal(goodName('  Night   Bus 2 '), 'Night Bus 2');
-  assert.equal(inside('//evil.com'), '/play'); assert.equal(inside('/\\evil.com'), '/play'); assert.equal(inside('https://evil.com'), '/play'); assert.equal(inside('/join?invite=ABCD'), '/join?invite=ABCD');
   await assert.rejects(d.tx(q => guest(q, { look: LOOK, adult: false, terms: true })), no('adult')); await assert.rejects(d.tx(q => guest(q, { look: '99-0-0-0-0-0', adult: true, terms: true })), no('look'));
-  const g = await ghost(), me = await google(), owner = await google(); await d.q("insert into people (player_id, google_id, email, real_name) values ($1, 'g1', 'someone@example.com', 'Some One')", [me.id]);
-  const room = JSON.stringify([await ownerRoom(d.q), await cupsNow(d, g), await ranks(d.q, -1, g), await watch(d, g)]); assert.ok(!room.includes('someone@example.com') && !room.includes('Some One'), 'a real name is never sent along');
-  assert.deepEqual(await unmask(d.q, owner.id, me.id), { email: 'someone@example.com', name: 'Some One' }); assert.equal((await d.q('select count(*)::int as n from looks where owner_id = $1 and player_id = $2', [owner.id, me.id]))[0].n, 1, 'and asking for one is written down'); await assert.rejects(unmask(d.q, owner.id, g.id), no('guest'));
+  const g = await ghost(), owner = await account(), me = (await whoIs(d.q, (await signUp(d.tx, form('someone@example.com'))).token))!;
+  const room = JSON.stringify([await ownerRoom(d.q), await cupsNow(d, g), await ranks(d.q, -1, g), await watch(d, g)]); assert.ok(!/example\.com/i.test(room), 'an email is never sent along');
+  assert.deepEqual(await unmask(d.q, owner.id, me.id), { email: 'someone@example.com' }); assert.equal((await d.q('select count(*)::int as n from looks where owner_id = $1 and player_id = $2', [owner.id, me.id]))[0].n, 1, 'and asking for one is written down'); await assert.rejects(unmask(d.q, owner.id, g.id), no('guest'));
+});
+
+test('accounts: create one, sign in, forget the password, get back in', async () => {
+  const f = form('Ada@Example.com'), { recovery, token } = await signUp(d.tx, f), me = (await whoIs(d.q, token))!; assert.equal(me.kind, 'account'); assert.equal(await money(me.id), START); assert.match(recovery, /^(\w{4}-){3}\w{4}$/);
+  const [kept] = await d.q<{ email: string; password: string; recovery: string }>('select email, password, recovery from people where player_id = $1', [me.id]); assert.equal(kept.email, 'ada@example.com'); assert.ok(!kept.password.includes(f.password) && !kept.recovery.includes(recovery), 'neither is kept as it was typed');
+  assert.equal((await whoIs(d.q, await logIn(d.q, { email: ' ADA@example.com ', password: f.password })))!.id, me.id);
+  for (const bad of [{ email: f.email, password: 'a long enough two' }, { email: 'nobody@example.com', password: f.password }, { email: f.email }]) await assert.rejects(logIn(d.q, bad), no('wrong'));   // the same answer, so nobody can find out which emails have an account
+  await assert.rejects(signUp(d.tx, { ...form('ADA@example.com') }), no('known')); await assert.rejects(signUp(d.tx, { ...form(), name: f.name.toUpperCase() }), no('taken')); assert.equal((await d.q("select count(*)::int as n from people where lower(email) = 'ada@example.com'"))[0].n, 1);
+  for (const [email, password, why] of [['ada', f.password, 'email'], ['a@b', f.password, 'email'], ['x@example.com', 'short', 'password'], ['x@example.com', 'Password123', 'password'], ['longenough@example.com', 'longenough@example.com', 'password']]) await assert.rejects(signUp(d.tx, { ...form(email), password }), no(why), `${email} ${password}`);
+  await assert.rejects(signUp(d.tx, { ...form(), adult: false }), no('adult')); await assert.rejects(signUp(d.tx, { ...form(), terms: false }), no('terms'));
+
+  await assert.rejects(recover(d.tx, d.q, { email: f.email, code: 'AAAA-AAAA-AAAA-AAAA', password: 'another good one' }), no('wrong')); await assert.rejects(recover(d.tx, d.q, { email: 'nobody@example.com', code: recovery, password: 'another good one' }), no('wrong'));
+  const back = await recover(d.tx, d.q, { email: f.email, code: recovery.toLowerCase().replace(/-/g, ' '), password: 'another good one' }); assert.equal((await whoIs(d.q, back.token))!.id, me.id); assert.equal(await whoIs(d.q, token), null, 'everybody else is signed out');
+  await assert.rejects(logIn(d.q, f), no('wrong')); await logIn(d.q, { email: f.email, password: 'another good one' }); await assert.rejects(recover(d.tx, d.q, { email: f.email, code: recovery, password: 'and another one' }), no('wrong')); assert.notEqual(back.recovery, recovery);
+});
+
+test('a guest makes an account and keeps the same ghost', async () => {
+  const g = await ghost(), id = await cup(2, 2); await d.tx(q => enter(q, id, g.id)); const f = form(); await keepGhost(d.tx, g, f);
+  const me = (await whoIs(d.q, await logIn(d.q, f)))!; assert.equal(me.id, g.id); assert.equal(me.name, g.name); assert.equal(me.kind, 'account'); assert.equal(await money(me.id), START - ENTRY); assert.equal((await playOf(d, me)).cup!.id, id);
+  await assert.rejects(keepGhost(d.tx, me, form()), no('keep')); const h = await ghost(); await assert.rejects(keepGhost(d.tx, h, form(f.email)), no('known')); assert.equal((await d.q('select kind from players where id = $1', [h.id]))[0].kind, 'guest', 'half an account is never made');
+});
+
+test('the owner is whoever has the key, once, and can close an account', async () => {
+  process.env.OWNER_KEY_PRINT = createHash('sha256').update('ABCDEFGH').digest('base64url');
+  const a = await account(), b = await account(), g = await ghost(), own = (who: Who, key: string) => d.tx(q => claimOwner(q, who, key));
+  await assert.rejects(own(a, 'ABCDEFGX'), no('key')); await assert.rejects(own(a, ''), no('key')); await assert.rejects(own(g, 'ABCDEFGH'), no('guest')); assert.equal(a.owner, false);
+  await own(a, 'abcd-efgh'); await assert.rejects(own(b, 'ABCDEFGH'), no('taken')); assert.equal((await d.q('select count(*)::int as n from players where owner'))[0].n, 1);
+  const f = form(), { token } = await signUp(d.tx, f), bad = (await whoIs(d.q, token))!; await d.tx(q => closeAccount(q, a, bad.id, true)); assert.equal(await whoIs(d.q, token), null); await assert.rejects(logIn(d.q, f), no('shut'));
+  await d.tx(q => closeAccount(q, a, bad.id, false)); await logIn(d.q, f); await assert.rejects(d.tx(q => closeAccount(q, a, a.id, true)), no('self')); await d.q('update players set owner = false');
+});
+
+test('two players swap in-game names, and only while they have a match', async () => {
+  const [a, b, c] = await Promise.all([ghost(), ghost(), ghost()]), id = await cup(3, 2);
+  await assert.rejects(d.tx(q => join(q, id, a.id)), no('tag')); for (const bad of ['x', 'https://evil.com', 'me@example.com', '<b>hi</b>', 'a'.repeat(41), 'fuck you']) await assert.rejects(d.tx(q => join(q, id, a.id, bad)), no('tag'), bad); assert.equal(await money(a.id), START);
+  await d.tx(q => join(q, id, a.id, ' Danfo10,  PS5 ')); await d.tx(q => leave(q, id, a.id)); await d.tx(q => join(q, id, a.id)); await d.tx(q => join(q, id, b.id, 'Keke_7, PC'));
+  assert.equal((await playOf(d, a)).match, null); const [k] = await d.q<{ starts_at: Date }>('select starts_at from cups where id = $1', [id]); jump(k.starts_at.getTime() - now().getTime() + SECOND); await d.tx(q => refresh(q, id));
+  const m = (await playOf(d, a)).match!; assert.equal(m.tag, 'Keke_7, PC'); assert.equal((await playOf(d, b)).match!.tag, 'Danfo10, PS5');
+  assert.ok(!JSON.stringify([await watch(d, c), await cupsNow(d, c), await ranks(d.q, -1, c), await ownerRoom(d.q)]).includes('Danfo10'), 'nobody else sees it');
+  await tagFor(d.q, b.id, 3, 'Keke_8, PC'); assert.equal((await playOf(d, a)).match!.tag, 'Keke_8, PC'); await scores(m.id); await answer(m.id, a.id, 'won'); await answer(m.id, b.id, 'lost'); assert.equal((await playOf(d, a)).last!.tag, null, 'and it is gone when the match is over');
+});
+
+test('backing a side: what each one gets', () => {
+  const b = (side: 'a' | 'b', coins: number) => ({ side, coins });
+  assert.deepEqual(shares([b('a', 100), b('a', 300), b('b', 200)], 'a'), { back: false, pays: [145, 435, 0] });
+  assert.deepEqual(shares([b('a', 10), b('b', 500)], 'b'), { back: false, pays: [0, 509] });
+  assert.deepEqual(shares([b('a', 100), b('a', 50)], 'a'), { back: true, pays: [100, 50] }, 'nobody on the other side'); assert.deepEqual(shares([b('a', 100), b('a', 50)], 'b'), { back: true, pays: [100, 50] }); assert.deepEqual(shares([b('a', 100), b('b', 50)], null), { back: true, pays: [100, 50] });
+  for (let i = 0; i < 400; i++) { const l = Array.from({ length: 1 + (i % 9) }, (_, n) => b((i * 7 + n * 3) % 5 < 2 ? 'a' : 'b', 10 + ((i * 37 + n * 91) % 491))), put = l.reduce((n, x) => n + x.coins, 0); for (const w of ['a', 'b', null] as const) { const { pays } = shares(l, w); assert.ok(pays.reduce((n, x) => n + x, 0) <= put && pays.every((n, j) => Number.isInteger(n) && n >= 0 && (l[j].side !== w || n >= l[j].coins)), 'never more than was put in, and a winner never gets less than they put in'); } }
+});
+
+test('backing a side: who can, when, and how it is paid', async () => {
+  const people = await Promise.all(Array.from({ length: PLACES }, ghost)), fans = await Promise.all(Array.from({ length: 4 }, ghost)), [f, g, h, late] = fans, id = await cup(1, 0); for (const p of people) await d.tx(q => enter(q, id, p.id));
+  const [m, n, o, x] = await readyIn(id), put = (match: Match, who: Who, side: unknown, coins: unknown) => d.tx(q => back(q, match.id, who, side, coins));
+  const all = (await readyIn(id)).map(r => r.id), open = async () => (await watch(d, f)).backing.filter(b => all.includes(b.match)).length; assert.equal(await open(), 8);
+  await assert.rejects(put(m, people[0], 'a', 50), no('playing')); await assert.rejects(put(m, { ...f, owner: true }, 'a', 50), no('referee')); await assert.rejects(put(m, f, 'c', 50), no('side')); for (const bad of [9, 501, 10.5, -50, 'lots', null]) await assert.rejects(put(m, f, 'a', bad), no('coins'));
+  await put(m, f, 'a', 100); await assert.rejects(put(m, f, 'b', 100), no('backed')); await put(m, g, 'b', 200); await put(m, h, 'a', 300); const seen = (await watch(d, f)).backing.find(b => b.match === m.id)!; assert.deepEqual([seen.a.coins, seen.b.coins, seen.mine], [400, 200, 'a']); assert.ok(!JSON.stringify(await watch(d, null)).includes(g.name), 'nobody sees who backed whom');
+  await put(n, f, 'a', 50); await put(o, f, 'a', 50); await put(o, g, 'b', 50); await put(x, g, 'a', 50);
+  await answer(x.id, x.a!, 'lost'); await assert.rejects(put(x, f, 'b', 50), no('closed'));   // an answer closes it
+  jump(3 * MINUTE + SECOND); await assert.rejects(put(m, late, 'a', 50), no('closed')); assert.equal(await open(), 0);
+  await answer(m.id, m.a!, 'won'); await answer(m.id, m.b!, 'lost'); assert.equal(await money(f.id), START - 200 + 145); assert.equal(await money(h.id), START + 135); assert.equal(await money(g.id), START - 300);
+  await answer(n.id, n.a!, 'lost'); await answer(n.id, n.b!, 'won'); assert.equal(await money(f.id), START - 150 + 145, 'nobody was on the other side, so it comes back');
+  await answer(o.id, o.a!, 'won'); jump(21 * MINUTE); await d.tx(q => refresh(q, id)); assert.equal((await d.q('select how from matches where id = $1', [o.id]))[0].how, 'late'); assert.equal(await money(f.id), START - 100 + 145, 'a match nobody finished gives it back');
+  const mine = (await watch(d, f)).backed; assert.deepEqual(mine.map(b => b.paid).sort((a, b) => a! - b!), [50, 50, 145]); assert.equal((await d.q('select count(*)::int as n from backs where paid is null and match_id = any($1)', [[m.id, n.id, o.id]]))[0].n, 0);
+  for (const b of [m, n, o]) assert.equal(await balance(d.q, `match:${b.id}`), 0); assert.equal((await ownerRoom(d.q)).money.off, 0);
+  const poor = await ghost(), t2 = await group(0, 2, [await ghost(), await ghost()]), [z] = await readyIn(t2); await broke(poor.id); await assert.rejects(put(z, poor, 'a', 50), no('broke'));
+  const p = await ghost(); await solo(0, p); const [w] = await d.q<Match>('select * from matches where id = $1', [(await playOf(d, p)).match!.id]); await assert.rejects(put(w, f, 'a', 50), no('closed'));
+  const rush = await ghost(), got = await Promise.allSettled([1, 2, 3].map(() => put(z, rush, 'a', 500))); assert.equal(got.filter(r => r.status === 'fulfilled').length, 1); assert.equal(await money(rush.id), START - 500);
 });
 
 test('Tonight is never in the past, and Friday and Saturday are the next ones', () => {
@@ -226,7 +332,7 @@ test('after all of that, every coin is still accounted for', async () => {
 });
 
 test('a rush: forty people, three places, one cup, all at once', async () => {
-  const id = await bare(3, 2), seated = await Promise.all(Array.from({ length: PLACES - 3 }, ghost)); for (const g of seated) await d.tx(q => enter(q, id, g.id));
+  const id = await cup(3, 2), seated = await Promise.all(Array.from({ length: PLACES - 3 }, ghost)); for (const g of seated) await d.tx(q => enter(q, id, g.id));
   const crowd = await Promise.all(Array.from({ length: 40 }, ghost)), got = await Promise.allSettled(crowd.map(g => d.tx(q => enter(q, id, g.id))));
   assert.equal(got.filter(r => r.status === 'fulfilled').length, 3); got.forEach(r => r.status === 'rejected' && no('full')(r.reason));
   assert.equal(await balance(d.q, pot(id)), POT); assert.equal((await d.q('select count(*)::int as n from matches where cup_id = $1', [id]))[0].n, PLACES - 1, 'and only one draw');

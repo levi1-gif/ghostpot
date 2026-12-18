@@ -38,7 +38,7 @@ export default function Foot() {
       <div className="stay"><div className="town">
         <Scene name="night" fx={0.56} soft alt="Two people on a rooftop at night, looking over a city on the water with a giant fallen mask in the lagoon" />
         <i className="hush" /><i className="hush deep" />
-        <div className="call"><h2><span><i>Somebody</i></span> <span><i>is waiting</i></span> <span><i>to play you</i></span></h2><a className="cut big meet" href="/join">See who is waiting</a></div>
+        <div className="call"><h2><span><i>There is</i></span> <span><i>a cup</i></span> <span><i>tonight</i></span></h2><a className="cut big meet" href="/join">See who is in</a></div>
         <Cuts />
       </div></div>
       <div className="base">
@@ -48,7 +48,7 @@ export default function Foot() {
         </div>
         <Wordmark />
       </div>
-      <div className="small"><ul>{PAGES.slice(1).map(p => <li key={p.href}><a href={p.href}>{p.name}</a></li>)}<li><a href="/terms">Terms</a></li></ul><p>18 and over only. GhostPot is free to play. Coins can't be bought or turned into money.</p></div>
+      <div className="small"><ul>{PAGES.slice(1).map(p => <li key={p.href}><a href={p.href}>{p.name}</a></li>)}<li><a href="/terms">Terms</a></li></ul><p>18 and over only. GhostPot is free to play. Coins can't be bought or turned into money. Not connected to the games named here.</p></div>
       </div>
     </footer>
   );

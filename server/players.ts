@@ -1,26 +1,22 @@
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { LAST, LONGEST, NAME, ghostName, isGhostName, tidy } from '../lib/names.ts';
 import { fromCode } from '../lib/look.ts';
-import { DAY, MINUTE, now } from './clock.ts';
+import { DAY, now } from './clock.ts';
 import type { Q } from './db.ts';
-import { START } from '../lib/data.ts';
+import { GAMES, START } from '../lib/data.ts';
 import { move, player as purse } from './money.ts';
 import { Stop } from './stop.ts';
 
-export type Who = { id: string; kind: 'google' | 'guest' | 'practice'; name: string; look: string; owner: boolean };
-export type Form = { mode: 'up' | 'in' | 'keep'; name: string; look: string; adult: boolean; terms: boolean; next: string };
+export type Who = { id: string; kind: 'account' | 'guest' | 'practice'; name: string; look: string; owner: boolean };
+export type Form = { name: string; look: string; adult: boolean; terms: boolean; email: string; password: string };
 type Tx = <T>(w: (q: Q) => Promise<T>) => Promise<T>;
 
-const secret = () => randomBytes(32).toString('base64url');
 export const print = (s: string) => createHash('sha256').update(s).digest('base64url');
 export const STAYS = 30 * DAY;
 export const HOME_OWNER = 'owner@localhost';
 
-const owners = () => (process.env.OWNER_EMAILS ?? '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
-const owns = (email: string | null) => !!email && (owners().includes(email.toLowerCase()) || (process.env.NODE_ENV === 'development' && email === HOME_OWNER));
-
 export async function signIn(q: Q, id: string) {
-  const token = secret();
+  const token = randomBytes(32).toString('base64url');
   await q('insert into sessions (token, player_id, expires_at) values ($1, $2, $3)', [print(token), id, new Date(now().getTime() + STAYS)]);
   if (!randomInt(20)) await q('delete from sessions where expires_at < $1', [now()]);
   return token;
@@ -29,16 +25,17 @@ export const signOut = (q: Q, token: string) => q('delete from sessions where to
 
 export async function whoIs(q: Q, token: string | undefined): Promise<Who | null> {
   if (!token) return null;
-  const [p] = await q('select p.id, p.kind, p.name, p.look, e.email from sessions s join players p on p.id = s.player_id left join people e on e.player_id = p.id where s.token = $1 and s.expires_at > $2', [print(token), now()]);
-  return p ? { id: p.id, kind: p.kind, name: p.name, look: p.look, owner: owns(p.email) } : null;
+  const [p] = await q<Who>('select p.id, p.kind, p.name, p.look, p.owner from sessions s join players p on p.id = s.player_id where s.token = $1 and s.expires_at > $2 and p.closed_at is null', [print(token), now()]);
+  return p ?? null;
 }
 
 // Not a full filter, only enough to keep the obvious ones off the board. The owner sees everybody.
 const UGLY = ['fuck', 'shit', 'nigg', 'cunt', 'rapist', 'hitler', 'nazi', 'porn', 'bitch', 'faggot', 'whore', 'slut', 'penis', 'pussy', 'ashawo', 'olosho'], OURS = ['ghostpot', 'admin', 'referee', 'official', 'practice'];
+const flat = (n: string) => n.toLowerCase().replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/[^\p{L}]/gu, '');
 export function goodName(raw: unknown) {
-  const n = tidy(String(raw ?? '')), flat = n.toLowerCase().replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/[^\p{L}]/gu, '');
+  const n = tidy(String(raw ?? ''));
   if (!NAME.test(n)) throw new Stop(400, 'name', 'Your ghost name needs 3 to 16 letters or numbers.');
-  if ([...UGLY, ...OURS].some(w => flat.includes(w))) throw new Stop(400, 'name', 'Please pick another ghost name.');
+  if ([...UGLY, ...OURS].some(w => flat(n).includes(w))) throw new Stop(400, 'name', 'Please pick another ghost name.');
   return n;
 }
 export const goodLook = (raw: unknown) => { const s = String(raw ?? ''); if (!fromCode(s)) throw new Stop(400, 'look', 'That ghost has a part we do not know.'); return s; };
@@ -46,8 +43,9 @@ const allowed = (f: { adult?: boolean; terms?: boolean }) => {
   if (f.adult !== true) throw new Stop(400, 'adult', 'You must be 18 or older to play.');
   if (f.terms !== true) throw new Stop(400, 'terms', 'Please agree to the terms first.');
 };
+const taken = () => new Stop(409, 'taken', 'Somebody already wears that name. Try another one.');
 
-async function make(q: Q, kind: 'google' | 'guest', name: string, look: string) {
+async function make(q: Q, kind: 'account' | 'guest', name: string, look: string) {
   const [p] = await q<{ id: string }>('insert into players (kind, name, look, adult_at, terms_at, created_at) values ($1, $2, $3, $4, $4, $4) on conflict (lower(name)) do nothing returning id', [kind, name, look, now()]);
   if (!p) return null;
   await move(q, `start:${p.id}`, 'welcome', null, [['mint', -START], [purse(p.id), START]]);
@@ -66,60 +64,104 @@ export async function guest(q: Q, f: Partial<Form>) {
 
 export async function reshape(q: Q, me: Who, look: unknown) { await q('update players set look = $2 where id = $1', [me.id, goodLook(look)]); }
 
-// ---- Google ----
-const AUTH = () => process.env.GOOGLE_AUTH_URL ?? 'https://accounts.google.com/o/oauth2/v2/auth', TOKEN = () => process.env.GOOGLE_TOKEN_URL ?? 'https://oauth2.googleapis.com/token';
-export const googleOn = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-// only ever our own pages
-export const inside = (to: unknown) => (typeof to === 'string' && /^\/(?![/\\])[^\s\\]*$/.test(to) ? to : '/play');
-
-export async function toGoogle(q: Q, raw: Partial<Form>, back: string) {
-  if (!googleOn()) throw new Stop(503, 'google', 'Google sign in is not switched on yet. Try it as a guest.');
-  const mode = raw.mode === 'in' || raw.mode === 'keep' ? raw.mode : 'up', f: Form = { mode, name: '', look: '', adult: raw.adult === true, terms: raw.terms === true, next: inside(raw.next) };
-  if (mode === 'up') {
-    allowed(f); f.name = goodName(raw.name); f.look = goodLook(raw.look);
-    if ((await q('select 1 from players where lower(name) = lower($1)', [f.name])).length) throw new Stop(409, 'taken', 'Somebody already wears that name. Try another one.');
-  }
-  const state = secret(), verifier = secret(), nonce = secret();
-  await q('delete from sign_ins where expires_at < $1', [now()]);
-  await q('insert into sign_ins (state, verifier, nonce, form, expires_at) values ($1, $2, $3, $4, $5)', [print(state), verifier, nonce, JSON.stringify(f), new Date(now().getTime() + 10 * MINUTE)]);
-  const url = `${AUTH()}?${new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID!, redirect_uri: back, response_type: 'code', scope: 'openid email profile', state, nonce, code_challenge: print(verifier), code_challenge_method: 'S256', prompt: 'select_account' })}`;
-  return { url, state };
+// ---- Accounts: an email and a password ----
+// Passwords and recovery codes are scrambled with scrypt before they are kept, so nobody who reads the database can use them.
+const COST = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+const stretch = (s: string, salt: Buffer) => new Promise<Buffer>((ok, no) => scrypt(s.normalize('NFKC'), salt, 32, COST, (e, k) => (e ? no(e) : ok(k))));
+async function scramble(s: string) { const salt = randomBytes(16); return `${salt.toString('base64url')}.${(await stretch(s, salt)).toString('base64url')}`; }
+async function matches(s: string, kept: string | null | undefined) {
+  // an email nobody has takes just as long to refuse as a wrong password
+  const [salt, key] = (kept ?? `${'A'.repeat(22)}.${'A'.repeat(43)}`).split('.');
+  return timingSafeEqual(await stretch(s, Buffer.from(salt, 'base64url')), Buffer.from(key, 'base64url')) && !!kept;
 }
+export function goodEmail(raw: unknown) {
+  const e = String(raw ?? '').trim().toLowerCase();
+  if (e.length > 254 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>".]{2,}$/.test(e)) throw new Stop(400, 'email', 'That email does not look right. Check it and try again.');
+  return e;
+}
+const OBVIOUS = ['password', '12345678', '123456789', '1234567890', 'qwertyuiop', 'qwerty123', 'password1', 'password123', '11111111', '00000000', 'iloveyou', 'ghostpot', 'football'];
+export function goodPassword(raw: unknown, email = '') {
+  const p = String(raw ?? '');
+  if (p.length < 8 || p.length > 200) throw new Stop(400, 'password', 'Your password needs at least 8 characters.');
+  if (OBVIOUS.includes(p.toLowerCase()) || p.toLowerCase() === email) throw new Stop(400, 'password', 'That password is too easy to guess. Try a longer one.');
+  return p;
+}
+// GhostPot sends no emails, so this code is the way back in for somebody who forgets their password.
+const SAFE = 'ABCDEFGHJKMNPQRTUVWXY346789';
+const newRecovery = () => Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => SAFE[randomInt(SAFE.length)]).join('')).join('-');
+const plainCode = (raw: unknown) => String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 40);
 
-type Claims = { iss: string; aud: string; exp: number; nonce: string; sub: string; email: string; email_verified: boolean; name?: string };
-
-// Google sends the player back with a code. Swap it for who they are, then find their ghost or make it.
-export async function fromGoogle(tx: Tx, q: Q, a: { code: string; state: string; cookie: string | undefined; back: string; me: Who | null }) {
-  if (!a.state || a.state !== a.cookie) throw new Stop(400, 'state', 'That sign in did not start in this browser.');
-  const [s] = await q<{ verifier: string; nonce: string; form: Form }>('delete from sign_ins where state = $1 and expires_at > $2 returning verifier, nonce, form', [print(a.state), now()]);
-  if (!s) throw new Stop(400, 'state', 'That sign in took too long.');
-  const r = await fetch(TOKEN(), { method: 'POST', signal: AbortSignal.timeout(10000), headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: a.code, client_id: process.env.GOOGLE_CLIENT_ID!, client_secret: process.env.GOOGLE_CLIENT_SECRET!, redirect_uri: a.back, grant_type: 'authorization_code', code_verifier: s.verifier }) });
-  if (!r.ok) { console.error('google refused the code', r.status); throw new Stop(502, 'google', 'Google did not finish the sign in.'); }
-  const { id_token } = await r.json() as { id_token: string };
-  // it came straight from Google over a private connection, so its signature does not need checking again, but what it says does
-  const c = JSON.parse(Buffer.from(id_token.split('.')[1], 'base64url').toString()) as Claims;
-  if (!['https://accounts.google.com', 'accounts.google.com'].includes(c.iss) || c.aud !== process.env.GOOGLE_CLIENT_ID || c.exp * 1000 < Date.now() || c.nonce !== s.nonce || !c.sub || !c.email_verified) throw new Stop(400, 'google', 'Google did not finish the sign in.');
-  const f = s.form;
+async function attach(q: Q, id: string, email: string, password: string, recovery: string) {
+  const [p] = await q('insert into people (player_id, email, password, recovery) values ($1, $2, $3, $4) on conflict (lower(email)) do nothing returning player_id', [id, email, password, recovery]);
+  if (!p) throw new Stop(409, 'known', 'That email already has an account. Sign in instead.');
+}
+export async function signUp(tx: Tx, f: Partial<Form>) {
+  allowed(f); const name = goodName(f.name), look = goodLook(f.look), email = goodEmail(f.email), recovery = newRecovery(), [pass, code] = await Promise.all([scramble(goodPassword(f.password, email)), scramble(plainCode(recovery))]);
+  return tx(async q => { const id = await make(q, 'account', name, look); if (!id) throw taken(); await attach(q, id, email, pass, code); return { recovery, token: await signIn(q, id) }; });
+}
+// A guest becomes an account with the same ghost, coins and record
+export async function keepGhost(tx: Tx, me: Who, f: Partial<Form>) {
+  if (me.kind !== 'guest') throw new Stop(400, 'keep', 'This ghost already has an account.');
+  const email = goodEmail(f.email), recovery = newRecovery(), [pass, code] = await Promise.all([scramble(goodPassword(f.password, email)), scramble(plainCode(recovery))]);
+  return tx(async q => { await attach(q, me.id, email, pass, code); await q("update players set kind = 'account' where id = $1", [me.id]); return { recovery }; });
+}
+const known = async (q: Q, email: string) => (await q<{ player_id: string; password: string | null; recovery: string | null; closed_at: Date | null }>('select e.player_id, e.password, e.recovery, p.closed_at from people e join players p on p.id = e.player_id where lower(e.email) = $1', [email]))[0];
+const shutOut = () => new Stop(403, 'shut', 'This account is closed.');
+export async function logIn(q: Q, f: Partial<Form>) {
+  const p = await known(q, goodEmail(f.email));
+  if (!(await matches(String(f.password ?? '').slice(0, 200), p?.password))) throw new Stop(401, 'wrong', 'That email and password do not go together. Check both and try again.');
+  if (p.closed_at) throw shutOut();
+  return signIn(q, p.player_id);
+}
+// Forgot the password: the recovery code lets them set a new one. It signs out everywhere else and gives a new code.
+export async function recover(tx: Tx, q: Q, f: { email?: unknown; code?: unknown; password?: unknown }) {
+  const email = goodEmail(f.email), p = await known(q, email), password = goodPassword(f.password, email);
+  if (!(await matches(plainCode(f.code), p?.recovery))) throw new Stop(401, 'wrong', 'That email and recovery code do not go together. Check both and try again.');
+  if (p.closed_at) throw shutOut();
+  const recovery = newRecovery(), [pass, code] = await Promise.all([scramble(password), scramble(plainCode(recovery))]);
   return tx(async t => {
-    const [known] = await t<{ player_id: string }>('select player_id from people where google_id = $1', [c.sub]);
-    if (known) { await t('update people set email = $2, real_name = $3 where google_id = $1', [c.sub, c.email, c.name ?? null]); return { id: known.player_id, next: f.next }; }
-    if (f.mode === 'in') throw new Stop(404, 'unknown', 'We do not know that Google account yet. Sign up first.');
-    let id: string | null = null;
-    if (f.mode === 'keep') {
-      if (a.me?.kind !== 'guest') throw new Stop(400, 'keep', 'There is no guest ghost to keep.');
-      id = a.me.id; await t("update players set kind = 'google' where id = $1", [id]);
-    } else id = await make(t, 'google', f.name, f.look);
-    if (!id) throw new Stop(409, 'taken', 'Somebody already wears that name. Try another one.');
-    await t('insert into people (player_id, google_id, email, real_name) values ($1, $2, $3, $4)', [id, c.sub, c.email, c.name ?? null]);
-    return { id, next: f.next };
+    const [done] = await t('update people set password = $2, recovery = $3 where player_id = $1 and recovery = $4 returning player_id', [p.player_id, pass, code, p.recovery]);   // a code works once
+    if (!done) throw new Stop(409, 'wrong', 'That recovery code has already been used.');
+    await t('delete from sessions where player_id = $1', [p.player_id]); return { recovery, token: await signIn(t, p.player_id) };
   });
 }
 
-// Only while developing, and only on this computer: a way into the owner's page before Google is set up.
+// ---- In-game names ----
+// How the player you are drawn against finds you in one game. Only that player sees it, and only while the match is on.
+export async function tagFor(q: Q, me: string, game: number, raw?: unknown) {
+  const t = tidy(String(raw ?? ''));
+  if (t) {
+    if (!/^[^\p{C}<>]{2,40}$/u.test(t) || /:\/\/|www\.|@\S+\.\S/i.test(t)) throw new Stop(400, 'tag', 'An in-game name has 2 to 40 letters or numbers, with no links or emails.');
+    if (UGLY.some(w => flat(t).includes(w))) throw new Stop(400, 'tag', 'We cannot show that name to other players.');
+    await q('insert into tags (player_id, game, tag, at) values ($1, $2, $3, $4) on conflict (player_id, game) do update set tag = excluded.tag, at = excluded.at', [me, game, t, now()]);
+  } else if (!(await q('select 1 from tags where player_id = $1 and game = $2', [me, game])).length) throw new Stop(400, 'tag', `Add your ${GAMES[game].name} name first, so the other player can find you.`);
+}
+export const tagsOf = async (q: Q, me: string) => Object.fromEntries((await q<{ game: number; tag: string }>('select game, tag from tags where player_id = $1', [me])).map(r => [r.game, r.tag])) as Record<number, string>;
+
+// ---- The owner ----
+// Whoever runs GhostPot signs up like everybody else, then types the owner's key once. Only its fingerprint is here, so reading this file opens nothing.
+// Running your own copy? Make a key with docs/going-online.md and put its fingerprint in OWNER_KEY_PRINT.
+const KEY = () => process.env.OWNER_KEY_PRINT || '56s9MvxsRCmiVDJh8vsoLQ_QeqyJ5GG2_cSigIUeE8o';
+export async function claimOwner(q: Q, me: Who, key: unknown) {
+  if (me.kind !== 'account') throw new Stop(403, 'guest', 'Make an account first. A guest ghost can be lost with this browser.');
+  if (!timingSafeEqual(createHash('sha256').update(print(plainCode(key))).digest(), createHash('sha256').update(KEY()).digest())) throw new Stop(403, 'key', 'That is not the owner’s key.');
+  await q('lock table players in share row exclusive mode');
+  if ((await q('select 1 from players where owner')).length) throw new Stop(409, 'taken', 'GhostPot already has an owner, so this key no longer works.');
+  await q('update players set owner = true where id = $1', [me.id]);
+}
+// Closing an account signs it out everywhere and keeps it out. Opening it again undoes that
+export async function closeAccount(q: Q, me: Who, id: string, closed: boolean) {
+  if (id === me.id) throw new Stop(400, 'self', 'You cannot close your own account.');
+  const [p] = await q("update players set closed_at = $2 where id = $1 and kind <> 'practice' returning id", [id, closed ? now() : null]);
+  if (!p) throw new Stop(404, 'gone', 'We cannot find that player.');
+  if (closed) { await q('delete from sessions where player_id = $1', [id]); await q('update matches set stream_a = case when a = $1 then null else stream_a end, stream_b = case when b = $1 then null else stream_b end where a = $1 or b = $1', [id]); }
+}
+
+// Only while developing, and only on this computer: a way into the owner's page without the key.
 export async function homeOwner(q: Q) {
   const [had] = await q<{ player_id: string }>('select player_id from people where email = $1', [HOME_OWNER]);
-  if (had) return had.player_id;
-  const look = '1-1-1-1-0-9', id = (await make(q, 'google', 'Night Watch', look)) ?? (await make(q, 'google', `Watch ${randomInt(1000, 9999)}`, look))!;
-  await q('insert into people (player_id, google_id, email, real_name) values ($1, $2, $3, $4)', [id, 'this computer', HOME_OWNER, 'You, on this computer']);
+  if (had) { await q('update players set owner = true where id = $1', [had.player_id]); return had.player_id; }
+  const look = '1-1-1-1-0-9', id = (await make(q, 'account', 'Night Watch', look)) ?? (await make(q, 'account', `Watch ${randomInt(1000, 9999)}`, look))!;
+  await q('insert into people (player_id, email) values ($1, $2)', [id, HOME_OWNER]); await q('update players set owner = true where id = $1', [id]);
   return id;
 }

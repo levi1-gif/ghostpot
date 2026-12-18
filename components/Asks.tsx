@@ -29,12 +29,23 @@ export function Field({ m, busy, onAsk }: { m: MatchView; busy: boolean; onAsk: 
   return <p className="asks"><span>{m.asked ? `Waiting for ${m.them.name} to agree to ${clock(m.asked.at)}.` : m.playAt ? `You both agreed to play ${clock(m.playAt)}.` : 'Not now?'}</span> <button type="button" onClick={() => { setAt(forField(m.playAt ? new Date(m.playAt) : soon())); setOpen(true); }}>{m.playAt || m.asked ? 'Change the time' : 'Set a time'}</button></p>;
 }
 
+// How the other player finds you inside the game. Only they see it, and only while the match is on.
+export function Tag({ game, value, onValue }: { game: string; value: string; onValue: (v: string) => void }) {
+  return <label className="known"><span>Your {game} name or ID, and what you play on</span><input className="time" type="text" value={value} onChange={e => onValue(e.target.value)} placeholder="Like: Danfo10, PS5" maxLength={40} autoComplete="off" spellCheck={false} required /><small>Only the player you are matched with sees this, until the match is over. Use one without your real name.</small></label>;
+}
+export function MyTag({ game, value, busy, onSave }: { game: string; value: string; busy: boolean; onSave: (v: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false), [v, setV] = useState('');
+  if (!open) return <p className="asks"><span>They see you as <b>{value || 'nothing yet'}</b> in {game}.</span> <button type="button" onClick={() => { setV(value); setOpen(true); }}>Change it</button></p>;
+  return <form className="asks" onSubmit={async e => { e.preventDefault(); if (await onSave(v)) setOpen(false); }}><input type="text" aria-label={`Your ${game} name or ID, and what you play on`} value={v} onChange={e => setV(e.target.value)} maxLength={40} autoComplete="off" spellCheck={false} required /> <button type="submit" disabled={busy}>Save</button> <button type="button" onClick={() => setOpen(false)}>Never mind</button></form>;
+}
+
 // Showing your match on the Watch page. The video stays on your own channel.
 export function GoLive({ m, guest, busy, onLink }: { m: MatchView; guest: boolean; busy: boolean; onLink: (link: string | null) => Promise<boolean> }) {
   const [open, setOpen] = useState(false), [link, setLink] = useState('');
+  if (m.them?.practice) return null;
   if (m.live) return <p className="asks"><span>You are on the <a href="/watch">Watch page</a>, from <a href={pageOf(m.live)} target="_blank" rel="noreferrer">your {m.live.site === 'youtube' ? 'YouTube video' : 'Twitch channel'}</a>.</span> <button type="button" disabled={busy} onClick={() => onLink(null)}>Take it down</button></p>;
   if (!open) return <p className="asks"><span>Streaming it?</span> <button type="button" onClick={() => setOpen(true)}>Show it on the Watch page</button></p>;
-  if (guest) return <p className="asks"><span>Only players with a Google account can go live, so nobody puts strange videos here.</span> <a href="/enter">Sign in with Google</a></p>;
+  if (guest) return <p className="asks"><span>You need an account to go live. Guests can watch.</span> <a href="/enter">Make an account</a></p>;
   return (
     <form className="asks" onSubmit={async e => { e.preventDefault(); if (await onLink(link)) setOpen(false); }}>
       <label><span>Go live on YouTube or Twitch, then paste the link. People see the name of that channel, so use one without your real name.</span></label><input type="text" aria-label="Link to your stream" inputMode="url" value={link} onChange={e => setLink(e.target.value)} placeholder="youtube.com/live/ or twitch.tv/" autoComplete="off" spellCheck={false} required /> <button type="submit" disabled={busy}>Go live</button> <button type="button" onClick={() => setOpen(false)}>Never mind</button>

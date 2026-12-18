@@ -152,9 +152,11 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 
 .s-win h3 { font-size: min(5.6vw, 9.6svh); }
 .match.pinned .over { position: absolute; inset: 0; z-index: 3; }
-.s-pot .coin { margin: -13px; opacity: 0; }
+.s-pot .coin { width: 46px; height: 46px; margin: -23px; opacity: 0; }
 .rain { position: absolute; inset: 0; z-index: 1; }
-.rain .coin { width: 42px; height: 42px; top: 0; }
+.rain .coin { width: 60px; height: 60px; top: 0; }
+.rain .coin:nth-child(3n) { animation-duration: .95s; animation-direction: reverse; }
+.rain .coin:nth-child(3n + 1) { animation-delay: -.4s; }
 .match:not(.pinned) .rain { display: none; }
 .fire { position: absolute; left: 53%; top: -14%; width: 26%; height: 42%; background: radial-gradient(closest-side, #ffce6bb3, #ff8a2b4d 45%, #ff8a2b00); mix-blend-mode: screen; }
 .sum { position: absolute; left: 70.5%; top: 42%; translate: -50% -50%; font-size: calc(var(--w) * .054); font-weight: 900; font-stretch: 62%; line-height: 1; color: #ffe2ab; text-shadow: 0 0 .12em #ff8a2b, 0 0 .4em #ff7a1f; }
@@ -231,13 +233,14 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .ascent .cam::after { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(80deg, #2b1a14c4, #2b1a1400 50%); }
 .ascent .words h2 { font-size: min(7.6vw, 12.6svh); }
 .told { position: absolute; z-index: 3; left: var(--pad); top: 40svh; width: 22vw; display: grid; justify-items: start; gap: 16px; font-weight: 550; text-shadow: 0 1px 4px #2b1d14; }
-.told .hint { margin: 0; color: #fff; }
 .told .cut { text-shadow: none; }
 .told .cut:hover { background: #fff; }
 .stairs { position: absolute; z-index: 2; right: 0; bottom: 0; height: 100%; display: flex; flex-direction: row-reverse; align-items: end; }
 .stairs li { position: relative; width: var(--s); }
 .peep { position: relative; height: var(--b); margin: 0 calc((var(--s) - var(--b)) / 2) -13px; overflow: clip; overflow-clip-margin: 0; }
 .bust { width: var(--b); }
+/* a place nobody has earned yet: a shadow with its eyes open */
+.vacant .duelist > img, .vacant .mask > img { filter: brightness(0); }
 .riser { position: relative; z-index: 2; height: var(--up); padding: 14px 14px 0 16px; background: var(--is); color: var(--on); clip-path: polygon(0 0, 54% 0, calc(54% + 12px) 12px, 100% 12px, 100% 100%, 0 100%); }
 .k0 { --up: 58svh; --is: var(--red); --on: var(--ink); }
 .k1 { --up: 51svh; --is: #fff; --on: var(--ink); }
@@ -282,15 +285,15 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .town .meet { position: relative; background: #fff; }
 .town .meet:hover { background: var(--ink); color: #fff; }
 /* phones and tablets held upright */
-@media (max-width: 899px) and (min-height: 501px) {
+@media (max-width: 899px) and (min-height: 501px), (max-width: 479px) {
   .yard h2 { font-size: 8.4vw; }
   /* the steps lie on their side: five bars, the winner's the longest, so every name reads straight */
-  .ascent { --bar: clamp(50px, 8.6svh, 76px); }
+  /* the bars take what is left under the words and the button, so the two never touch */
+  .ascent { --told: calc(var(--top) + 3.5svh + min(12.5vw, 7.4svh) + 12px); --bar: clamp(44px, calc((max(var(--screen), 560px) - var(--told) - 150px - var(--low) - 42px) / 5), 76px); }
   .ascent .words h2 { display: flex; gap: .2em; font-size: min(12.5vw, 7.4svh); }
   .ascent .cam::after { background: linear-gradient(#2b1a14e6, #2b1a1466 60%, #2b1a14b3); }
-  .told { top: calc(var(--top) + 3.5svh + min(12.5vw, 7.4svh) + 12px); right: var(--pad); width: auto; max-width: 480px; gap: 14px; font-size: 16px; line-height: 1.4; }
+  .told { top: var(--told); right: var(--pad); width: auto; max-width: 480px; gap: 14px; font-size: 16px; line-height: 1.4; }
   .told .cut { order: 1; min-height: 48px; padding: 0 20px; }
-  .told .hint { font-size: 14px; }
   .stairs { left: 0; right: 0; bottom: calc(var(--low) + 10px); height: auto; flex-direction: column; align-items: stretch; gap: 8px; }
   .stairs li { display: grid; width: calc(100% - var(--in)); height: var(--bar); }
   .k0 { --in: 0px; } .k1 { --in: 7vw; } .k2 { --in: 14vw; } .k3 { --in: 21vw; } .k4 { --in: 28vw; }
@@ -336,7 +339,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .say { grid-template-columns: 1fr; gap: 12px; padding-top: 90px; background: linear-gradient(#0e0b1100, #0e0b11cc 80px, var(--ink) 180px); box-shadow: 0 40svh var(--ink); }
   .say h2 { font-size: 13.4vw; }
   .sides button { flex: 1; padding: 0 6px; font-stretch: 84%; }
-  .fighters { --w: min(54vw, 30svh, 320px, calc(80svh - 330px)); }
+  .fighters { --w: min(54vw, 320px, max(120px, min(30svh, calc(80svh - 330px)))); }
   .fighters header p { font-size: 16px; }
   .who b { font-size: 13vw; }
   .fighters.pinned .who { flex-direction: column; align-items: start; gap: 6px; }
@@ -349,7 +352,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .small a { font-size: clamp(18px, 5.4vw, 30px); }
 }
 /* a phone held sideways */
-@media (max-height: 500px) {
+@media (max-height: 500px) and (min-width: 480px) {
   .pinned .yard, .pinned .yard > div { min-height: 0; }
   .worlds { height: var(--screen); }
   .yard h2 { font-size: 15svh; }
@@ -372,8 +375,8 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .s-pot h3 { font-size: 17svh; }
   .town h2 { font-size: 16svh; }
   .fans .window::after { inset: 16% 0 0; background: linear-gradient(#0e0b1100, #0e0b11cc 45%, var(--ink) 75%); }
-  .s-pot .coin { width: 16px; height: 16px; margin: -8px; }
-  .rain .coin { width: 22px; height: 22px; }
+  .s-pot .coin { width: 24px; height: 24px; margin: -12px; }
+  .rain .coin { width: 32px; height: 32px; }
   .fans .window { min-height: var(--screen); }
   .say { gap: 8px 4vw; }
   .say h2 { font-size: 14svh; }
@@ -390,7 +393,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .fighters.pinned .card figcaption { display: none; }
 }
 /* on a phone only a sliver of the neighbours shows, so their names would be cut */
-@media (max-width: 599px) and (min-height: 501px) { .fighters.pinned .card figcaption { display: none; } }
+@media (max-width: 599px) and (min-height: 501px), (max-width: 479px) { .fighters.pinned .card figcaption { display: none; } }
 
 @media (max-aspect-ratio: 1 / 1) {
   .film h2 { font-size: min(10vw, 9svh); }
@@ -399,7 +402,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .reel-box .cut { --c: 9px; min-height: 42px; padding: 0 16px; gap: 9px; font-size: 15px; }
 }
 /* on a phone the words wrap, so they keep to the left, and the film takes the room there is */
-@media (max-width: 599px) and (min-height: 501px) {
+@media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
   .film { padding-bottom: 18svh; }
   .film header { padding: 20svh var(--pad) 9svh; }
   .film h2 { font-size: min(13vw, 9svh); }

@@ -10,6 +10,7 @@ import { Mask } from './Eyes';
 import Ghost from './Ghost';
 import Portrait from './Portrait';
 import Scene from './Scene';
+import Sides from './Sides';
 
 const face = (code: string) => fromCode(code) ?? ownLook(0);
 const what = (s: Show) => `${GAMES[s.game].name}, ${s.friend ? 'a friend match' : ROUNDS[s.round].toLowerCase()}`;
@@ -21,7 +22,7 @@ export default function Watch() {
   const refresh = useCallback(() => api<WatchView>('watch').then(setNow, () => setNow(n => n ?? null)), []);
   useEffect(() => {
     refresh(); setHost(location.hostname);
-    const t = setInterval(() => { if (!document.hidden) refresh(); }, 15000), m = matchMedia('(max-width: 480px), (max-height: 500px)'), size = () => setSmall(m.matches);
+    const t = setInterval(() => { if (!document.hidden) refresh(); }, 10000), m = matchMedia('(max-width: 480px), (max-height: 500px)'), size = () => setSmall(m.matches);
     size(); m.addEventListener('change', size);
     return () => { clearInterval(t); m.removeEventListener('change', size); };
   }, [refresh]);
@@ -69,7 +70,7 @@ export default function Watch() {
         </div>
         <div className="caption" aria-live="polite">
           {show ? <><h2>{show.a.name} <span>against</span> {show.b.name}</h2><p>{show.live && <b className="live">Live</b>}{what(show)}, shown by {show[show.from].name}{show.winner ? `. ${show[show.winner].name} won` : ''}.</p></>
-            : known && <><h2>Nobody is live right now</h2><p>The next cups start {tonight[0] ? startsAt(tonight[0]) : 'this evening'}. Play in one, stream it, and your match is on this screen.</p></>}
+            : known && <><h2>Nobody is live right now</h2><p>This is the trailer. When a player streams their match, it plays on this screen. The next cups start {tonight[0] ? startsAt(tonight[0]) : 'this evening'}.</p></>}
         </div>
       </section>
 
@@ -78,15 +79,17 @@ export default function Watch() {
           <span className="pairing" aria-hidden="true">{[s.a, s.b].map((p, i) => { const l = face(p.look); return <Mask key={i} className={i ? '' : 'flip'} finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} />; })}</span>
           <b>{s.a.name} <span>against</span> {s.b.name}</b><span className="rec">{what(s)}</span><em className={s.live ? 'live' : ''}>{s.live ? 'Live' : 'Again'}</em></button></li>)}</ul></section>}
 
+        <Sides backing={now?.backing ?? []} backed={now?.backed ?? []} soon={tonight[0]} who={who} onDone={refresh} />
+
         <section className="bay tonight"><h2>On tonight</h2><ul>{tonight.map(c => <li key={c.id} className="pop"><a href="/play" onClick={() => pick.set({ game: c.game, day: 0 })}><b>{GAMES[c.game].name}</b><span>{c.taken} of {PLACES} in</span><span>{startsAt(c)}</span></a></li>)}</ul></section>
 
         <section className="bay winners"><h2>Last winners</h2>
-          <ul>{champions.map((c, i) => <li key={i} className="pop"><Ghost look={face(c.look)} name={c.name} sub={`${GAMES[c.game].name} cup, ${c.practice ? 'a practice ghost' : clock(c.at).replace(/ at .*/, '')}`} lit={!i} mood="happy" /></li>)}
+          <ul>{champions.map((c, i) => <li key={i} className="pop"><Ghost look={face(c.look)} name={c.name} sub={`${GAMES[c.game].name} cup, ${clock(c.at).replace(/ at .*/, '')}`} lit={!i} mood="happy" /></li>)}
             {champions.length < 5 && <li className="pop empty"><a href="/play"><Ghost look={who?.look ?? ownLook(0)} name="You, next" sub={`Win a cup ${dayIn(0)}`} mood="calm" /></a></li>}
             {Array.from({ length: Math.max(0, 4 - champions.length) }, (_, i) => <li key={`seat ${i}`} className="pop seat"><Ghost name="Nobody yet" sub="This place is open" /></li>)}</ul></section>
 
         <section className="bay how"><h2>Put your match up here</h2>
-          <ol><li className="pop"><b>1</b><p>Go live on YouTube or Twitch, from your phone or console. Use a channel without your real name.</p></li><li className="pop"><b>2</b><p>Open your match on the Play screen and paste the link.</p></li><li className="pop"><b>3</b><p>It shows here until the match is over. YouTube videos can be watched again for a week.</p></li></ol></section>
+          <ol><li className="pop"><b>1</b><p>Make an account, then go live on YouTube or Twitch from your phone or console. Use a channel without your real name.</p></li><li className="pop"><b>2</b><p>Open your match on the Play screen and paste the link.</p></li><li className="pop"><b>3</b><p>It shows here until the match is over. A YouTube video stays for a week, so people can watch it again.</p></li></ol></section>
       </>}
     </main>
   );

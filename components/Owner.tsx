@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FIGHTERS, GAMES, ROUNDS, SCENE_OF, coins } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
-import { api, begin, clock, me, said } from '../lib/me';
+import { api, begin, clock, me, next, said } from '../lib/me';
 import { pageOf } from '../lib/stream';
 import type { OwnerView, Said } from '../lib/views';
 import { Mask } from './Eyes';
@@ -12,15 +12,18 @@ const SAYS: Record<Said, string> = { won: 'says they won', lost: 'says they lost
 
 // For the owner only: settle fights, see that the coins add up, take a stream down, and find out who is behind a mask when it matters.
 export default function Owner() {
-  const who = me.use(), start = begin.use(), { name, fx, alt } = SCENE_OF['/owner'], [wrong, setWrong] = useState('');
+  const who = me.use(), start = begin.use(), { name, fx, alt } = SCENE_OF['/owner'], [wrong, setWrong] = useState(''), [key, setKey] = useState('');
   const known = who !== undefined;
   return (
     <main className="app owner night-ground">
       <div className="back"><Scene name={name} fx={fx} alt={alt} now words={<h1><span><i>{who?.owner ? 'Your room' : known ? 'Nobody here' : ''}</i></span></h1>} /></div>
       {who?.owner ? <Room /> : known && <div className="sheet door">
-        {start?.home ? <><h2>Open the owner&rsquo;s room</h2><p>This button only exists while the site runs on this computer. It signs you out of {who ? who.name : 'nothing'} and in as the owner. Online, you get in by putting your email in OWNER_EMAILS and signing in with Google.</p>
+        {start?.home ? <><h2>Open the owner&rsquo;s room</h2><p>This button only exists while the site runs on this computer. It signs you out of {who ? who.name : 'nothing'} and in as the owner. Online, you get in once with the owner&rsquo;s key.</p>
           <div className="acts"><button className="cut" type="button" onClick={async () => { try { await api('auth/home', {}); await me.refresh(); } catch (e) { setWrong(said(e)); } }}>Open it</button><a className="plain" href="/">Back home</a></div>{wrong && <p className="wrong" role="alert">{wrong}</p>}</>
-          : <><h2>This link does not lead anywhere</h2><div className="acts"><a className="cut" href="/">Back to the landing page</a></div></>}
+          : who?.kind === 'account' ? <form onSubmit={async e => { e.preventDefault(); setWrong(''); try { await api('owner/claim', { key }); await me.refresh(); } catch (x) { setWrong(said(x)); } }}><h2>This room is for the owner</h2><p>If you run GhostPot, type the owner&rsquo;s key. It works once, for one account.</p>
+              <label className="field text"><span>Owner&rsquo;s key</span><input value={key} onChange={e => setKey(e.target.value)} autoComplete="off" spellCheck={false} required /></label>{wrong && <p className="wrong" role="alert">{wrong}</p>}
+              <div className="acts"><button className="cut" type="submit">Open the room</button><a className="plain" href="/">Back home</a></div></form>
+          : <><h2>This room is for the owner</h2><p>Everybody else can go back home. If you run GhostPot, sign in to your account first.</p><div className="acts"><a className="cut" href="/">Back home</a><a className="plain" href="/enter" onClick={() => next.set('/owner')}>Sign in</a></div></>}
       </div>}
     </main>
   );
@@ -50,9 +53,10 @@ function Room() {
 
       {v.live.length > 0 && <section className="sheet"><h2>On the Watch page</h2><ul className="people">{v.live.map(l => <li key={l.id}><b>{l.names.join(' and ')}</b><span>{GAMES[l.game].name}</span><span>{l.links.map(s => <a key={s.id} className="plain" href={pageOf(s)} target="_blank" rel="noreferrer">{s.site === 'youtube' ? 'YouTube' : s.id}</a>)}</span><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/matches/${l.id}/stream`, undefined, 'DELETE'))}>Take it down</button></li>)}</ul></section>}
 
-      <section className="sheet"><h2>{v.people.length} {v.people.length === 1 ? 'person' : 'people'}</h2><p>Each time you look behind a mask, it is written down.</p>
+      <section className="sheet"><h2>{v.people.length} {v.people.length === 1 ? 'person' : 'people'}</h2><p>You can look up the email behind a mask. Each time you do, it is written down. Closing an account signs that person out and keeps them out.</p>
         <ul className="people">{v.people.map(p => { const l = fromCode(p.look) ?? ownLook(0); return <li key={p.id}><Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} /><b>{p.name}</b><span>{p.won} won, {p.lost} lost</span><span>{coins(p.balance)}</span>
-          {p.kind === 'guest' ? <span>Guest</span> : real[p.id] ? <span className="real">{real[p.id]}</span> : <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { const r = await api<{ email: string; name: string | null }>(`owner/people/${p.id}`, {}); setReal(o => ({ ...o, [p.id]: `${r.name ?? 'No name'}, ${r.email}` })); })}>Show who this is</button>}</li>; })}</ul></section>
+          <span className="does">{p.kind === 'guest' ? <span>Guest</span> : real[p.id] ? <span className="real">{real[p.id]}</span> : <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { const r = await api<{ email: string }>(`owner/people/${p.id}`, {}); setReal(o => ({ ...o, [p.id]: r.email })); })}>Show the email</button>}
+            <button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}`, { closed: !p.closed }, 'PUT'))}>{p.closed ? 'Open again' : 'Close account'}</button></span></li>; })}</ul></section>
     </div>
   );
 }

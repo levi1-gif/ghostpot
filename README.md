@@ -2,9 +2,9 @@
 
 **Live: [ghostpot.vercel.app](https://ghostpot.vercel.app)**
 
-Knockout cups for people who play eFootball, EA FC, Mortal Kombat, COD Mobile and Free Fire. Twenty players enter, they play 1v1 until one is left, and the winner takes the pot. Everybody wears a mask: other players only ever see a ghost name and a character.
+Knockout cups for people who play eFootball, EA FC, Mortal Kombat, COD Mobile and Free Fire. Up to twenty players enter, they play 1v1 in their own game until one is left, and the winner takes the pot. Everybody wears a mask: other people see a ghost name and a character, and only the player you are matched with sees your in-game name.
 
-**It is free.** Everybody starts with 2,000 coins and gets more for free when they run out. Coins cannot be bought, sold or turned into money. Practice ghosts fill empty places so a cup can always start, and they are always marked as practice.
+**It is free.** Everybody starts with 2,000 coins and gets more for free when they run out. Coins cannot be bought, sold or turned into money. Real cups only have people in them. Practice cups are separate, cost nothing, pay nothing and never count.
 
 ![The home page](docs/home.jpg)
 
@@ -23,21 +23,23 @@ npm run dev
 
 Open http://localhost:3000. There is nothing else to set up: a small Postgres runs inside the app and keeps its files in `.data`.
 
-- Press **Play**, go in as a guest, and enter a cup.
-- Against a practice ghost there is no game to play, so just say how it ended. Say "I won" when they say they won too, and you will see how a disagreement is settled.
+- Press **Play**, go in as a guest, and pick **Practice ghosts**. There is no game to play against them, so just say how it ended. Set the ghost to disagree and you will see how a disagreement is settled.
+- A real cup needs at least two people. Open the site in two browsers and enter the same cup with both. It starts at the time it shows, or as soon as it is full.
 - Open `/owner` to see the owner's page: disagreements to settle, the coin record, and who is behind each mask.
 
 To put it online, follow [docs/going-online.md](docs/going-online.md).
 
 ## What it does
 
-- **Cups.** The server draws the bracket, runs five rounds and gives the winner the pot.
+- **Accounts** with an email and a password, or a guest ghost that can be turned into an account later.
+- **Cups.** The server draws the bracket, runs up to five rounds and gives the winner the pot, minus 10%. A cup starts with two people or more. If only one came, they get their coins back.
 - **Who won.** Both players answer without seeing the other's answer. From the quarter-finals on, each also needs a score screen. If the answers differ, recordings go to the owner. Nobody can win by getting friends to vote.
 - **Free matches with a friend**, from an invite link.
 - **Pick when to play.** Either player can ask for another time, and it changes once the other agrees.
 - **Watch.** Players paste a YouTube or Twitch link and the match appears on the Watch page.
+- **Back a side.** For three minutes after a draw, fans can put free coins behind one player. The winning side shares what the other side put in, minus 10%.
 - **Make your ghost.** 86,240 characters from painted parts, kept on your account.
-- **Leaderboard** for each game. Practice ghosts are marked, and skipping to the final does not count.
+- **Leaderboard** for each game. Only cup matches between two people count.
 
 ## How it is built
 
@@ -49,7 +51,7 @@ Next.js 16, React 19, TypeScript and GSAP, with Postgres behind it. No UI kit, O
 | `components` | Each screen and its animation |
 | `server` | The rules: cups, matches, coins, players |
 | `lib` | What the pages and the server share |
-| `tests` | 20 tests that play real cups against a real database, and one that keeps page styles apart |
+| `tests` | 29 tests that play whole cups against a real database, and one that keeps page styles apart |
 
 The parts I would point to first are in [docs/how-it-works.md](docs/how-it-works.md): a coin record that cannot be edited, what happens when forty people rush for three places, and how a cup moves on with no background worker.
 

@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { gsap, useGSAP, arrive, PIN } from '../lib/motion';
 import { tall, wide } from '../lib/art';
-import { ENTRY, PLACES, POT, PRIZE, START, amount, coins } from '../lib/data';
+import { ENTRY, FEE, PLACES, POT, PRIZE, START, amount, coins } from '../lib/data';
 import { Mask } from './Eyes';
 import Scene, { Cuts, Lines } from './Scene';
 
@@ -89,7 +89,7 @@ export default function Match() {
           <h3><span><i>Enter</i></span> <span><i>the cup</i></span></h3>
           <div className="foe l"><img {...tall('king-cut')} width={1024} height={1024} alt="The King, in a crown and a black and gold mask, holding up a coin" loading="lazy" /></div>
           <div className="foe r"><img {...tall('brawler-cut')} width={1024} height={1134} alt="The Brawler, with a steel fist and a cracked mask" loading="lazy" /></div>
-          <Note>Pick your game and drop {coins(ENTRY)} to take one of the {PLACES} places. The draw decides who you meet.</Note>
+          <Note>Pick your game and drop {coins(ENTRY)} to take one of the {PLACES} places. When the cup starts, the draw decides who you meet.</Note>
         </div>
         <div className="shot s-pot">
           <Scene name="pot" fx={0.66} alt="A giant burning pot standing on mountains above the clouds" words={<h3><span><i>Lock</i></span> <span><i>the pot</i></span></h3>}>
@@ -99,20 +99,20 @@ export default function Match() {
             {COINS.map(i => <i key={i} className="coin drop-l" />)}{COINS.map(i => <i key={i} className="coin drop-r" />)}
           </Scene>
           <i className="veil" />
-          <Note>Every player drops the same before the first match, so the prize is already there. Coins are free, and you get {coins(START)} when you join.</Note>
+          <Note>Every player drops the same before the first match. A full cup makes a pot of {coins(POT)}. Coins are free, and you get {amount(START)} when you join.</Note>
         </div>
         <div className="shot s-arena">
           <Scene name="arena" fx={0.5} alt="Two fighters facing each other in a stone arena chained between cliffs" words={<h3><span><i>Play your</i></span> <span><i>game</i></span></h3>}>
             <div className="tag-l"><Mask className="flip" finish="king" eye={GOLD} mood={fight ? 'angry' : 'calm'} /></div><div className="tag-r"><Mask finish="brawler" eye={CYAN} mood={fight ? 'angry' : 'calm'} /></div>
           </Scene>
-          <Note>Play on your own phone or console, and record it. Win and you go through. Lose and you are out.</Note>
+          <Note>You get the other player&rsquo;s in-game name, play on your own phone or console, and record it. Win and you go through. Lose and you are out.</Note>
         </div>
         <div className="shot s-win">
           <i className="shade" />
           <div className="foe r"><img {...tall('brawler-cut')} width={1024} height={1134} alt="" loading="lazy" /></div>
           <div className="rain" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} className="coin" style={{ left: `${(i * 37 + 6) % 97}%`, scale: String(0.8 + ((i * 7) % 5) * 0.28) }} />)}</div>
-          <div className="over" data-ride="0.38"><div className="prize"><p className="won" aria-hidden="true"><b>{amount(PRIZE)}</b><small>coins</small></p><h3><span><i>Winner</i></span> <span><i>takes it all</i></span></h3></div>
-          <Note>The last player standing takes the pot and climbs the ranks. If two players disagree about a score, a referee checks the recordings.</Note></div>
+          <div className="over" data-ride="0.38"><div className="prize"><p className="won" aria-hidden="true"><b>{amount(PRIZE)}</b><small>coins</small></p><h3><span><i>Winner takes</i></span> <span><i>the pot</i></span></h3></div>
+          <Note>The last player standing gets the pot, and GhostPot keeps {FEE * 100}% of the coins. If two players disagree about a score, a referee checks the recordings.</Note></div>
         </div>
         <i className="flash" aria-hidden="true" />
         <Cuts />
