@@ -8,7 +8,8 @@ import Portrait from './Portrait';
 import Scene, { Lines } from './Scene';
 
 // How far a card stands from the middle (in cards) and how big it is, by its place in the fan.
-const FAR = [0, 0.57, 1.04, 1.44, 1.77, 2.05, 2.2], SIZE = [1, 0.86, 0.76, 0.68, 0.62, 0.57, 0.5], N = DECK.length;
+// Far enough apart that every face shows, and all standing on one line.
+const FAR = [0, 0.74, 1.36, 1.9, 2.36, 2.72, 3], SIZE = [1, 0.84, 0.72, 0.63, 0.56, 0.51, 0.47], N = DECK.length;
 const wrap = (d: number) => ((((d + N / 2) % N) + N) % N) - N / 2;
 const along = (list: number[], d: number) => { const i = Math.min(Math.floor(d), list.length - 2); return list[i] + (list[i + 1] - list[i]) * Math.min(d - i, 1); };
 
@@ -26,7 +27,7 @@ export default function Hero() {
       cards.forEach((c, i) => {
         const d = wrap(i - s.at), a = Math.abs(d);
         c.style.transform = `translate3d(${(Math.sign(d) * along(FAR, a) * w * s.open).toFixed(1)}px,0,0) scale(${(1 + (along(SIZE, a) - 1) * (0.5 + s.open * 0.5)).toFixed(4)})`;
-        c.style.opacity = String(gsap.utils.clamp(0, 1, N / 2 - a)); c.style.zIndex = String(50 - Math.round(a * 4));
+        c.style.opacity = String(gsap.utils.clamp(0, 1, (N / 2 - a) * 2)); c.style.zIndex = String(50 - Math.round(a * 4));
       });
       setFront(((Math.round(s.at) % N) + N) % N);
     };

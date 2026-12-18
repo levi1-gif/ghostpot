@@ -125,7 +125,7 @@ h1 { font-size: min(5.2vw, 9.6svh); }
 .lede .cut:hover { background: #fff; }
 .fan { --w: min(27vw, 37svh, 420px); grid-column: 1 / -1; position: relative; z-index: 2; align-self: center; justify-self: center; width: var(--w); height: calc(var(--w) * 1.25); }
 .hand { position: absolute; inset: 0; }
-.fan .card { position: absolute; inset: 0; width: auto; aspect-ratio: auto; cursor: pointer; will-change: transform; }
+.fan .card { position: absolute; inset: 0; width: auto; aspect-ratio: auto; cursor: pointer; transform-origin: 50% 100%; will-change: transform; }
 .vista { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .opening { isolation: isolate; }
 .hero .scene { --drop: 0px; }

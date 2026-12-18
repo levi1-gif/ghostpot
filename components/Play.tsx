@@ -164,7 +164,7 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
       <div className="tray">
         {!now ? <div className="sheet row"><p>{lost || 'Finding your seat.'}</p></div> : <>
         {step === 'set' && <form className="sheet set" onSubmit={e => { e.preventDefault(); if (broke) act(() => api('wallet/topup', {})); else enter(); }}>
-          <fieldset><legend>Game</legend><div className="chips">{GAMES.map((x, i) => <label key={x.name}><input type="radio" name="game" checked={game === i} onChange={() => setGame(i)} /><span>{x.name}</span></label>)}</div></fieldset>
+          <fieldset><legend>Game</legend><div className="chips which">{GAMES.map((x, i) => <label key={x.name}><input type="radio" name="game" checked={game === i} onChange={() => setGame(i)} /><span>{x.name}</span></label>)}</div></fieldset>
           <fieldset><legend>Who you play</legend><div className="chips nums"><label><input type="radio" name="who" checked={!friend} onChange={() => setFriend(false)} /><span>A cup</span></label><label><input type="radio" name="who" checked={friend} onChange={() => setFriend(true)} /><span>A friend, free</span></label></div></fieldset>
           {friend ? <WhenToPlay at={at} onAt={setAt} />
             : <fieldset><legend>{PLACES - taken} of {PLACES} places left</legend><div className="chips nums">{DAYS.map((x, i) => <label key={x}><input type="radio" name="day" checked={day === i} onChange={() => setDay(i)} /><span>{x}</span></label>)}</div></fieldset>}
@@ -236,7 +236,7 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
 
         {now.later.length > 0 && step !== 'done' && filling === null && <ul className="diary">{now.later.map(l => <li key={l.id}><button type="button" onClick={() => { setFinished(''); setOpened(l.id); }}><b>{GAMES[l.game].name}</b> {l.them ? `against ${l.them.name}` : 'with a friend'}{l.playAt ? `, ${clock(l.playAt)}` : ''}{l.asked && !l.asked.mine ? <em>New time</em> : null}</button></li>)}</ul>}
         </>}
-        <p className="fine">{now && <button type="button" onClick={() => setPurse(true)}>You have {coins(now.balance)}</button>} Coins are free, and they are not money.</p>
+        <p className="fine">{now && <button type="button" onClick={() => setPurse(true)}>You have {coins(now.balance)}</button>}{now && '.'} Coins are free, and they are not money.</p>
       </div>
       {purse && <Purse onShut={() => { setPurse(false); refresh(); }} />}
     </div>
