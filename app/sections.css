@@ -394,6 +394,14 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 }
 /* on a phone only a sliver of the neighbours shows, so their names would be cut */
 @media (max-width: 599px) and (min-height: 501px), (max-width: 479px) { .fighters.pinned .card figcaption { display: none; } }
+@media (min-width: 900px) and (max-height: 719px) { .fighters.pinned .card figcaption { display: none; } }
+/* a wide, short window: the whole red card fits under the menu, masks and all */
+@media (min-width: 900px) and (min-height: 501px) and (max-height: 779px) {
+  .name { font-size: min(20.9vw, (100svh - 290px) / 1.14); }
+  .small { flex-wrap: nowrap; gap: 30px; margin-top: 26px; }
+  .small ul { flex: none; gap: 0 18px; }
+  .small p { max-width: 50ch; font-size: 14px; line-height: 1.4; }
+}
 
 @media (max-aspect-ratio: 1 / 1) {
   .film h2 { font-size: min(10vw, 9svh); }
