@@ -48,6 +48,15 @@ export default function Smooth() {
         if (!l.closest('.yard')) gone.fromTo(l.querySelectorAll('.v'), { scaleY: 1, transformOrigin: '50% 0' }, { scaleY: 0, transformOrigin: '50% 100%' }, 0).fromTo(l.querySelectorAll('.h'), { scaleX: 1 }, { scaleX: 0, transformOrigin: '100% 50%' }, 0).fromTo(l.querySelectorAll('.cross'), { opacity: 0.75 }, { opacity: 0, duration: 0.3 }, 0);
       });
       ScrollTrigger.refresh();
+      // if a section changes height after this, everything below it would animate too early or too late, so it is all measured again
+      const parts = [...document.querySelectorAll<HTMLElement>('main > section, .foot')], size = () => parts.reduce((n, p) => n + p.offsetHeight, 0);
+      let known = size(), soon = 0;
+      const note = () => { known = size(); };
+      ScrollTrigger.addEventListener('refresh', note);
+      const watch = new ResizeObserver(() => { if (Math.abs(size() - known) < 2) return; clearTimeout(soon); soon = window.setTimeout(() => ScrollTrigger.refresh(), 200); });
+      parts.forEach(p => watch.observe(p, { box: 'border-box' }));
+      const before = off;
+      off = () => { before(); watch.disconnect(); clearTimeout(soon); ScrollTrigger.removeEventListener('refresh', note); };
       // arriving from another page straight to a section
       const spot = location.hash.length > 1 && document.querySelector(location.hash);
       if (spot) { const s = ScrollSmoother.get(), y = land(location.hash); if (s) s.scrollTo(y, false); else scrollTo(0, y); }

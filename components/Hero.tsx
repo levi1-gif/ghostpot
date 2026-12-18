@@ -8,8 +8,8 @@ import Portrait from './Portrait';
 import Scene, { Lines } from './Scene';
 
 // How far a card stands from the middle (in cards) and how big it is, by its place in the fan.
-// Far enough apart that every face shows, and all standing on one line.
-const FAR = [0, 0.74, 1.36, 1.9, 2.36, 2.72, 3], SIZE = [1, 0.84, 0.72, 0.63, 0.56, 0.51, 0.47], N = DECK.length;
+// Far enough apart that every face shows, and all standing on one line. CLEAR is the space, in pixels, the fan leaves before the lines on both sides.
+const FAR = [0, 0.74, 1.36, 1.9, 2.36, 2.72, 3], SIZE = [1, 0.84, 0.72, 0.63, 0.56, 0.51, 0.47], N = DECK.length, CLEAR = 24;
 const wrap = (d: number) => ((((d + N / 2) % N) + N) % N) - N / 2;
 const along = (list: number[], d: number) => { const i = Math.min(Math.floor(d), list.length - 2); return list[i] + (list[i + 1] - list[i]) * Math.min(d - i, 1); };
 
@@ -22,16 +22,21 @@ export default function Hero() {
     const q = gsap.utils.selector(el), cards = q('.fan .card') as HTMLElement[], s = { at: 0, open: 1 };
     // on a computer the card settles in the middle of the two lines around the words
     const middle = (e: HTMLElement) => e.offsetTop + e.offsetHeight / 2;
+    const fan = q('.fan')[0] as HTMLElement, lines = q('.opening > .lines')[0] as HTMLElement;
     const draw = () => {
-      const w = cards[0].offsetWidth;
+      // the fan fills the space between the lines: as many cards as fit without hiding each other's faces, the last one ending CLEAR before the line
+      const w = cards[0].offsetWidth, reach = (lines.offsetWidth / 2 - CLEAR) / w, off = lines.offsetLeft + lines.offsetWidth / 2 - fan.offsetLeft - fan.offsetWidth / 2;
+      const tight = (n: number) => (reach - SIZE[n] / 2) / FAR[n]; let last = Math.floor(N / 2); while (last > 1 && tight(last) < 0.82) last--;
       cards.forEach((c, i) => {
-        const d = wrap(i - s.at), a = Math.abs(d);
-        c.style.transform = `translate3d(${(Math.sign(d) * along(FAR, a) * w * s.open).toFixed(1)}px,0,0) scale(${(1 + (along(SIZE, a) - 1) * (0.5 + s.open * 0.5)).toFixed(4)})`;
-        c.style.opacity = String(gsap.utils.clamp(0, 1, (N / 2 - a) * 2)); c.style.zIndex = String(50 - Math.round(a * 4));
+        // a card past the last place stays inside and fades where it stands
+        const d = wrap(i - s.at), a = Math.abs(d), size = along(SIZE, a), far = a > last ? reach - size / 2 : along(FAR, a) * tight(last);
+        c.style.transform = `translate3d(${((Math.sign(d) * far * w + off) * s.open).toFixed(1)}px,0,0) scale(${(1 + (size - 1) * (0.5 + s.open * 0.5)).toFixed(4)})`;
+        const seen = gsap.utils.clamp(0, 1, 1 - (a - last) * 2); c.style.opacity = String(seen); c.style.visibility = seen ? '' : 'hidden'; c.style.zIndex = String(50 - Math.round(a * 4));
       });
       setFront(((Math.round(s.at) % N) + N) % N);
     };
     draw();
+    const fit = new ResizeObserver(draw); fit.observe(lines); fit.observe(fan);
     gsap.matchMedia().add({ move: MOVE, small: SMALL, wide: WIDE }, c => {
       if (!c.conditions!.move) return;
       const small = !!c.conditions!.small, stage = q('.stage')[0];
@@ -60,6 +65,7 @@ export default function Hero() {
       opened.then(() => { if (alive) { intro.play(); if (seen.isActive) next.paused(false); } });
       return () => { alive = false; next.kill(); el.current?.classList.remove('pinned'); s.open = 1; draw(); };
     });
+    return () => fit.disconnect();
   }, { scope: el });
 
   return (

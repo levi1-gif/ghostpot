@@ -13,5 +13,6 @@ export const metadata: Metadata = { title: 'GhostPot', description: 'Campus gami
 export const viewport: Viewport = { themeColor: '#876f7c', width: 'device-width', initialScale: 1 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <html lang="en" className={archivo.variable}><body><Frame />{children}<Rail /><Travel /></body></html>;
+  // browser extensions add their own tags to body before React starts, so React is told to leave body's own tags alone
+  return <html lang="en" className={archivo.variable}><body suppressHydrationWarning><Frame />{children}<Rail /><Travel /></body></html>;
 }

@@ -5,14 +5,14 @@ export const GAMES = [
   { name: 'COD Mobile', rule: '1v1 duel. First to 3 rounds.' },
   { name: 'Free Fire', rule: '1v1 custom room. First to 4 rounds.' }
 ];
-// Where each game is played on the landing page, in the order of GAMES. When a game gets its own painting, put its name in art and list its layers.
+// Where each game is played on the landing page, in the order of GAMES. Every game has its own painting, cut into layers.
 // at is the point of the painting to keep in view, flip turns it round, ground is the plain colour behind it, who the fighter standing in it (a place in FIGHTERS).
 export const ARENAS: { art: string; layers: string[]; at: string; flip?: boolean; ground: string; who: number }[] = [
-  { art: 'arena', layers: ['bg', 'mid', 'fg'], at: '50%', ground: '#93d1a5', who: 6 },
-  { art: 'night', layers: ['bg', 'mid', 'fg'], at: '34%', ground: '#a99bea', who: 5 },
-  { art: 'pot', layers: ['bg', 'mid', 'fg'], at: '40%', ground: '#ff8f78', who: 4 },
-  { art: 'city', layers: ['bg', 'mid', 'fg'], at: '30%', ground: '#e5bd68', who: 3 },
-  { art: 'green-pot', layers: [''], at: '60%', flip: true, ground: '#7fced6', who: 2 }
+  { art: 'pitch', layers: ['bg', 'fg'], at: '50%', ground: '#93d1a5', who: 6 },
+  { art: 'tunnel', layers: ['bg', 'fg'], at: '42%', ground: '#a99bea', who: 5 },
+  { art: 'temple', layers: ['bg', 'fg'], at: '50%', ground: '#ff8f78', who: 4 },
+  { art: 'street', layers: ['bg', 'fg'], at: '50%', ground: '#e5bd68', who: 3 },
+  { art: 'island', layers: ['bg', 'fg'], at: '38%', ground: '#7fced6', who: 2 }
 ];
 // A cup: 20 players drop free coins in the pot, they knock each other out in 1v1 matches, and the last one standing takes the pot. GhostPot keeps FEE of it.
 // Change the entry, the places or the fee here and every page follows.
@@ -62,8 +62,10 @@ export const RANKS: { name: string; look: string; g: [number, number][] }[] = [
 ];
 // everybody's order in one game, or in all of them together (-1): most wins first, then fewest losses
 export const ranked = (game: number) => RANKS.map(r => { const g = game < 0 ? r.g : [r.g[game]]; return { name: r.name, look: r.look, won: g.reduce((n, x) => n + x[0], 0), lost: g.reduce((n, x) => n + x[1], 0) }; }).sort((a, b) => b.won - a.won || a.lost - b.lost);
-// The trailer for the Watch page, for when nobody is live. Put the film in public/video and write its address here, like '/video/trailer.mp4'
-export const TRAILER = '';
+// The trailer. The home page has a section for it, and the Watch page shows it when nobody is live. Both stay hidden while this is empty. Put the film in public/video and write its address here, like '/video/trailer.mp4'
+export const TRAILER = '/video/trailer.mp4';
+// The same film made light, for the small silent one on the home page. Left empty, the full film plays there too.
+export const TRAILER_LOOP = '/video/trailer-loop.mp4';
 // The pages, with the words the menu and the footer use for them.
 export const PAGES: { name: string; href: string }[] = [
   { name: 'Home', href: '/' },

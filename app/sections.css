@@ -22,6 +22,30 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 :is(.match, .fighters, .board, .foot) { padding-top: 64svh; scroll-margin-top: -64svh; }
 .fans { padding-top: 26svh; scroll-margin-top: -26svh; }
 
+/* the trailer: a few words on the left, and the film under them in a leaning folder, small and silent. Pressed, it opens over everything like a cinema (.hall) */
+.film { background: #c9b8ec; color: var(--ink); --behind: #c9b8ec; overflow-x: clip; padding-bottom: 24svh; }
+.film header { position: relative; display: grid; justify-content: start; justify-items: start; gap: clamp(22px, 4svh, 38px); padding: 22svh var(--pad) 13svh; }
+.film h2 { font-size: min(6.2vw, 11.5svh); }
+.film h2 span { display: inline-block; overflow: hidden; padding-top: .06em; vertical-align: top; }
+.film h2 i { display: block; font-style: normal; }
+.film header p { max-width: 34ch; font-size: clamp(17px, 1.3vw, 22px); line-height: 1.45; text-wrap: balance; }
+.reel-hold { --n: min(5vw, 8svh); position: relative; width: min(60vw, 118svh); margin: 0 auto; }
+/* the folder: a step in the top edge, a cut corner and a nicked side */
+.reel-box { position: relative; aspect-ratio: 16 / 9; background: var(--ink); overflow: hidden; clip-path: polygon(0 0, 56% 0, calc(56% + var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n) * 1.6), calc(100% - var(--n) * 1.6) 100%, calc(var(--n) * .6) 100%, calc(var(--n) * .6) 71%, 0 66%); }
+@media (prefers-reduced-motion: no-preference) { .reel-box { rotate: none; transform: rotate(-3deg); } }
+.reel-box video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.reel-box button { position: absolute; inset: 0; z-index: 2; display: grid; place-items: end start; width: 100%; padding: 0 0 clamp(20px, 2.4vw, 36px) calc(var(--n) * .6 + clamp(18px, 2.2vw, 34px)); background: none; cursor: pointer; }
+.reel-box .cut { gap: 12px; font-size: 17px; transition: background .25s; }
+.reel-box .cut svg { fill: currentColor; }
+.reel-box button:hover .cut { background: #fff; }
+.reel-box button:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
+.hall { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: #fff; overflow: hidden; }
+.hall::backdrop { background: none; }
+.hall-dark { position: absolute; inset: 0; background: #08060a; }
+.hall video { position: absolute; inset: 0; margin: auto; width: min(100vw, 100svh * 16 / 9); height: auto; aspect-ratio: 16 / 9; background: #000; }
+.hall-shut { position: absolute; z-index: 2; right: max(20px, env(safe-area-inset-right)); top: max(18px, env(safe-area-inset-top)); min-height: 44px; padding: 0 16px; font-weight: 700; font-size: 17px; color: #fff; background: #08060ab3; cursor: pointer; }
+.hall-shut:hover { color: var(--ink); background: #fff; }
+
 /* games: plain colour and a few words, then one painting at a time fills the screen, with one list to choose from */
 .games { background: var(--now); overflow-x: clip; transition: background .8s; }
 .yard { position: relative; overflow: hidden; }
@@ -159,8 +183,8 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .sides { display: flex; flex-wrap: wrap; gap: 8px; }
 .sides button { min-height: 52px; padding: 0 20px; font-weight: 700; border: 2px solid var(--eye); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); transition: background .2s, color .2s; }
 .sides [aria-pressed='true'] { background: var(--eye); color: var(--ink); }
-.pool { height: 14px; margin: 14px 0; background: #ffb02e; }
-.pool i { display: block; height: 100%; background: var(--red); border-right: 4px solid var(--ink); transition: width .6s cubic-bezier(.16, 1, .3, 1); }
+.pool { height: 14px; margin: 14px 0; background: #35e4ff; }
+.pool i { display: block; height: 100%; background: #ffb02e; border-right: 4px solid var(--ink); transition: width .6s cubic-bezier(.16, 1, .3, 1); }
 .back b { white-space: nowrap; }
 
 /* fighters */
@@ -279,6 +303,9 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   /* on a phone the painting sits lower, its sky fades up into a plain colour and the words get that space */
   .scene { --drop: 21svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
   .cam > .bg { -webkit-mask: linear-gradient(#0000, #000 15%); mask: linear-gradient(#0000, #000 15%); }
+  /* the top of this painting is grey cloud, so here the sunset lower down is carried up into the plain colour instead */
+  .s-pot, .pot-ground { background: #dfa98c; }
+  .pot .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
   .scene .words { top: calc(var(--top) + 3.5svh - var(--drop)); }
   .shot h3 { display: block; text-align: left; font-size: min(12.5vw, 7.6svh); }
   .s-win h3 { font-size: min(10.5vw, 6.4svh); }
@@ -289,6 +316,8 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .foe, .s-face .foe.r { --f: min(78vw, 40svh); bottom: calc(var(--low) + 40px); }
   .foe.l { left: calc(22vw - var(--f) * .5); }
   .foe.r { left: calc(78vw - var(--f) * .5); }
+  /* they stand above the bottom of the screen here, so they fade out instead of ending in a straight cut */
+  .foe img { -webkit-mask: linear-gradient(#000 70%, #0000 98%); mask: linear-gradient(#000 70%, #0000 98%); }
   .s-face::after { content: ''; position: absolute; z-index: 2; inset: auto 0 0; height: calc(var(--low) + 200px); background: linear-gradient(#1a142400, #1a1424 58%); opacity: var(--hide, 1); }
   .s-win .foe.r { --f: min(82vw, 40svh); left: calc(56vw - var(--f) * .5); bottom: 45svh; }
   .shade { background: linear-gradient(#14102200 32%, #141022 57%); }
@@ -357,16 +386,34 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .fighters header { flex-wrap: nowrap; align-items: start; }
   .who b { font-size: 14svh; }
   .who span { font-size: 15px; padding-bottom: 2px; }
+  /* the cards reach down to the big name here, so it does the naming alone */
+  .fighters.pinned .card figcaption { display: none; }
 }
 /* on a phone only a sliver of the neighbours shows, so their names would be cut */
 @media (max-width: 599px) and (min-height: 501px) { .fighters.pinned .card figcaption { display: none; } }
 
+@media (max-aspect-ratio: 1 / 1) {
+  .film h2 { font-size: min(10vw, 9svh); }
+  .film header p { font-size: clamp(16px, 2.6vw, 22px); }
+  .reel-hold { width: 72vw; }
+  .reel-box .cut { --c: 9px; min-height: 42px; padding: 0 16px; gap: 9px; font-size: 15px; }
+}
+/* on a phone the words wrap, so they keep to the left, and the film takes the room there is */
+@media (max-width: 599px) and (min-height: 501px) {
+  .film { padding-bottom: 18svh; }
+  .film header { padding: 20svh var(--pad) 9svh; }
+  .film h2 { font-size: min(13vw, 9svh); }
+  .film header p { max-width: 26ch; }
+  .reel-hold { --n: 22px; width: calc(100vw - 34px); }
+  .reel-box .cut { min-height: 38px; padding: 0 13px; font-size: 14px; }
+}
+
 /* on an upright screen the fighter stands above the list */
 @media (max-aspect-ratio: 1 / 1) {
-  .yard h2 { font-size: min(13vw, 9svh); }
+  .yard h2, .film h2 { font-size: min(13vw, 9svh); }
   .intro p { max-width: 28ch; font-size: clamp(16px, 4.5vw, 24px); }
   .scape::after { display: none; }
-  .world::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#100a1800 30%, #100a18cc 52%, #100a18f2 72%); }
+  .world::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#100a1873, #100a1800 15%, #100a1800 30%, #100a18cc 52%, #100a18f2 72%); }
   .champ { -webkit-mask: linear-gradient(#000 66%, #0000 97%); mask: linear-gradient(#000 66%, #0000 97%); }
   .champ { right: 0; left: 0; margin-inline: auto; bottom: auto; top: calc(var(--top) + 2.5svh); width: min(88vw, 46svh); }
   .choose { top: auto; bottom: calc(var(--low) + 2.6svh); align-content: end; }
@@ -375,6 +422,10 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .choose li button { padding-block: .1em; font-size: min(8.8vw, 4.3svh); }
   .choose .cut { min-height: min(54px, 8svh); }
   .choose .rule { margin-top: 1.3svh; font-size: clamp(14px, 3.8vw, 19px); }
+}
+/* a tablet has room beside the list, so the painting stays clear there */
+@media (max-aspect-ratio: 1 / 1) and (min-width: 600px) {
+  .world::after { background: radial-gradient(ellipse 100% 46% at 0 78%, #100a18eb 30%, #100a18b3 55%, #100a1800), linear-gradient(#100a1873, #100a1800 15%, #100a1800 40%, #100a1873 80%); }
 }
 @media (max-aspect-ratio: 1 / 1) and (max-height: 660px) {
   .champ { top: var(--top); width: min(76vw, 38svh); }

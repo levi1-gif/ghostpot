@@ -59,7 +59,7 @@ export default function Watch() {
           <div className="peer two" aria-hidden="true"><Mask finish={FIGHTERS[b.mask].mask} eye={EYES[b.eye].c} mood={show?.winner === 'a' ? 'lost' : 'angry'} /></div>
           <div className="screen">
             {playing && !away ? <iframe key={show.id} src={frameOf(show.stream, host)} title={`${show.a.name} against ${show.b.name}`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-              : !show && TRAILER ? <video src={TRAILER} controls playsInline preload="metadata" aria-label="The GhostPot trailer" />
+              : !show && TRAILER ? <video src={TRAILER} poster="/art/film@2x.webp" controls playsInline preload="none" aria-label="The GhostPot trailer" />
               : <div className="idle">
                   <div className="flank" style={{ background: BACKS[a.back].css }}><Portrait look={a} mood="angry" /></div><div className="flank flipped" style={{ background: BACKS[b.back].css }}><Portrait look={b} mood="angry" /></div>
                   <b className="versus" aria-hidden="true">VS</b>

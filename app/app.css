@@ -91,8 +91,9 @@ button { cursor: pointer; }
 .line { position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1.5vw; padding-right: 4vw; }
 .l0 { --p: max(15.5vw, 196px); z-index: 1; padding-right: 14vw; }
 .l1 { --p: max(19.5vw, 216px); z-index: 2; margin-top: -.5vw; gap: 0 1vw; padding-right: 6vw; }
-.l2 { --p: max(28vw, 280px); z-index: 3; margin-top: -3vw; padding-right: 25vw; }
-.l3 { --p: max(36vw, 340px); z-index: 4; margin-top: -11vw; gap: 0 5vw; padding-right: 0; }
+/* each line starts just under the names of the line behind it, so no hair ever covers a name */
+.l2 { --p: max(28vw, 280px); z-index: 3; margin-top: -1.6vw; padding-right: 25vw; }
+.l3 { --p: max(36vw, 340px); z-index: 4; margin-top: -1.4vw; gap: 0 5vw; padding-right: 0; }
 .street > .line:first-child { margin-top: 0; padding-top: 2svh; }
 .person { width: var(--p); }
 .person > :is(button, a) { position: relative; display: block; width: 100%; text-align: left; }
@@ -360,7 +361,7 @@ h2[tabindex]:focus { outline: 0; }
   .l0 { --p: calc(50% - 1vw); }
   .l1 { --p: calc(50% - 1vw); margin-top: -4vw; }
   .l2 { --p: min(70vw, 60svh); justify-content: flex-start; }
-  .l3 { --p: min(94vw, 64svh); }
+  .l3 { --p: min(94vw, 64svh); margin-top: -3vw; }
   .bib, .l0 .bib { left: 2%; width: 96%; padding: 11px 12px 10px; font-size: 13px; }
   /* two to a row: the name sits under the face, not over it */
   :is(.l0, .l1) .bib { position: relative; display: block; left: auto; bottom: auto; width: auto; margin: -30% 2% 0; }
@@ -385,7 +386,7 @@ h2[tabindex]:focus { outline: 0; }
   .sheet .google { white-space: normal; }
   .maker h1 { font-size: min(10vw, 7.6svh); white-space: nowrap; }
   .maker h1 > span { display: inline-block; vertical-align: top; }
-  .bench { --w: min(74vw, 38svh); grid-template-columns: 1fr; justify-items: center; align-content: start; padding-top: calc(min(10vw, 7.6svh) + 20px); }
+  .bench { --w: min(74vw, 38svh); grid-template-columns: 1fr; justify-items: center; align-content: start; padding-top: calc(min(10vw, 7.6svh) + 3.5svh + 22px); }
   .bench .big { grid-area: auto; width: var(--w); }
   .bench .sheet { grid-area: auto; width: 100%; margin-top: -8px; gap: 10px; }
   .bench .tabs { margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }

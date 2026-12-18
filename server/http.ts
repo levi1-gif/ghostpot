@@ -54,6 +54,7 @@ export function on(need: 'anyone' | 'player' | 'owner', work: (a: Ask) => Promis
       }
       const at = (await ctx.params) ?? {};   // Next gives nothing at all when the address has no [part] in it
       if (at.id && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(at.id)) throw new Stop(404, 'gone', 'There is nothing here.');
+      if (at.invite && !/^[A-Z0-9]{4,16}$/.test(at.invite)) throw new Stop(404, 'gone', 'This invite has been cancelled.');
       const out = await work({ ...d, req, who, me: who!, at, body, query: new URL(req.url).searchParams });
       return out instanceof Response ? out : Response.json(out ?? { ok: true }, { headers: { 'cache-control': 'no-store' } });
     } catch (e) {

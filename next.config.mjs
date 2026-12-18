@@ -8,5 +8,6 @@ export default {
   // Next's own floating badge sat on top of the Menu button while designing
   devIndicators: false,
   serverExternalPackages: ['@electric-sql/pglite'],
-  headers: async () => [{ source: '/:path*', headers }]
+  // a picture sent as proof brings its own, stricter rules, and these would replace them
+  headers: async () => [{ source: '/((?!api/owner/proofs).*)', headers }]
 };
