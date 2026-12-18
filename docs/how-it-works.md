@@ -53,7 +53,7 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 - The browser holds a random token in a cookie that scripts cannot read. The database holds only its hash.
 - Every request that changes something must come from the site itself, and nobody can send too many at once.
 - The browser is told to load scripts, styles and data only from GhostPot, and to let only YouTube and Twitch play inside a page.
-- Guests can do everything except stream. They can keep their ghost later by adding an email and a password.
+- Guests can do everything except stream and add links to their player page. They can keep their ghost later by adding an email and a password.
 
 ## Endpoints
 
