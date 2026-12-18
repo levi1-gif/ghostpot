@@ -42,7 +42,7 @@ button { cursor: pointer; }
 .middle { display: grid; justify-items: center; }
 .pile { text-align: center; font-size: 17px; font-weight: 650; line-height: 1.15; text-shadow: 0 1px 3px #141022cc, 0 1px 16px #141022; }
 .pile b { display: inline-block; font-size: min(7.4svh, 8vw); font-weight: 900; font-stretch: 62%; line-height: .9; font-variant-numeric: tabular-nums; }
-.pile span { display: block; }
+.pile span { display: block; text-wrap: balance; }
 .jar { position: relative; width: min(21svh, 22vw); margin-top: 6px; }
 .jar svg { position: absolute; inset: 0; }
 .gold { transition: transform .9s var(--out); }
@@ -337,7 +337,7 @@ h2[tabindex]:focus { outline: 0; }
   .app { padding-top: var(--top); }
   .sheet { padding: 18px 16px 20px; }
   .play h1 { font-size: min(9vw, 7.2svh); }
-  .table { --w: min(31vw, 23svh); padding-top: 10svh; gap: 14px; }
+  .table { --w: min(31vw, 23svh); padding-top: 10svh; gap: 32px; }
   .jar { width: min(25vw, 15svh); }
   .pile { font-size: clamp(12.5px, 3.6vw, 16px); }
   .pile b { font-size: min(8.4vw, 6svh); }
@@ -355,15 +355,16 @@ h2[tabindex]:focus { outline: 0; }
   .row .acts { align-items: stretch; }
   .row .three .cut { flex: 1; padding: 0 6px; }
   .plain { align-self: center; }
-  .tray > .fine { font-size: 13px; }
+  .tray > .fine { font-size: 13px; text-wrap: balance; }
   .join h1 { font-size: min(12.5vw, 9svh); }
   .room { display: block; padding-top: calc(min(25vw, 18svh) + 100px); }
   .join .side { position: relative; top: 0; margin: 0; }
-  .join .picks { flex-direction: row; margin: 0 0 0 calc(var(--pad) * -1); }
+  .join .picks { margin: 0 var(--pad) 0 0; }
   .street { padding: 0; }
-  .join .picks, .ranks .picks { gap: 4px; }
-  .join .picks span { font-size: 19px; padding: 0 14px; }
-  .join .fine { width: auto; margin: 9px var(--pad) 0 0; font-size: 13px; }
+  /* all six games in view: two rows of three on a phone, one row on a tablet */
+  :is(.join, .ranks) .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 5px; }
+  :is(.join, .ranks) .picks span { min-height: 46px; justify-content: center; padding: 0 4px; font-size: clamp(12.5px, 3.95vw, 21px); white-space: nowrap; }
+  .join .fine { width: auto; max-width: 46ch; margin: 16px var(--pad) 0 0; font-size: 14.5px; line-height: 1.45; }
   .line, .street > .line:first-child { margin: -12vw 0 0; padding: 0 var(--pad) 0 0; gap: 0 2vw; }
   .street > .line:first-child { margin-top: 18px; }
   .l0 { --p: calc(50% - 1vw); }
@@ -373,11 +374,10 @@ h2[tabindex]:focus { outline: 0; }
   .bib, .l0 .bib { left: 2%; width: 96%; padding: 11px 12px 10px; font-size: 13px; }
   /* two to a row: the name sits under the face, not over it */
   :is(.l0, .l1) .bib { position: relative; display: block; left: auto; bottom: auto; width: auto; margin: -30% 2% 0; }
+  :is(.l0, .l1) .want { font-stretch: 80%; white-space: nowrap; }
   .bib b { font-size: 21px; }
   .want strong { font-size: 19px; }
   .l2 .bib, .l3 .bib { left: 8%; width: min(80%, 340px); padding: 14px 16px 13px; font-size: 15px; }
-  .picks { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); scrollbar-width: none; }
-  .picks label { flex: none; }
   .duo { margin: -18px -16px 18px; padding: 18px 14px 20px; grid-template-columns: repeat(2, minmax(0, 190px)); column-gap: clamp(34px, 12vw, 80px); }
   .versus { font-size: clamp(30px, 9vw, 46px); }
   .facing .acts .cut { flex: 1; }
@@ -385,10 +385,11 @@ h2[tabindex]:focus { outline: 0; }
   .terms h1 { font-size: min(12.5vw, 9svh); }
   .terms > .sheet { margin-top: 36svh; padding: 34px 18px 40px; }
   .enter { justify-content: flex-end; }
-  .figure { --g: min(62svh, 120vw); mask-image: linear-gradient(#000 70%, transparent 96%); left: 50%; margin-left: calc(var(--g) * -.43); top: calc(var(--top) - var(--g) * .05); }
+  .figure { --g: min(62svh, 120vw); mask-image: linear-gradient(#000 70%, transparent 96%); left: 50%; margin-left: calc(var(--g) * -.43); top: calc(var(--top) + 3.5svh + min(10.4vw, 7.4svh) + 4px); }
   .enter .back::after { background: linear-gradient(transparent 80%, var(--ground)), linear-gradient(#2b1d3600 30%, #2b1d36cc); }
-  .gate { width: min(100%, 600px); margin: 0 auto; padding-top: 25svh; gap: 12px; }
-  .gate h1 { text-shadow: 0 1px 3px #2b1d36, 0 2px 22px #2b1d36; }
+  .gate { position: static; width: min(100%, 600px); margin: 0 auto; padding-top: 40svh; }
+  .gate > * { position: relative; z-index: 2; }
+  .gate h1 { position: absolute; top: calc(var(--top) + 3.5svh); left: var(--pad); }
   .gate h1 { font-size: min(10.4vw, 7.4svh); white-space: nowrap; }
   .gate h1 > span { display: inline-block; vertical-align: top; }
   .faces label { padding: 7px 4px 5px; }
@@ -398,21 +399,21 @@ h2[tabindex]:focus { outline: 0; }
   .maker h1 > span { display: inline-block; vertical-align: top; }
   .bench { --w: min(74vw, 38svh); grid-template-columns: 1fr; justify-items: center; align-content: start; padding-top: calc(min(10vw, 7.6svh) + 3.5svh + 22px); }
   .bench .big { grid-area: auto; width: var(--w); }
-  .bench .sheet { grid-area: auto; width: 100%; margin-top: -8px; gap: 10px; }
+  .bench .sheet { grid-area: auto; width: 100%; margin-top: 30px; gap: 10px; }
   .bench .tabs { margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
   .sheet .tabs label { flex: 1 0 auto; }
   .sheet .tabs span { padding: 0 clamp(5px, 1.7vw, 14px); font-size: clamp(13.5px, 2vw, 16px); }
   .parts { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); min-height: 162px; }
-  .first { --w: min(58vw, 260px); padding: 60px 0 20px; }
+  .first { --n: 2; padding: 64px 0 20px; }
   .first h2 { font-size: min(8.8vw, 50px); }
-  .first ul { justify-content: start; gap: 14px; margin-inline: calc(var(--pad) * -1); padding: 26px var(--pad) 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: var(--pad); scrollbar-width: none; }
-  .first li:nth-child(n) { flex: none; width: var(--w); margin: 0; rotate: none; translate: none; scroll-snap-align: start; }
+  .first ul { flex-wrap: wrap; gap: 14px; padding: 26px 0 20px; }
+  .first li:nth-child(n) { flex: none; width: calc((100% - 14px * (var(--n) - 1)) / var(--n)); margin: 0; rotate: none; translate: none; }
+  .first figcaption span { font-size: 12.5px; }
   .first button:is(:hover, :focus-visible) { translate: none; scale: 1; }
   .ranks h1 { font-size: min(14.5vw, 9.6svh); }
-  .summit { flex-direction: column; justify-content: space-between; align-items: center; padding-top: calc(var(--top) + 17.5svh); }
-  .ranks .picks { flex-direction: row; align-self: stretch; padding-bottom: 10px; }
-  .ranks .picks span { min-height: 44px; font-size: 19px; padding: 0 14px; }
-  .podium { --w: min(29.5vw, 21svh); column-gap: 6px; }
+  .summit { flex-direction: column; justify-content: space-between; align-items: center; height: calc(100svh - var(--top)); min-height: 470px; padding-top: calc(3.5svh + min(14.5vw, 9.6svh) * 2 + 22px); }
+  .ranks .picks { align-self: stretch; padding-bottom: 10px; }
+  .podium { --w: min((100vw - var(--pad) * 2 - 12px) / 3, 21svh); column-gap: 6px; }
   .podium figcaption b { font-size: clamp(15px, 4.4vw, 28px); }
   .podium figcaption span { font-size: 11.5px; line-height: 1.15; }
   .step b { font-size: 10svh; }
@@ -458,15 +459,15 @@ h2[tabindex]:focus { outline: 0; }
   .shows figure:nth-child(2) { translate: 0 2svh; }
 }
 @media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
-  .figure { --g: min(56svh, 108vw); }
-  .gate { padding-top: 18svh; }
+  .figure { --g: min(50svh, 100vw); }
+  .gate { padding-top: calc(3.5svh + 10.4vw + 27svh); }
   .gate .sheet { gap: 9px; }
   .field input, .field button { height: 48px; }
   .field input { font-size: 22px; padding: 0 10px; }
   .field button { padding: 0 14px; font-size: 13px; }
   .tip { font-size: 13px; }
 }
-@media (max-width: 359px) { .pile b { display: block; font-size: 7.2vw; } .pile { font-size: 12px; } .ladder li { grid-template-columns: auto minmax(0, 1fr) auto; } .ladder .mask { display: none; } .ladder .rec { grid-column: 2; } .ladder .cut { grid-column: 3; } }
+@media (max-width: 359px) { .bench .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .pile b { display: block; font-size: 7.2vw; } .pile { font-size: 12px; font-stretch: 76%; } .ladder li { grid-template-columns: auto minmax(0, 1fr) auto; } .ladder .mask { display: none; } .ladder .rec { grid-column: 2; } .ladder .cut { grid-column: 3; } }
 /* small phones: every folder still fits on one screen */
 @media (max-width: 599px) and (min-height: 501px) and (max-height: 660px), (max-width: 479px) and (max-height: 500px) {
   .inside { gap: 8px; padding: 16px var(--pad) calc(var(--low) + 2px); }
@@ -477,6 +478,7 @@ h2[tabindex]:focus { outline: 0; }
   .shows figure .mask { width: 24vw; }
   .parts { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); min-height: 130px; }
 }
+@media (min-width: 600px) and (max-width: 899px) and (min-height: 501px) { :is(.join, .ranks) .picks { grid-template-columns: repeat(6, minmax(0, 1fr)); } :is(.join, .ranks) .picks span { font-size: clamp(12.5px, 2.05vw, 20px); } .first { --n: 4; } }
 @media (max-width: 760px) { .terms .words-of ol { columns: 1; } }
 @media (max-height: 500px) and (min-width: 480px) {
   .app { padding-top: calc(var(--top) + 4px); }
@@ -564,7 +566,14 @@ h2[tabindex]:focus { outline: 0; }
 .cinema { position: relative; z-index: 2; min-height: calc(100svh - var(--top) - 8px - var(--low)); padding-top: 20svh; display: grid; justify-items: center; align-content: start; gap: 22px; }
 .bill { position: relative; isolation: isolate; width: min(100%, 980px, calc((100svh - 20svh - var(--top) - var(--low) - 130px) * 1.7778)); }
 .screen { position: relative; aspect-ratio: 16 / 9; background: var(--ink); box-shadow: 0 0 0 7px var(--ink), 0 30px 80px #0e0b11b3; }
-.screen > :is(iframe, video) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.screen > :is(iframe, video) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
+.screen > .full { object-fit: contain; background: #000; }
+/* until somebody presses it, the trailer runs small and silent under one button, the same as on the home page */
+.press { position: absolute; inset: 0; z-index: 2; display: grid; place-items: end start; width: 100%; padding: clamp(14px, 2vw, 26px); background: linear-gradient(#0e0b1100 55%, #0e0b118c); cursor: pointer; }
+.press .cut { gap: 12px; font-size: 17px; transition: background .25s; }
+.press .cut svg { fill: currentColor; }
+.press:hover .cut { background: #fff; }
+.press:focus-visible { outline: 3px solid #fff; outline-offset: -8px; }
 .peer { position: absolute; z-index: -1; top: 20%; width: 17%; }
 .peer.one { left: -11.5%; rotate: -16deg; }
 .peer.two { right: -11.5%; rotate: 16deg; }
@@ -580,7 +589,7 @@ h2[tabindex]:focus { outline: 0; }
 .caption { position: relative; z-index: 1; display: grid; justify-items: center; gap: 8px; text-align: center; }
 .caption h2 { font-size: clamp(26px, 2.7vw, 44px); }
 :is(.caption h2, .reel b) span { font-size: .62em; font-stretch: 80%; text-transform: none; font-weight: 600; }
-.caption p { max-width: 60ch; }
+.caption p { max-width: 60ch; text-wrap: balance; }
 .caption .live { margin: 0 8px 0 0; }
 .bay { position: relative; z-index: 2; padding-top: 19svh; }
 /* no folder edge here: it would cut the glow off the cards */
@@ -660,10 +669,12 @@ h2[tabindex]:focus { outline: 0; }
   .row .asks { font-size: 14.5px; }
   .watch h1 { font-size: min(17vw, 11svh); }
   .cinema { min-height: 0; padding-top: 17svh; gap: 24px; }
-  .bill { width: calc(100% + var(--pad) * 2); }
-  .peer { top: auto; bottom: 88%; width: 21%; }
-  .peer.one { left: 9%; rotate: -9deg; }
-  .peer.two { right: 9%; rotate: 9deg; }
+  /* the screen stays inside the lines, and the two players sit on top of it, one on each side of the title */
+  .bill { width: min(100%, 720px); }
+  .peer { top: auto; bottom: calc(100% + 4px); width: min(20%, 108px); }
+  .peer.one { left: 1%; rotate: -7deg; }
+  .peer.two { right: 1%; rotate: 7deg; }
+  .screen .press .cut { --c: 9px; min-height: 42px; padding: 0 16px; gap: 9px; font-size: 15px; }
   .idle .cut.big { min-height: 50px; padding: 0 24px; font-size: 18px; bottom: 6%; }
   .bay { padding-top: 110px; }
   .bay h2 { margin-bottom: 24px; }

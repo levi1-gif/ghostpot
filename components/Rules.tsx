@@ -20,7 +20,7 @@ export default function Rules() {
     gsap.from('.back .words i', { yPercent: 120, duration: 0.9, stagger: 0.08, ease: 'expo.out', delay: 0.15 });
     // the folder going under fades as the next one slides over it, so a tab never lands in the middle of a sentence
     const all = gsap.utils.toArray<HTMLElement>('.folder');
-    all.slice(1).forEach((f, i) => gsap.to(all[i].querySelectorAll('.inside > *'), { autoAlpha: 0, ease: 'power1.in', scrollTrigger: { trigger: f, start: 'top 92%', end: 'top 40%', scrub: true } }));
+    all.slice(1).forEach((f, i) => gsap.to(all[i].querySelectorAll('.inside > *'), { autoAlpha: 0, ease: 'power1.in', scrollTrigger: { trigger: f, start: 'top 92%', end: () => innerWidth < 900 ? 'top 12%' : 'top 40%', scrub: true } }));
     gsap.utils.toArray<HTMLElement>('.folder').forEach(f => { gsap.from(f.querySelectorAll('.shows > *'), { y: 70, autoAlpha: 0, duration: 0.7, stagger: 0.08, ease: 'back.out(1.5)', scrollTrigger: { trigger: f, start: 'top 60%' } }); });
   }, { scope: el });
   const open = (n: number) => {

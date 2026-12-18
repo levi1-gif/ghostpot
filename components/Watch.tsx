@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { calm, roll } from '../lib/cinema';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
-import { FIGHTERS, GAMES, PLACES, ROUNDS, SCENE_OF, TRAILER, dayIn } from '../lib/data';
+import { FIGHTERS, GAMES, PLACES, ROUNDS, SCENE_OF, TRAILER, TRAILER_LOOP, dayIn } from '../lib/data';
 import { BACKS, EYES, fromCode, ownLook } from '../lib/look';
 import { api, clock, me, pick, startsAt } from '../lib/me';
 import { frameOf, pageOf } from '../lib/stream';
@@ -14,6 +15,18 @@ import Sides from './Sides';
 
 const face = (code: string) => fromCode(code) ?? ownLook(0);
 const what = (s: Show) => `${GAMES[s.game].name}, ${s.friend ? 'a friend match' : ROUNDS[s.round].toLowerCase()}`;
+
+// What is on the big screen while nobody is live: the trailer, small and silent until it is pressed, then from the start with sound.
+function Trailer() {
+  const quiet = useRef<HTMLVideoElement>(null), full = useRef<HTMLVideoElement>(null), [on, setOn] = useState(false);
+  useEffect(() => { if (on || calm()) quiet.current?.pause(); else quiet.current?.play().catch(() => {}); }, [on]);
+  const done = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setOn(false); };
+  return <>
+    <video ref={full} className="full" src={TRAILER} preload="none" playsInline controls={on} onEnded={done} tabIndex={on ? 0 : -1} aria-hidden={!on} aria-label="The GhostPot trailer" />
+    <video ref={quiet} src={TRAILER_LOOP || TRAILER} poster="/art/film@2x.webp" preload="none" muted loop playsInline aria-hidden="true" tabIndex={-1} style={{ visibility: on ? 'hidden' : 'visible' }} />
+    {!on && <button className="press" type="button" onClick={() => { setOn(true); roll(full.current!); }}><span className="cut"><svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M0 0l12 7-12 7z" /></svg>Play with sound</span></button>}
+  </>;
+}
 
 // A cinema in the arena. The two players look over the edge of the screen, and nothing from YouTube or Twitch loads until somebody presses play.
 export default function Watch() {
@@ -60,7 +73,7 @@ export default function Watch() {
           <div className="peer two" aria-hidden="true"><Mask finish={FIGHTERS[b.mask].mask} eye={EYES[b.eye].c} mood={show?.winner === 'a' ? 'lost' : 'angry'} /></div>
           <div className="screen">
             {playing && !away ? <iframe key={show.id} src={frameOf(show.stream, host)} title={`${show.a.name} against ${show.b.name}`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-              : !show && TRAILER ? <video src={TRAILER} poster="/art/film@2x.webp" controls playsInline preload="none" aria-label="The GhostPot trailer" />
+              : !show && TRAILER ? <Trailer />
               : <div className="idle">
                   <div className="flank" style={{ background: BACKS[a.back].css }}><Portrait look={a} mood="angry" /></div><div className="flank flipped" style={{ background: BACKS[b.back].css }}><Portrait look={b} mood="angry" /></div>
                   <b className="versus" aria-hidden="true">VS</b>

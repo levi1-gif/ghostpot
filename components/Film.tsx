@@ -1,18 +1,17 @@
 'use client';
 import { useRef } from 'react';
 import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, MOVE } from '../lib/motion';
+import { calm, roll } from '../lib/cinema';
 import { TRAILER, TRAILER_LOOP } from '../lib/data';
 import { Lines } from './Scene';
 
 const LEAN = -3;
-type Film = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
 
 // The trailer. A few words on the left, and under them the film playing in a leaning folder, small, silent and over and over.
 // Press it and the folder straightens and grows until it fills the screen, then the film plays from the start with sound, like a cinema.
 // The small film is only fetched when it comes into view, and the big one only when somebody presses it.
 export default function Film() {
-  const el = useRef<HTMLElement>(null), small = useRef<HTMLVideoElement>(null), hall = useRef<HTMLDialogElement>(null), big = useRef<Film>(null);
-  const calm = () => !matchMedia(MOVE).matches || !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  const el = useRef<HTMLElement>(null), small = useRef<HTMLVideoElement>(null), hall = useRef<HTMLDialogElement>(null), big = useRef<HTMLVideoElement>(null);
 
   useGSAP(() => {
     const q = gsap.utils.selector(el), hold = q('.reel-hold')[0];
@@ -33,12 +32,7 @@ export default function Film() {
   const enter = () => {
     const v = big.current!, d = hall.current!;
     small.current!.pause(); d.showModal(); still(true);
-    v.currentTime = 0; v.muted = false; v.play().catch(() => {});
-    // a wide film on a tall phone is tiny, so the phone is asked to show it sideways and full. If it says no, it plays right here
-    if (innerHeight > innerWidth) {
-      if (v.requestFullscreen) v.requestFullscreen().then(() => (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> }).lock?.('landscape')).catch(() => {});
-      else try { v.webkitEnterFullscreen?.(); } catch { /* it plays right here */ }
-    }
+    roll(v);
     if (matchMedia(MOVE).matches) gsap.timeline().fromTo(d.querySelector('.hall-dark'), { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'power2.out' }, 0).fromTo(v, onSmall(), { x: 0, y: 0, scale: 1, duration: 0.75, ease: 'expo.inOut', clearProps: 'transform' }, 0).fromTo(d.querySelector('.hall-shut'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 }, 0.6);
   };
   const leave = () => {
