@@ -19,7 +19,11 @@ export type MatchView = {
   // tag: the other player's in-game name, while the match is on. from and by: when to start, and when to have answered. prize: what this cup pays
   practice: boolean; tag: string | null; from: string | null; by: string | null; prize: number;
 };
-export type PlayView = { balance: number; cup: CupView | null; match: MatchView | null; last: MatchView | null; later: MatchView[]; alone: number | null };   // alone: the game of a cup nobody else joined
+// open: the match is being shown right now, so people can write. side: the line is from one of the two players. remove: you may take it away
+export type ChatLine = { id: number; name: string; look: string; text: string; side: 'a' | 'b' | null; remove: boolean };
+export type ChatView = { open: boolean; lines: ChatLine[] };
+// air: this GhostPot can carry a stream by itself
+export type PlayView = { air: boolean; balance: number; cup: CupView | null; match: MatchView | null; last: MatchView | null; later: MatchView[]; alone: number | null };   // alone: the game of a cup nobody else joined
 export type InviteView = { from: Face; game: number; mine: boolean; open: boolean; playAt: string | null };
 export type RankRow = { place: number; name: string; look: string; won: number; lost: number; waiting: boolean };
 export type RanksView = { top: RankRow[]; me: RankRow | null };
@@ -30,13 +34,14 @@ export type PlayerView = {
   games: { won: number; lost: number }[]; matches: { won: boolean; game: number; round: number; at: string; them: Face }[]; in: { game: number; day: number } | null; live: boolean;
 };
 export type WalletView = { balance: number; canTopUp: boolean; lines: { what: string; coins: number; game: number | null; at: string }[] };
-export type Show = { id: string; match: string; game: number; round: number; friend: boolean; live: boolean; stream: Stream; from: 'a' | 'b'; a: Face; b: Face; winner: 'a' | 'b' | null };
+// from: whose screen it is. both: the two of them are live here, so both screens are on
+export type Show = { id: string; match: string; game: number; round: number; friend: boolean; live: boolean; stream: Stream; from: 'a' | 'b'; both: boolean; a: Face; b: Face; winner: 'a' | 'b' | null };
 // a match fans can still back, and what is behind each side so far
 export type Side = Face & { coins: number };
 export type Backing = { match: string; game: number; round: number; until: string; a: Side; b: Side; mine: 'a' | 'b' | null };
 // what this fan has backed in the last day. paid: what they got back, null while it is still being played
 export type Backed = { match: string; game: number; a: string; b: string; side: 'a' | 'b'; coins: number; paid: number | null; winner: 'a' | 'b' | null };
-export type WatchView = { shows: Show[]; champions: (Face & { game: number; at: string })[]; cups: CupView[]; backing: Backing[]; backed: Backed[] };
+export type WatchView = { air: boolean; shows: Show[]; champions: (Face & { game: number; at: string })[]; cups: CupView[]; backing: Backing[]; backed: Backed[] };
 export type OwnerView = {
   fights: { id: string; game: number; round: number; code: string; a: string; b: string; again: number; since: string; proofs: { id: string; side: 'a' | 'b'; kind: string; link: string | null }[] }[];
   money: { made: number; fees: number; pots: number; players: number; bank: number; off: number };

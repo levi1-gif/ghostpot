@@ -2,12 +2,15 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import { ENTRY, FEE, PLACES, POT, PRIZE, PROOF_FROM, START, potOf, prizeOf } from '../lib/data.ts';
 import { linkTo, readName } from '../lib/links.ts';
 import { nameIn, pageFor } from '../lib/names.ts';
 import { readLink } from '../lib/stream.ts';
 import { DAY, HOUR, MINUTE, SECOND, jump, now } from '../server/clock.ts';
+import { LONGEST, QUIET, canAir, keepAir, seatAt, startAir, stopAir, tidyAir } from '../server/air.ts';
 import { shares } from '../server/backs.ts';
+import { LONGEST_LINE, linesOf, say, unsay } from '../server/chat.ts';
 import { FINAL, enter as join, leave, openCups, practise, refresh, skip, startOf, type Match } from '../server/cups.ts';
 import { db, shut, type Db, type Q } from '../server/db.ts';
 import { accept as take, back, challenge as call, claim, goLive, prove, quit, rule, setTime } from '../server/matches.ts';
@@ -321,6 +324,72 @@ test('being known: only what the player adds, and they can take it off', async (
   await show(me, { tiktok: 'other' }); assert.deepEqual(await links(), [{ site: 'tiktok', name: 'other' }]); assert.deepEqual((await ownerRoom(d.q)).people.find(p => p.id === me.id)!.links, [{ site: 'tiktok', name: 'other' }]);
   await dropLinks(d.q, me.id); assert.deepEqual(await links(), []);
   await d.tx(q => closeAccount(q, g, me.id, true)); assert.equal(await playerPage(d.q, me.name), null, 'a closed account has no page');
+});
+
+// Stands in for LiveKit: it remembers which rooms are open, and can be told to fail.
+async function pretendLiveKit() {
+  const rooms = new Set<string>(), state = { down: false }, left: string[] = [];
+  const s = createServer((req, res) => {
+    let body = ''; req.on('data', c => { body += c; }); req.on('end', () => {
+      res.setHeader('content-type', 'application/json');
+      if (state.down) { res.statusCode = 503; res.end('{"code":"unavailable","msg":"down"}'); return; }
+      const what = req.url!.split('/').pop(), b = JSON.parse(body || '{}');
+      if (what === 'CreateRoom') { rooms.add(b.name); res.end(JSON.stringify({ name: b.name })); }
+      else if (what === 'DeleteRoom') { rooms.delete(b.room); res.end('{}'); }
+      else if (what === 'RemoveParticipant') { left.push(b.identity); res.end('{}'); }
+      else res.end(JSON.stringify({ rooms: [...rooms].map(name => ({ name })) }));
+    });
+  });
+  await new Promise<void>(ok => s.listen(0, '127.0.0.1', ok));
+  Object.assign(process.env, { LIVEKIT_URL: `ws://127.0.0.1:${(s.address() as { port: number }).port}`, LIVEKIT_API_KEY: 'test-key', LIVEKIT_API_SECRET: 'a test secret that is long enough to sign with' });
+  return { rooms, state, left, stop: () => { for (const k of ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET']) delete process.env[k]; s.closeAllConnections(); return new Promise(ok => s.close(ok)); } };
+}
+const inside = (token: string) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+
+test('live on GhostPot itself: who may send, who may watch, and when it ends', async () => {
+  const me = await account(), g = await ghost(), fan = await account(); await group(2, 1, [me, g]); const id = (await playOf(d, me)).match!.id, side = (await d.q<Match>('select * from matches where id = $1', [id]))[0].a === me.id ? 'a' : 'b';
+  const shows = async () => (await watch(d, null)).shows.filter(s => s.match === id);
+  assert.equal(canAir(), false); assert.equal((await playOf(d, me)).air, false); await assert.rejects(startAir(d, id, me), no('off')); assert.equal((await shows()).length, 0, 'without keys nothing changes');
+  const kit = await pretendLiveKit();
+  try {
+    assert.equal((await playOf(d, me)).air, true); await assert.rejects(startAir(d, id, g), no('guest')); await assert.rejects(startAir(d, id, fan), no('gone')); await assert.rejects(seatAt(d.q, id, fan), no('over'));
+    const out = await startAir(d, id, me), can = inside(out.token).video; assert.equal(out.url, process.env.LIVEKIT_URL); assert.equal(can.canSubscribe, false); assert.equal(can.canPublishData, false); assert.deepEqual(can.canPublishSources, ['screen_share', 'screen_share_audio', 'microphone']); assert.ok([...kit.rooms].some(r => r === can.room && r.includes(id)));
+    const [s] = await shows(); assert.deepEqual([s.live, s.stream.site, s.from, s.both], [true, 'ghostpot', side, false]); assert.equal((await playerPage(d.q, me.name))!.live, true);
+    const seat = inside((await seatAt(d.q, id, null)).token); assert.deepEqual([seat.video.canPublish, seat.video.canPublishData, seat.video.canSubscribe, seat.video.room], [false, false, true, can.room]); assert.ok(seat.exp - seat.nbf <= 301, 'a pass is short'); assert.notEqual(inside((await seatAt(d.q, id, fan)).token).sub, seat.sub);
+    assert.ok(!JSON.stringify(seat).includes(me.name) && !JSON.stringify(inside(out.token)).includes(me.name), 'no names leave GhostPot');
+    await assert.rejects(seatAt(d.q, id, g), no('playing')); await assert.rejects(seatAt(d.q, id, me), no('playing'));
+    // their browser goes quiet: off the Watch page, and the room is closed by the next one who comes by
+    jump(QUIET - 5 * SECOND); assert.deepEqual(await keepAir(d, id, me), { on: true }); jump(QUIET - 5 * SECOND); assert.equal((await shows()).length, 1); jump(10 * SECOND); assert.equal((await shows()).length, 0); await assert.rejects(seatAt(d.q, id, fan), no('over')); assert.equal((await playerPage(d.q, me.name))!.live, false);
+    kit.rooms.add('production-somebody-else'); await tidyAir(d.q); assert.deepEqual([...kit.rooms], ['production-somebody-else'], 'it only closes its own rooms');
+    // stopping, the owner taking it down, and LiveKit being away
+    await startAir(d, id, me); await stopAir(d, id, me); assert.equal((await shows()).length, 0); assert.equal(kit.rooms.size, 1);
+    await startAir(d, id, me); await d.q('update matches set stream_a = null, stream_b = null where id = $1', [id]); assert.deepEqual(await keepAir(d, id, me), { on: false }); assert.equal(kit.rooms.size, 1);
+    kit.state.down = true; await assert.rejects(startAir(d, id, me), no('air')); assert.equal((await shows()).length, 0); kit.state.down = false;
+    // the match is over
+    await startAir(d, id, me); await scores(id); await answer(id, me.id, 'won'); await answer(id, g.id, 'lost'); assert.equal((await shows()).length, 0); await assert.rejects(seatAt(d.q, id, fan), no('over')); assert.deepEqual(await keepAir(d, id, me), { on: false }); await stopAir(d, id, me); assert.equal(kit.rooms.size, 1);
+    // a friend match has no clock of its own, so a stream there stops by itself
+    const invite = await d.tx(q => challenge(q, me.id, 0)) as unknown as { invite: string } | string, code = typeof invite === 'string' ? invite : invite.invite; await d.tx(q => accept(q, code, g.id, false)); const f = (await d.q<Match>('select * from matches where invite = $1', [code]))[0];
+    await startAir(d, f.id, me); for (let t = 0; t < LONGEST - MINUTE; t += MINUTE) { jump(MINUTE); await d.q('update airs set at = $1 where match_id = $2', [now(), f.id]); } assert.deepEqual(await keepAir(d, f.id, me), { on: true }); jump(MINUTE); assert.deepEqual(await keepAir(d, f.id, me), { on: false }); assert.equal(kit.rooms.size, 1);
+    await d.tx(q => quit(q, f.id, me.id));
+    // both of them live: one room, one show, and one can stop without ending it for the other
+    const x = await account(), y = await account(); await group(1, 1, [x, y]); const both = (await playOf(d, x)).match!.id, seen = async () => (await watch(d, null)).shows.filter(z => z.match === both);
+    await startAir(d, both, x); await startAir(d, both, y); assert.equal(kit.rooms.size, 2); assert.deepEqual((await seen()).map(z => z.both), [true]); await stopAir(d, both, x); assert.equal(kit.rooms.size, 2); assert.deepEqual((await seen()).map(z => z.both), [false]); assert.equal(kit.left.length, 1);
+    await stopAir(d, both, y); assert.equal(kit.rooms.size, 1); assert.equal((await seen()).length, 0);
+  } finally { await kit.stop(); }
+});
+
+test('talking next to a match: accounts write, everybody reads, and the players keep it clean', async () => {
+  const me = await account(), g = await ghost(), fan = await account(), rude = await account(), boss = { ...(await account()), owner: true }; await group(3, 1, [me, g]); const id = (await playOf(d, me)).match!.id, texts = async (w: Who | null = null) => (await linesOf(d.q, id, w)).lines.map(l => l.text);
+  await assert.rejects(say(d.q, id, fan, 'hello'), no('closed')); assert.equal((await linesOf(d.q, id, null)).open, false);
+  await goLive(d.tx, id, me, 'twitch.tv/some_ghost'); assert.equal((await linesOf(d.q, id, null)).open, true);
+  await assert.rejects(say(d.q, id, g, 'hello'), no('guest')); for (const bad of ['', '   ', '\u200b\u202e', null]) await assert.rejects(say(d.q, id, fan, bad), no('empty')); await assert.rejects(say(d.q, id, fan, 'a'.repeat(LONGEST_LINE + 1)), no('long'));
+  for (const bad of ['go to https://evil.com', 'free coins at evil.com', 'www.evil', 't.me/evil', 'chat wa.me/234800', 'EVIL.NG now']) await assert.rejects(say(d.q, id, fan, bad), no('link'), bad);
+  await say(d.q, id, fan, '  what   a goal\n\n\u202e!  '); await say(d.q, id, me, 'thank you 👨‍👩‍👧 3.5 to 1. Done'); await say(d.q, id, rude, '<b>rude</b>'); assert.deepEqual(await texts(), ['what a goal !', 'thank you 👨‍👩‍👧 3.5 to 1. Done', '<b>rude</b>']);
+  const l = (await linesOf(d.q, id, fan)).lines; assert.deepEqual(l.map(x => x.remove), [true, false, false]); assert.ok(l[1].side && !l[0].side); assert.deepEqual((await linesOf(d.q, id, me)).lines.map(x => x.remove), [true, true, true]); assert.deepEqual((await linesOf(d.q, id, null)).lines.map(x => x.remove), [false, false, false]);
+  await assert.rejects(unsay(d.q, id, fan, l[2].id), no('gone')); await assert.rejects(unsay(d.q, id, fan, 'all'), no('line')); await unsay(d.q, id, me, l[2].id); await unsay(d.q, id, fan, l[0].id); assert.equal((await texts()).length, 1); await unsay(d.q, id, boss, l[1].id); assert.equal((await texts()).length, 0);
+  await say(d.q, id, rude, 'me again'); await d.tx(q => closeAccount(q, g, rude.id, true)); assert.deepEqual(await texts(), [], 'a closed account goes quiet');
+  await say(d.q, id, fan, 'still here'); await goLive(d.tx, id, me, null); await assert.rejects(say(d.q, id, fan, 'late'), no('closed')); assert.deepEqual(await texts(), ['still here']);
+  jump(8 * DAY); await watch(d, null); assert.deepEqual(await texts(), [], 'gone after a week');
 });
 
 test('backing a side: what each one gets', () => {

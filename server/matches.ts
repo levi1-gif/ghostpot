@@ -1,5 +1,5 @@
 import { LEAST, MOST, PROOF_FROM, amount, coins } from '../lib/data.ts';
-import { keep, readLink } from '../lib/stream.ts';
+import { HERE, keep, readLink } from '../lib/stream.ts';
 import { held } from './backs.ts';
 import { DAY, MINUTE, now } from './clock.ts';
 import { backable, free, isOn, newCode, note, refresh, refreshFriendly, type Match, type Said, type Side, type Table } from './cups.ts';
@@ -80,13 +80,19 @@ async function plays(link: string) {
   return keep(s);
 }
 
+const canShow = (me: Who) => { if (me.kind !== 'account') throw new Stop(403, 'guest', 'Make an account to go live. Guests can watch.'); };
 export async function goLive(tx: Tx, id: string, me: Who, link: unknown) {
-  if (link !== null && me.kind !== 'account') throw new Stop(403, 'guest', 'Make an account to go live. Guests can watch.');
-  const to = link === null ? null : await plays(String(link));
-  await tx(q => on(q, id, (m, t) => {
+  if (link !== null) canShow(me);
+  await show(tx, id, me, link === null ? null : await plays(String(link)));
+}
+// Puts one side of a match on the Watch page, or takes it off.
+export async function show(tx: Tx, id: string, me: Who, to: string | null) {
+  if (to) canShow(me);
+  await tx(q => on(q, id, async (m, t) => {
     const side = sideOf(m, me.id);
     if (to && m.status !== 'ready') throw new Stop(409, 'closed', 'You can only go live while the match is on.');
     if (to && t.practice(m[side === 'a' ? 'b' : 'a'])) throw new Stop(400, 'practice', 'Only matches between two people go on the Watch page.');
+    if (to === HERE) await q('insert into airs (match_id, side, since, at) values ($1, $2, $3, $3) on conflict (match_id, side) do update set since = excluded.since, at = excluded.at', [id, side, now()]);
     m[`stream_${side}`] = to; t.touched.add(m); t.log.push([to ? 'live' : 'off air', m, side]);
   }));
 }

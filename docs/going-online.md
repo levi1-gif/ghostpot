@@ -21,7 +21,17 @@ That is your `DATABASE_URL`. The site makes its own tables the first time it run
 
 People can already make accounts and play at this point. Nothing else is needed for that: accounts use an email and a password, and GhostPot sends no emails.
 
-## 3. Become the owner
+## 3. Live streams: LiveKit
+
+Optional. Without it, players can still paste YouTube or Twitch links.
+
+1. Make an account at [livekit.com](https://livekit.com) and create a project. The free plan stops when its month is used up, and charges nothing.
+2. Under **Settings**, then **API keys**, open your key or create one. You need three things: the address that starts with `wss://`, the key and the secret.
+3. In Vercel, add them as `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`, and deploy again.
+
+The button appears on the Play screen of a match between two people, on a computer.
+
+## 4. Become the owner
 
 The owner settles disagreements, closes accounts that cheat and can look up the email behind a mask. One account can be the owner, and it gets in with a key that works once.
 

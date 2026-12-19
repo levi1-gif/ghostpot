@@ -223,4 +223,23 @@ create table links (
   at timestamptz not null,
   primary key (player_id, site)
 );
+`, `
+-- Who is live on GhostPot itself, and when their browser last said so. No picture or sound is ever kept.
+create table airs (
+  match_id uuid not null references matches,
+  side text not null check (side in ('a', 'b')),
+  since timestamptz not null,
+  at timestamptz not null,
+  primary key (match_id, side)
+);
+-- What people say next to a match on the Watch page. Gone after a week.
+create table chat (
+  id bigint generated always as identity primary key,
+  match_id uuid not null references matches,
+  player_id uuid not null references players,
+  text text not null,
+  at timestamptz not null
+);
+create index chat_match on chat (match_id, id);
+create index chat_at on chat (at);
 `];

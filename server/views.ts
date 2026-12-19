@@ -1,7 +1,8 @@
 import type { Link } from '../lib/links.ts';
-import { unkeep } from '../lib/stream.ts';
+import { HERE, unkeep } from '../lib/stream.ts';
 import type { Backed, Backing, CupView, Face, InviteView, MatchView, OwnerView, PlayView, PlayerView, RankRow, RanksView, WaitingRow, WalletView, WatchView } from '../lib/views.ts';
 import { ENTRY, GAMES, prizeOf } from '../lib/data.ts';
+import { answeredAfter, canAir, shown } from './air.ts';
 import { DAY, HOUR, SECOND, now } from './clock.ts';
 import { FINAL, backable, cupOf, friendliesOf, isOn, kickoff, lateAt, openCups, refresh, refreshFriendly, type Match } from './cups.ts';
 import type { Db, Q } from './db.ts';
@@ -43,7 +44,7 @@ export async function playOf({ q, tx }: Db, me: Who, look?: string | null): Prom
   const people = cup ? (await q<{ n: number }>("select count(*)::int as n from seats s join players p on p.id = s.player_id where s.cup_id = $1 and p.kind <> 'practice'", [cup.id]))[0].n : 0;
   const [came] = cup || on ? [] : await q<{ what: string; game: number; at: Date }>("select e.what, c.game, e.at from events e join cups c on c.id = e.cup_id where e.detail = $1 and e.what in ('entered', 'alone') order by e.id desc limit 1", [me.id]);
   return {
-    balance: await balance(q, purse(me.id)),
+    air: canAir(), balance: await balance(q, purse(me.id)),
     cup: cup && { id: cup.id, game: cup.game, day: cup.day, startsAt: cup.starts_at.toISOString(), status: cup.status, taken: people, practice: cup.practice },
     match: on ? await asSeen(q, on, me.id) : null, last: last ? await asSeen(q, last, me.id) : null,
     later: await Promise.all(still.filter(m => m !== left).map(m => asSeen(q, m, me.id))),
@@ -64,6 +65,7 @@ async function sweep({ q, tx }: Db) {
   swept = t;
   // a picture sent as proof is only needed while a result can still be argued about
   await q("update proofs set body = null, link = null where (body is not null or link is not null) and at < $1", [ago(7 * DAY)]);
+  await q('delete from chat where at < $1', [ago(7 * DAY)]);
   for (const c of await q<{ id: string }>("select id from cups where status = 'playing' and not practice")) await tx(x => refresh(x, c.id));
 }
 
@@ -104,7 +106,7 @@ export async function playerPage(q: Q, name: string): Promise<PlayerView | null>
     where (m.a = $1 or m.b = $1) and not c.practice and m.status = 'decided' and m.winner is not null and m.how not in ('practice', 'walkover', 'coin') and (m.said_a is not null or m.said_b is not null) and o.kind <> 'practice' and o.closed_at is null
     order by m.decided_at desc, m.round desc limit 8`, [p.id]);
   const [seat] = await q<{ game: number; day: number }>("select c.game, c.day from seats s join cups c on c.id = s.cup_id where s.player_id = $1 and c.status = 'open'", [p.id]);
-  const [live] = await q("select 1 from matches where status = 'ready' and ((a = $1 and stream_a is not null) or (b = $1 and stream_b is not null)) limit 1", [p.id]);
+  const [live] = await q(`select 1 from matches m where m.status = 'ready' and ((m.a = $1 and ${shown('a', 2)} is not null) or (m.b = $1 and ${shown('b', 2)} is not null)) limit 1`, [p.id, answeredAfter()]);
   return {
     name: p.name, look: p.look, guest: p.kind === 'guest', since: p.created_at.toISOString(), links: await linksOf(q, p.id), won: games.reduce((n, g) => n + g.won, 0), lost: games.reduce((n, g) => n + g.lost, 0), place: board.me?.place ?? null,
     cups: cups.map(c => ({ game: c.game, at: c.won_at.toISOString() })), games, in: seat ?? null, live: !!live,
@@ -119,14 +121,16 @@ export async function wallet(q: Q, me: Who): Promise<WalletView> {
 
 export async function watch(db: Db, me: Who | null): Promise<WatchView> {
   const { cups } = await cupsNow(db, me), { q } = db, rows = await q(
-    `select m.id, m.game, m.round, m.cup_id is null as friend, m.status, m.stream_a, m.stream_b, m.winner = m.a as a_won, m.winner is not null as won, a.name as an, a.look as al, a.kind as ak, b.name as bn, b.look as bl, b.kind as bk
+    `select * from (select m.id, m.game, m.round, m.cup_id is null as friend, m.status, m.decided_at, m.ready_at, ${shown('a', 2)} as stream_a, ${shown('b', 2)} as stream_b, m.winner = m.a as a_won, m.winner is not null as won, a.name as an, a.look as al, a.kind as ak, b.name as bn, b.look as bl, b.kind as bk
      from matches m join players a on a.id = m.a join players b on b.id = m.b
-     where (m.stream_a is not null or m.stream_b is not null) and (m.status in ('ready', 'disputed') or (m.status = 'decided' and m.decided_at > $1)) order by m.status = 'ready' desc, m.round desc, coalesce(m.decided_at, m.ready_at) desc limit 12`, [ago(7 * DAY)]);
+     where (m.stream_a is not null or m.stream_b is not null) and (m.status in ('ready', 'disputed') or (m.status = 'decided' and m.decided_at > $1))) x
+     where stream_a is not null or stream_b is not null order by status = 'ready' desc, round desc, coalesce(decided_at, ready_at) desc limit 12`, [ago(7 * DAY), answeredAfter()]);
   const face = (name: string, look: string, kind: string): Face => ({ name, look, practice: kind === 'practice' });
   const shows = rows.flatMap(r => (['a', 'b'] as const).flatMap(s => {
-    const stream = unkeep(r[`stream_${s}`]), live = r.status === 'ready';
+    const stream = unkeep(r[`stream_${s}`]), live = r.status === 'ready', both = r.stream_a === HERE && r.stream_b === HERE;
+    if (both && s === 'b') return [];   // the two screens are one show
     // a Twitch channel shows whatever is on now, so only a YouTube video can be watched again afterwards
-    return stream && (live || stream.site === 'youtube') ? [{ id: r.id + s, match: r.id as string, game: r.game as number, round: r.round as number, friend: r.friend as boolean, live, stream, from: s, a: face(r.an, r.al, r.ak), b: face(r.bn, r.bl, r.bk), winner: r.won ? (r.a_won ? 'a' as const : 'b' as const) : null }] : [];
+    return stream && (live || stream.site === 'youtube') ? [{ id: r.id + s, match: r.id as string, game: r.game as number, round: r.round as number, friend: r.friend as boolean, live, stream, from: s, both, a: face(r.an, r.al, r.ak), b: face(r.bn, r.bl, r.bk), winner: r.won ? (r.a_won ? 'a' as const : 'b' as const) : null }] : [];
   }));
   const won = await q("select c.game, c.won_at, p.name, p.look, p.kind from cups c join players p on p.id = c.winner where c.status = 'won' and not c.practice and p.kind <> 'practice' order by c.won_at desc limit 5");
   const open = (await q<Match & Record<string, string>>("select m.*, a.name as an, a.look as al, b.name as bn, b.look as bl from matches m join cups c on c.id = m.cup_id join players a on a.id = m.a join players b on b.id = m.b where c.status = 'playing' and not c.practice and m.status = 'ready' and a.kind <> 'practice' and b.kind <> 'practice' order by m.round desc, m.ready_at limit 200")).filter(backable).slice(0, 12);
@@ -134,7 +138,7 @@ export async function watch(db: Db, me: Who | null): Promise<WatchView> {
   const put = (m: Match, s: 'a' | 'b') => behind.find(x => x.match_id === m.id && x.side === s);
   const backing: Backing[] = open.map(m => ({ match: m.id, game: m.game, round: m.round, until: kickoff(m).toISOString(), a: { ...face(m.an, m.al, ''), coins: put(m, 'a')?.n ?? 0 }, b: { ...face(m.bn, m.bl, ''), coins: put(m, 'b')?.n ?? 0 }, mine: put(m, 'a')?.mine ? 'a' : put(m, 'b')?.mine ? 'b' : null }));
   const backed: Backed[] = me ? (await q(`select k.match_id, k.side, k.coins, k.paid, m.game, a.name as an, b.name as bn, m.winner = m.a as a_won, m.winner is not null as won from backs k join matches m on m.id = k.match_id join players a on a.id = m.a join players b on b.id = m.b where k.player_id = $1 and k.at > $2 order by k.at desc limit 10`, [me.id, ago(DAY)])).map(r => ({ match: r.match_id, game: r.game, a: r.an, b: r.bn, side: r.side, coins: r.coins, paid: r.paid, winner: r.won ? (r.a_won ? 'a' : 'b') : null })) : [];
-  return { shows, champions: won.map(r => ({ game: r.game as number, at: (r.won_at as Date).toISOString(), ...face(r.name, r.look, r.kind) })), cups, backing, backed };
+  return { air: canAir(), shows, champions: won.map(r => ({ game: r.game as number, at: (r.won_at as Date).toISOString(), ...face(r.name, r.look, r.kind) })), cups, backing, backed };
 }
 
 // Everything only the owner sees. Emails are not in here: each one has to be asked for, and the asking is written down.
@@ -144,7 +148,7 @@ export async function ownerRoom(q: Q): Promise<OwnerView> {
      from matches m join players a on a.id = m.a join players b on b.id = m.b where m.status = 'disputed' and a.kind <> 'practice' and b.kind <> 'practice' order by m.disputed_at`);
   const [m] = await q(`select (-coalesce(sum(amount) filter (where account = 'mint'), 0))::bigint as made, coalesce(sum(amount) filter (where account = 'house'), 0)::bigint as fees, coalesce(sum(amount) filter (where account like 'cup:%' or account like 'match:%'), 0)::bigint as pots, coalesce(sum(amount) filter (where account like 'player:%'), 0)::bigint as players, coalesce(sum(amount) filter (where account = 'bank'), 0)::bigint as bank, coalesce(sum(amount), 0)::bigint as off from lines`);
   const people = await q(`select p.id, p.name, p.look, p.kind, p.created_at, p.closed_at, (select json_agg(json_build_object('site', site, 'name', name) order by site) from links where player_id = p.id) as links, ${RECORD}, coalesce((select sum(amount) from lines where account = 'player:' || p.id), 0)::bigint as held from players p where p.kind <> 'practice' order by p.created_at desc limit 100`);
-  const live = await q('select m.id, m.game, m.stream_a, m.stream_b, a.name as an, b.name as bn from matches m join players a on a.id = m.a join players b on b.id = m.b where m.stream_a is not null or m.stream_b is not null order by m.ready_at desc limit 20');
+  const live = (await q(`select m.id, m.game, ${shown('a', 1)} as stream_a, ${shown('b', 1)} as stream_b, a.name as an, b.name as bn from matches m join players a on a.id = m.a join players b on b.id = m.b where m.stream_a is not null or m.stream_b is not null order by m.ready_at desc limit 60`, [answeredAfter()])).filter(l => l.stream_a || l.stream_b).slice(0, 20);
   return {
     fights: fights.map(f => ({ id: f.id, game: f.game, round: f.round, code: f.code, a: f.said_a, b: f.said_b, again: f.again, since: f.disputed_at.toISOString(), proofs: f.proofs ?? [] })),
     money: { made: m.made / UNIT, fees: m.fees / UNIT, pots: m.pots / UNIT, players: m.players / UNIT, bank: m.bank / UNIT, off: m.off / UNIT },

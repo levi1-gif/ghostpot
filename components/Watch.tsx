@@ -10,12 +10,15 @@ import { frameOf, pageOf } from '../lib/stream';
 import type { Face, Show, WatchView } from '../lib/views';
 import { Mask } from './Eyes';
 import Ghost from './Ghost';
+import Live from './Live';
 import Portrait from './Portrait';
 import Scene from './Scene';
 import Sides from './Sides';
+import Talk from './Talk';
 
 const Named = ({ p }: { p: Face }) => (p.practice ? p.name : <a href={pageFor(p.name)}>{p.name}</a>);
 const face = (code: string) => fromCode(code) ?? ownLook(0);
+const showing = (s: Show) => (s.both ? 'both screens' : `shown by ${s[s.from].name}`);
 const what = (s: Show) => `${GAMES[s.game].name}, ${s.friend ? 'a friend match' : ROUNDS[s.round].toLowerCase()}`;
 
 // What is on the big screen while nobody is live: the trailer, small and silent until it is pressed, then from the start with sound.
@@ -69,12 +72,13 @@ export default function Watch() {
     <main ref={el} className="app watch arena-ground">
       <div className="back"><Scene name={name} fx={fx} alt={alt} now words={<h1><span><i>Watch</i></span></h1>} /></div>
 
-      <section className="cinema" aria-label="The big screen">
+      <section className={`cinema ${show ? 'talks' : ''}`} aria-label="The big screen">
         <div className="bill">
           <div className="peer one" aria-hidden="true"><Mask finish={FIGHTERS[a.mask].mask} eye={EYES[a.eye].c} mood={show?.winner === 'b' ? 'lost' : 'angry'} /></div>
           <div className="peer two" aria-hidden="true"><Mask finish={FIGHTERS[b.mask].mask} eye={EYES[b.eye].c} mood={show?.winner === 'a' ? 'lost' : 'angry'} /></div>
           <div className="screen">
-            {playing && !away ? <iframe key={show.id} src={frameOf(show.stream, host)} title={`${show.a.name} against ${show.b.name}`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+            {playing && show.stream.site === 'ghostpot' ? <Live key={show.match} match={show.match} names={{ a: show.a.name, b: show.b.name }} />
+              : playing && !away ? <iframe key={show.id} src={frameOf(show.stream, host)} title={`${show.a.name} against ${show.b.name}`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
               : !show && TRAILER ? <Trailer />
               : <div className="idle">
                   <div className="flank" style={{ background: BACKS[a.back].css }}><Portrait look={a} mood="angry" /></div><div className="flank flipped" style={{ background: BACKS[b.back].css }}><Portrait look={b} mood="angry" /></div>
@@ -84,9 +88,10 @@ export default function Watch() {
           </div>
         </div>
         <div className="caption" aria-live="polite">
-          {show ? <><h2><Named p={show.a} /> <span>against</span> <Named p={show.b} /></h2><p>{show.live && <b className="live">Live</b>}{what(show)}, shown by {show[show.from].name}{show.winner ? `. ${show[show.winner].name} won` : ''}.</p></>
+          {show ? <><h2><Named p={show.a} /> <span>against</span> <Named p={show.b} /></h2><p>{show.live && <b className="live">Live</b>}{what(show)}, {showing(show)}{show.winner ? `. ${show[show.winner].name} won` : ''}.</p></>
             : known && <><h2>Nobody is live right now</h2><p>This is the trailer. When a player streams their match, it plays on this screen. The next cups start {tonight[0] ? startsAt(tonight[0]) : 'this evening'}.</p></>}
         </div>
+        {show && <Talk key={show.match} match={show.match} who={who} />}
       </section>
 
       {known && <>
@@ -104,7 +109,7 @@ export default function Watch() {
             {Array.from({ length: Math.max(0, 4 - champions.length) }, (_, i) => <li key={`seat ${i}`} className="pop seat"><Ghost name="Nobody yet" sub="This place is open" /></li>)}</ul></section>
 
         <section className="bay how"><h2>Put your match up here</h2>
-          <ol><li className="pop"><b>1</b><p>Make an account, then go live on YouTube or Twitch from your phone or console. Use a channel without your real name if you want to keep your mask on.</p></li><li className="pop"><b>2</b><p>Open your match on the Play screen and paste the link.</p></li><li className="pop"><b>3</b><p>It shows here until the match is over. A YouTube video stays for a week, so people can watch it again.</p></li></ol></section>
+          <ol><li className="pop"><b>1</b><p>{now?.air ? 'Make an account. On a computer you can go live right here. On a phone or console, go live on YouTube or Twitch, with a channel without your real name if you want to keep your mask on.' : 'Make an account, then go live on YouTube or Twitch from your phone or console. Use a channel without your real name if you want to keep your mask on.'}</p></li><li className="pop"><b>2</b><p>{now?.air ? 'Open your match on the Play screen and press Go live. Share your screen, or paste the link.' : 'Open your match on the Play screen and paste the link.'}</p></li><li className="pop"><b>3</b><p>It shows here until the match is over, and people can talk next to it. A YouTube video stays for a week, so people can watch it again.</p></li></ol></section>
       </>}
     </main>
   );

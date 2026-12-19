@@ -2,7 +2,7 @@
 
 **Live: [ghostpot.vercel.app](https://ghostpot.vercel.app)**
 
-Knockout cups for people who play eFootball, EA FC, Mortal Kombat, COD Mobile and Free Fire. Up to twenty players enter, they play 1v1 in their own game until one is left, and the winner takes the pot. Everybody wears a mask: other people see a ghost name and a character, and only the player you are matched with sees your in-game name.
+Knockout cups for people who play eFootball, EA FC, Mortal Kombat, COD Mobile and Free Fire. Up to twenty players enter, they play 1v1 in their own game until one is left, and the winner takes the pot. Players can stream their matches, and anybody can watch them on the site. Everybody wears a mask: other people see a ghost name and a character, and only the player you are matched with sees your in-game name.
 
 **It is free.** Everybody starts with 2,000 coins and gets more for free when they run out. Coins cannot be bought, sold or turned into money. Real cups only have people in them. Practice cups are separate, cost nothing, pay nothing and never count.
 
@@ -36,14 +36,15 @@ To put it online, follow [docs/going-online.md](docs/going-online.md).
 - **Who won.** Both players answer without seeing the other's answer. From the quarter-finals on, each also needs a score screen. If the answers differ, recordings go to the owner. Nobody can win by getting friends to vote.
 - **Free matches with a friend**, from an invite link.
 - **Pick when to play.** Either player can ask for another time, and it changes once the other agrees.
-- **Watch.** Players paste a YouTube or Twitch link and the match appears on the Watch page.
+- **Stream and watch.** On a computer, players go live on GhostPot itself by sharing their screen. From a phone or console they paste a YouTube or Twitch link. Either way the match plays on the Watch page, side by side if both players are live here, with a chat next to it.
+- **Player pages** with your record and, if you want to be known, your own links.
 - **Back a side.** For three minutes after a draw, fans can put free coins behind one player. The winning side shares what the other side put in, minus 10%.
 - **Make your ghost.** 86,240 characters from painted parts, kept on your account.
 - **Leaderboard** for each game. Only cup matches between two people count.
 
 ## How it is built
 
-Next.js 16, React 19, TypeScript and GSAP, with Postgres behind it. No UI kit, ORM or sign-in library.
+Next.js 16, React 19, TypeScript and GSAP, with Postgres behind it. Live video goes through LiveKit, and stays switched off until you add its keys. No UI kit, ORM or sign-in library.
 
 | Folder | What is in it |
 |---|---|
@@ -51,7 +52,7 @@ Next.js 16, React 19, TypeScript and GSAP, with Postgres behind it. No UI kit, O
 | `components` | Each screen and its animation |
 | `server` | The rules: cups, matches, coins, players |
 | `lib` | What the pages and the server share |
-| `tests` | 29 tests that play whole cups against a real database, and one that keeps page styles apart |
+| `tests` | 33 tests that play whole cups against a real database, and one that keeps page styles apart |
 
 The parts I would point to first are in [docs/how-it-works.md](docs/how-it-works.md): a coin record that cannot be edited, what happens when forty people rush for three places, and how a cup moves on with no background worker.
 

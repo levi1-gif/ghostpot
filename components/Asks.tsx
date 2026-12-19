@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { air, canShare, goOnAir, kit, offAir, speak } from '../lib/air';
 import { clock, forField, soon } from '../lib/me';
 import { pageOf } from '../lib/stream';
 import type { MatchView } from '../lib/views';
@@ -40,15 +41,23 @@ export function MyTag({ game, value, busy, onSave }: { game: string; value: stri
 }
 
 // Showing your match on the Watch page. The video stays on your own channel.
-export function GoLive({ m, guest, busy, onLink }: { m: MatchView; guest: boolean; busy: boolean; onLink: (link: string | null) => Promise<boolean> }) {
-  const [open, setOpen] = useState(false), [link, setLink] = useState('');
+// The red line that stays on the Play screen while your own screen is being sent.
+export function OnAir({ busy, act }: { busy: boolean; act: (work: () => Promise<unknown>) => Promise<boolean> }) {
+  const a = air.use(); if (!a) return null;
+  if (!a.on) return <p className="asks onair" role="status"><span>Starting your stream.</span></p>;
+  return <p className="asks onair"><b className="live">Live</b><span role="status">{a.watching ? `${a.watching} watching` : 'Nobody is watching yet'}.</span> <button type="button" aria-pressed={a.voice} disabled={busy} onClick={() => act(() => speak(!a.voice))}>{a.voice ? 'Turn your microphone off' : 'Let them hear you'}</button> <button type="button" disabled={busy} onClick={() => act(offAir)}>Stop</button></p>;
+}
+export function GoLive({ m, guest, busy, here, act, onLink }: { m: MatchView; guest: boolean; busy: boolean; here: boolean; act: (work: () => Promise<unknown>) => Promise<boolean>; onLink: (link: string | null) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false), [link, setLink] = useState(''), on = air.use(), share = here && canShare();
   if (m.them?.practice) return null;
-  if (m.live) return <p className="asks"><span>You are on the <a href="/watch">Watch page</a>, from <a href={pageOf(m.live)} target="_blank" rel="noreferrer">your {m.live.site === 'youtube' ? 'YouTube video' : 'Twitch channel'}</a>.</span> <button type="button" disabled={busy} onClick={() => onLink(null)}>Take it down</button></p>;
-  if (!open) return <p className="asks"><span>Streaming it?</span> <button type="button" onClick={() => setOpen(true)}>Show it on the Watch page</button></p>;
+  if (on?.match === m.id) return <OnAir busy={busy} act={act} />;
+  if (m.live && m.live.site !== 'ghostpot') return <p className="asks"><span>You are on the <a href="/watch">Watch page</a>, from <a href={pageOf(m.live)} target="_blank" rel="noreferrer">your {m.live.site === 'youtube' ? 'YouTube video' : 'Twitch channel'}</a>.</span> <button type="button" disabled={busy} onClick={() => onLink(null)}>Take it down</button></p>;
+  if (!open) return <p className="asks"><span>{share ? 'Want people to watch?' : 'Streaming it?'}</span> <button type="button" onClick={() => { setOpen(true); if (share && !guest) kit().catch(() => {}); }}>{share ? 'Go live' : 'Show it on the Watch page'}</button></p>;
   if (guest) return <p className="asks"><span>You need an account to go live. Guests can watch.</span> <a href="/enter">Make an account</a></p>;
   return (
     <form className="asks" onSubmit={async e => { e.preventDefault(); if (await onLink(link)) setOpen(false); }}>
-      <label><span>Go live on YouTube or Twitch, then paste the link. People see the name of that channel, so use one without your real name.</span></label><input type="text" aria-label="Link to your stream" inputMode="url" value={link} onChange={e => setLink(e.target.value)} placeholder="youtube.com/live/ or twitch.tv/" autoComplete="off" spellCheck={false} required /> <button type="submit" disabled={busy}>Go live</button> <button type="button" onClick={() => setOpen(false)}>Never mind</button>
+      {share && <div className="share"><p>Pick the window your game is in, and tick the box that shares its sound. <b>Everybody sees all of it</b>, so close anything with your real name on it.</p><button className="cut" type="button" disabled={busy} onClick={() => act(async () => { if (await goOnAir(m.id)) setOpen(false); })}>Share my screen</button></div>}
+      <label><span>{share ? 'On a phone or console? Go' : 'Go'} live on YouTube or Twitch, then paste the link. People see the name of that channel, so use one without your real name.</span></label><input type="text" aria-label="Link to your stream" inputMode="url" value={link} onChange={e => setLink(e.target.value)} placeholder="youtube.com/live/ or twitch.tv/" autoComplete="off" spellCheck={false} required /> <button type="submit" disabled={busy}>{share ? 'Show this link' : 'Go live'}</button> <button type="button" onClick={() => setOpen(false)}>Never mind</button>
     </form>
   );
 }

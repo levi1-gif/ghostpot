@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { gsap, ScrollTrigger, useGSAP, opened, MOVE, SMALL, WIDE } from '../lib/motion';
 import { DECK } from '../lib/deck';
-import { ENTRY, PLACES } from '../lib/data';
+import { GAMES } from '../lib/data';
 import { BACKS } from '../lib/look';
 import Portrait from './Portrait';
 import Scene, { Lines } from './Scene';
@@ -73,9 +73,9 @@ export default function Hero() {
       <div className="stage"><div className="opening" data-deep>
         <div className="vista"><Scene name="city" fx={0.56} alt="A city on the water at sunset, with a giant fallen mask in the lagoon" now /><i className="dim" /></div>
         <Lines h={[100]} />
-        <h1><span><i>Gaming cups.</i></span> <span><i>Winner takes</i></span> <span><i>the pot.</i></span></h1>
+        <h1><span><i>Play 1v1.</i></span> <span><i>Stream it.</i></span> <span><i>Stay masked.</i></span></h1>
         <div className="lede"><i className="ln v" />
-          <p>Free to play. Up to {PLACES} players drop {ENTRY} free coins each, then play 1v1 on their own phones and consoles until one is left.</p>
+          <p>Free gaming cups for {GAMES.slice(0, -1).map(g => g.name).join(', ')} and {GAMES.at(-1)!.name}. You play on your own phone or console, and people watch here.</p>
           <div><a className="cut big" href="/play">Enter a cup</a><a className="plain" href="/watch">Watch a match</a></div>
         </div>
         <div className="fan" aria-hidden="true"><div className="hand">
@@ -83,7 +83,7 @@ export default function Hero() {
         </div></div>
         <div className="about"><Lines v={[56]} h={[0, 100]} />
           <h2>Everyone sees the mask. Nobody sees your email.</h2>
-          <p>You create an account and put on a mask. Players and fans see your ghost name, your mask and your record. Only the person who runs GhostPot can look up your email, and an account that cheats can be closed.</p>
+          <p>You play as a ghost. People see your ghost name, your mask and your record. Want to be known? Add your own links to your player page. Only the person who runs GhostPot can look up your email, and an account that cheats can be closed.</p>
         </div>
       </div></div>
     </section>

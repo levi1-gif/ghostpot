@@ -42,7 +42,7 @@ export default function Fans() {
         </div>
         <div className="say" data-ride="0.38">
           <i className="ln h" /><h2>Fans can back a side</h2>
-          <p>When a cup is drawn, its matches open on the <a href="/watch">Watch page</a> for three minutes. Put {LEAST} to {MOST} free coins behind the player you think will win. If they do, you share what the other side put in, minus 10%.</p>
+          <p>Players stream their matches on the <a href="/watch">Watch page</a>, and anybody can watch for free. For three minutes after the draw, you can put {LEAST} to {MOST} free coins behind one player. If they win, you share what the other side put in, minus 10%.</p>
           <div>
             <div className="sides" role="group" aria-label="Pick a side in this sample match">
               {SIDES.map((s, i) => <button key={s.name} aria-pressed={side === i} onClick={() => setSide(i)} style={{ ['--eye' as string]: s.eye }}>Back {s.name}</button>)}

@@ -121,7 +121,7 @@ h1 { font-size: min(5.2vw, 9.6svh); }
 .opening > .lines { grid-area: 1 / 1 / 2 / 3; inset: -5.5svh calc(var(--edge) - var(--pad)) -3.4svh calc(var(--edge) + var(--side) - var(--pad)); }
 .lede { position: relative; justify-self: end; width: min(100%, 420px); padding-top: .5svh; }
 .lede > .ln { left: -30px; top: -5.5svh; bottom: -3.4svh; }
-.lede p { font-size: clamp(16px, 1.3vw, 20px); font-weight: 500; line-height: 1.42; }
+.lede p { font-size: clamp(16px, 1.3vw, 20px); font-weight: 500; line-height: 1.42; text-wrap: pretty; }
 .lede div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 2.6svh; }
 .lede .cut { min-height: 54px; padding: 0 30px; font-size: 18px; }
 .lede .cut:hover { background: #fff; }

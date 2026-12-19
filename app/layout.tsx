@@ -9,7 +9,7 @@ import './app.css';
 
 const archivo = Archivo({ subsets: ['latin', 'latin-ext'], axes: ['wdth'], variable: '--font', display: 'swap' });
 
-export const metadata: Metadata = { title: 'GhostPot', description: 'Free gaming cups, played behind a mask. Up to 20 players drop free coins in the pot, play 1v1, and the last one standing takes it.' };
+export const metadata: Metadata = { title: 'GhostPot | Free 1v1 gaming cups you can play, stream and watch', description: 'Free 1v1 cups for eFootball, EA FC, Mortal Kombat, COD Mobile and Free Fire. Play behind a ghost mask on your own phone or console, stream your match, or watch other people play.' };
 export const viewport: Viewport = { themeColor: '#876f7c', width: 'device-width', initialScale: 1 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

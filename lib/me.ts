@@ -18,7 +18,7 @@ export async function api<T = { ok: true }>(path: string, send?: object | Blob, 
 export const said = (e: unknown) => (e instanceof No ? e.message : 'Something broke. Try again in a moment.');
 
 type Store<T> = { get: () => T | null | undefined; set: (v: T | null) => void; use: () => T | null | undefined };
-function box<T>(first: () => T | null | undefined, keep: (v: T | null) => void = () => {}, wake: () => void = () => {}): Store<T> {
+export function box<T>(first: () => T | null | undefined, keep: (v: T | null) => void = () => {}, wake: () => void = () => {}): Store<T> {
   let now: T | null | undefined, begun = false;
   const subs = new Set<() => void>();
   const get = () => { if (!begun) { begun = true; now = first(); } return now; };

@@ -52,8 +52,20 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 - Pictures and links sent as proof are deleted after a week.
 - The browser holds a random token in a cookie that scripts cannot read. The database holds only its hash.
 - Every request that changes something must come from the site itself, and nobody can send too many at once.
-- The browser is told to load scripts, styles and data only from GhostPot, and to let only YouTube and Twitch play inside a page.
+- The browser is told to load scripts, styles and data only from GhostPot, and to let only YouTube and Twitch play inside a page. When live streaming is switched on, LiveKit's addresses are let in too.
+- What people write next to a match is deleted after a week. Links are refused, and the two players and the owner can remove any line.
 - Guests can do everything except stream and add links to their player page. They can keep their ghost later by adding an email and a password.
+
+## Live streams
+
+A player can paste a YouTube or Twitch link, or go live on GhostPot itself. The second one needs three LiveKit keys (see [going-online.md](going-online.md)). Without them it is not offered, and the rest of the site works the same.
+
+- The player's browser shares one screen or window, with its sound, at up to 720p. Only computers can do this: phone browsers cannot share a screen, so phones and consoles use YouTube or Twitch.
+- `server/air.ts` hands out passes that last five minutes. A player's pass can only send a screen, its sound and a microphone. A fan's pass can only watch. Neither carries a name.
+- Each match has one room. When both players are live, fans see both screens in it and pick whose sound they hear. The two players cannot open their own match.
+- The player's browser says "still here" every 20 seconds. After 75 seconds without it the stream leaves the Watch page. A stream also ends with the match, when the owner takes it down, and after two hours.
+- GhostPot records nothing.
+- Fans can write next to any match that is being shown (`server/chat.ts`). Everybody can read, and only accounts can write.
 
 ## Endpoints
 
@@ -70,6 +82,9 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 | `GET /api/play` | Everything the Play screen needs |
 | `POST /api/friendlies`, `GET` and `POST /api/friendlies/:invite` | Make, look at and accept an invite |
 | `POST /api/matches/:id/claim`, `/proof`, `/time`, `/stream`, `/quit` | Answer, send proof, change the time, go live, cancel |
+| `POST`, `PUT`, `DELETE /api/matches/:id/live` | Go live on GhostPot itself, say "still here", and stop |
+| `POST /api/matches/:id/seat` | A pass to watch a match that is live here |
+| `GET`, `POST`, `DELETE /api/matches/:id/chat` | Read, write and remove lines next to a match |
 | `POST /api/matches/:id/back` | Put coins behind one side |
 | `GET /api/watch`, `GET /api/ranks` | Live matches, and the leaderboard |
 | `GET /api/wallet`, `POST /api/wallet/topup` | Your coins, and more of them for free when you run out |

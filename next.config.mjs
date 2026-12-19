@@ -1,15 +1,17 @@
 // What the browser is told about every page. Scripts, styles, pictures and data only come from GhostPot itself, only YouTube and Twitch may play
 // inside our pages, and nobody may put ours inside theirs. Next's own start-up scripts are written into the page, so those are allowed.
 const DEV = process.env.NODE_ENV !== 'production';
+// live streams on GhostPot itself travel through LiveKit. Its addresses are only let in when it is switched on
+const AIR = process.env.LIVEKIT_URL ? ' https://*.livekit.cloud wss://*.livekit.cloud' : '';
 const rules = [
-  "default-src 'self'", `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self'", "font-src 'self'", `connect-src 'self'${DEV ? ' ws:' : ''}`,
+  "default-src 'self'", `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self'", "font-src 'self'", `connect-src 'self'${AIR}${DEV ? ' ws:' : ''}`,
   'frame-src https://www.youtube-nocookie.com https://player.twitch.tv', "frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'"
 ];
 const headers = [
   { key: 'x-content-type-options', value: 'nosniff' },
   { key: 'referrer-policy', value: 'strict-origin-when-cross-origin' },
   { key: 'strict-transport-security', value: 'max-age=63072000; includeSubDomains' },
-  { key: 'permissions-policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+  { key: 'permissions-policy', value: `camera=(), microphone=(${AIR ? 'self' : ''}), geolocation=(), payment=()` },
   { key: 'content-security-policy', value: rules.join('; ') }
 ];
 export default {

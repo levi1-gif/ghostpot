@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, travel, MOVE } from '../lib/motion';
 import { tall } from '../lib/art';
-import { FIGHTERS, SCENE_OF } from '../lib/data';
+import { FIGHTERS, GAMES, SCENE_OF } from '../lib/data';
 import { EYES, bodyArt, SKINS, ownLook, toCode, type Look } from '../lib/look';
 import { api, draft, me, next, said } from '../lib/me';
 import { LONGEST, NAME, ghostName, isGhostName, pageFor, tidy } from '../lib/names';
+import type { InviteView } from '../lib/views';
 import { Mask } from './Eyes';
 import Scene from './Scene';
 import Terms from './Terms';
@@ -14,7 +15,7 @@ type Mode = 'new' | 'back' | 'forgot';
 const TITLE: Record<Mode | 'in' | 'code', [string, string]> = { new: ['Put on', 'a mask'], back: ['Welcome', 'back'], forgot: ['New', 'password'], in: ['You are', 'in'], code: ['Save', 'this code'] };
 
 // Create an account, sign in, or try it as a guest. Choosing a mask puts it on the fighter's face.
-export default function Enter() {
+export default function Enter({ air }: { air: boolean }) {
   const el = useRef<HTMLElement>(null), terms = useRef<HTMLDialogElement>(null), who = me.use(), { name: scene, fx, alt } = SCENE_OF['/enter'];
   const [mode, setMode] = useState<Mode>('new'), [name, setName] = useState(''), [look, setLook] = useState<Look>({ ...ownLook(0), back: 7 }), [adult, setAdult] = useState(false), [agree, setAgree] = useState(false);
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [seen, setSeen] = useState(false), [code, setCode] = useState('');
@@ -22,6 +23,10 @@ export default function Enter() {
   const mask = look.mask, f = FIGHTERS[mask], eye = EYES[look.eye].c, skin = SKINS[look.skin].art, at = fresh ? 'code' : who && !leaving ? 'in' : mode, isNew = at === 'new';
   useEffect(() => { setName(ghostName()); const made = draft.get(); if (made) setLook(made); }, []);
   useEffect(() => { if (who) { setName(who.name); setLook(who.look); } }, [who?.id]);   // eslint-disable-line
+
+  // they came from a friend's invite link, so say who sent it before asking them for anything
+  const [asked, setAsked] = useState<InviteView | null>(null);
+  useEffect(() => { const code = /[?&]invite=([^&]+)/.exec(next.get() ?? '')?.[1]; if (code) api<InviteView>(`friendlies/${code}`).then(i => { if (i.open && !i.mine) setAsked(i); }, () => { /* the Join page says what is wrong with it */ }); }, []);
 
   // the mask drops in from above and locks on, like in the opening
   const first = useRef(true);
@@ -84,6 +89,7 @@ export default function Enter() {
           {!adding && <div className="acts"><a className={who.kind === 'guest' ? 'cut dark' : 'cut'} href="/play">Play a match</a>{who.kind !== 'guest' && <a className="cut dark" href="/join">See who is waiting</a>}<a className="plain" href={pageFor(who.name)}>Your player page</a><a className="plain" href="/characters">Change your ghost</a>{who.owner && <a className="plain" href="/owner">Owner&rsquo;s page</a>}<button className="plain" type="button" onClick={out}>{sure ? 'Sign out and lose this ghost' : 'Sign out'}</button></div>}
         </form> : <form className="sheet" onSubmit={e => { e.preventDefault(); submit(); }}>
           <div className="chips nums two" role="group" aria-label="New or returning"><label><input type="radio" name="new" checked={isNew} onChange={() => turn('new')} /><span>Create account</span></label><label><input type="radio" name="new" checked={!isNew} onChange={() => turn('back')} /><span>Sign in</span></label></div>
+          {asked && <p className="tell"><b>{asked.from.name}</b> wants to play you at {GAMES[asked.game].name}. {isNew ? 'Put on a mask and you go straight to the match. It is free.' : 'Sign in and you go straight to the match.'}</p>}
           {isNew && <>
             <label className="field"><span>Your ghost name</span><input value={name} onChange={e => setName(e.target.value)} maxLength={LONGEST} autoComplete="off" spellCheck={false} aria-describedby="never" /><button type="button" onClick={() => setName(ghostName())}>New name</button></label>
             <p id="never" className="tip">This is the name other people see. Never use your real one.</p>
@@ -103,7 +109,7 @@ export default function Enter() {
         </form>}
       </div>
       <dialog ref={terms} className="facing long" aria-label="Terms and conditions" onClick={e => e.target === terms.current && terms.current!.close()}>
-        <div className="sheet"><h2 tabIndex={-1}>Terms and conditions</h2><Terms /><div className="acts"><button className="cut" type="button" onClick={() => { setAgree(true); setWrong(''); terms.current!.close(); }}>I agree</button><button className="plain" type="button" onClick={() => terms.current!.close()}>Close</button></div></div>
+        <div className="sheet"><h2 tabIndex={-1}>Terms and conditions</h2><Terms air={air} /><div className="acts"><button className="cut" type="button" onClick={() => { setAgree(true); setWrong(''); terms.current!.close(); }}>I agree</button><button className="plain" type="button" onClick={() => terms.current!.close()}>Close</button></div></div>
       </dialog>
     </main>
   );

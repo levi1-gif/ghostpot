@@ -89,7 +89,7 @@ export default function Match() {
           <h3><span><i>Enter</i></span> <span><i>the cup</i></span></h3>
           <div className="foe l"><img {...tall('king-cut')} width={1024} height={1024} alt="The King, in a crown and a black and gold mask, holding up a coin" loading="lazy" /></div>
           <div className="foe r"><img {...tall('brawler-cut')} width={1024} height={1134} alt="The Brawler, with a steel fist and a cracked mask" loading="lazy" /></div>
-          <Note>Pick your game and drop {coins(ENTRY)} to take one of the {PLACES} places. When the cup starts, the draw decides who you meet.</Note>
+          <Note>Pick your game and pay {coins(ENTRY)} to take one of the {PLACES} places. Cups start every evening, and the draw decides who you play.</Note>
         </div>
         <div className="shot s-pot">
           <Scene name="pot" fx={0.66} alt="A giant burning pot standing on mountains above the clouds" words={<h3><span><i>Lock</i></span> <span><i>the pot</i></span></h3>}>

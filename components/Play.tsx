@@ -6,7 +6,7 @@ import { DAYS, ENTRY, FEE, GAMES, FIGHTERS, PLACES, PRIZE, PROOF_FROM, ROUNDS, S
 import { fromCode } from '../lib/look';
 import { api, clock, cups, hour, me, next, pick, placesIn, said as told, shown, startsAt, useCups, type Me } from '../lib/me';
 import type { MatchView, PlayView, Said } from '../lib/views';
-import { Field, GoLive, MyTag, Proof, Tag, WhenToPlay } from './Asks';
+import { Field, GoLive, MyTag, OnAir, Proof, Tag, WhenToPlay } from './Asks';
 import Ghost from './Ghost';
 import Jar from './Jar';
 import Purse from './Purse';
@@ -167,6 +167,7 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
 
       <div className="tray">
         {!now ? <div className="sheet row"><p>{lost || 'Finding your seat.'}</p></div> : <>
+        {step !== 'play' && <OnAir busy={busy} act={act} />}
         {step === 'set' && <form className="sheet set" onSubmit={e => { e.preventDefault(); if (broke) act(() => api('wallet/topup', {})); else enter(); }}>
           <fieldset><legend>Game</legend><div className="chips which">{GAMES.map((x, i) => <label key={x.name}><input type="radio" name="game" checked={game === i} onChange={() => { setGame(i); setTyped(null); }} /><span>{x.name}</span></label>)}</div></fieldset>
           <fieldset><legend>Who you play</legend><div className="chips nums"><label><input type="radio" name="who" checked={how === 'cup'} onChange={() => setHow('cup')} /><span>A cup</span></label><label><input type="radio" name="who" checked={friend} onChange={() => setHow('friend')} /><span>A friend</span></label><label><input type="radio" name="who" checked={how === 'practice'} onChange={() => setHow('practice')} /><span>Practice ghosts</span></label></div></fieldset>
@@ -202,7 +203,7 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
               : <><ol><li>Start recording your screen. Show the code <b className="code">{m.code}</b> first.</li><li>{m.tag ? <>Find <b className="code">{m.tag}</b> in {g.name}. Invite them, or look out for their invite.</> : `${theirName} has not given a ${g.name} name yet. It shows here as soon as they do.`}</li><li>Play, then come back here and say how it ended.</li></ol>
                 {m.by && <p className="tell">{wait ? `Your match starts ${/^\d/.test(hour(m.from!)) ? 'at ' : ''}${hour(m.from!)}. ` : ''}Both of you say how it ended before {hour(m.by)}. Whoever does not answer is out.</p>}
                 <MyTag game={g.name} value={who.tags[m.game] ?? ''} busy={busy} onSave={v => act(async () => { await api('me/tag', { game: m.game, tag: v }, 'PUT'); await me.refresh(); })} /></>}
-            <Field m={m} busy={busy} onAsk={w => act(() => api(`matches/${m.id}/time`, w))} /><GoLive m={m} guest={who.kind === 'guest'} busy={busy} onLink={l => act(() => api(`matches/${m.id}/stream`, { link: l }))} /></div>
+            <Field m={m} busy={busy} onAsk={w => act(() => api(`matches/${m.id}/time`, w))} /><GoLive m={m} guest={who.kind === 'guest'} busy={busy} here={now.air} act={act} onLink={l => act(() => api(`matches/${m.id}/stream`, { link: l }))} /></div>
           <div className="acts"><button className="cut" type="button" onClick={() => { setWrong(''); setFinished(turn(m)); }}>We have finished</button>
             {cup?.practice && round < ROUNDS.length - 2 && <button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`cups/${cup.id}/skip`, {}))}>Skip to the final</button>}
             {stop}
