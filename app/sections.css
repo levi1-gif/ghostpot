@@ -256,7 +256,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 
 /* end */
 .foot { background: #34325f; color: #fff; }
-.base { position: relative; z-index: 2; padding: 0 var(--pad) calc(var(--low) + 6px); overflow-x: clip; background: var(--red); color: var(--ink); }
+.base { container-type: inline-size; position: relative; z-index: 2; padding: 0 var(--pad) calc(var(--low) + 6px); overflow-x: clip; background: var(--red); color: var(--ink); }
 .town { position: relative; height: var(--screen); min-height: 560px; overflow: hidden; background: #34325f; }
 .town h2 { display: flex; flex-wrap: wrap; gap: 0 .2em; font-size: min(8.6vw, 15svh); }
 /* the words and the button sit together low on the left, over the dark water, far from the menu */
@@ -266,7 +266,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .hush.deep { background: #120e24; opacity: 0; }
 /* while the red card slides over it, the city stays where it is */
 .foot.pinned .base { margin-top: 70svh; }
-.name { position: relative; padding-top: .48em; font-size: 22.4vw; line-height: .8; word-spacing: 0; }
+.name { position: relative; padding-top: .48em; font-size: 25cqw; line-height: .8; word-spacing: 0; }
 .name .wordmark { z-index: 2; }
 .name .glass { stroke-width: 4; }
 .peekers { position: absolute; inset: .14em 0 0; }
@@ -347,7 +347,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .who b { font-size: 13vw; }
   .fighters.pinned .who { flex-direction: column; align-items: start; gap: 6px; }
   .who span { padding: 0; }
-  .name { padding-top: .86em; font-size: 20.8vw; }
+  .name { padding-top: .86em; }
   .peeker { width: .86em; }
   .peekers { inset: .2em 3% 0 -3%; }
   .small { margin-top: 28px; }
@@ -400,7 +400,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 @media (min-width: 600px) and (max-height: 719px) { .fighters.pinned .card figcaption { display: none; } }
 /* a wide, short window: the whole red card fits under the menu, masks and all */
 @media (min-width: 600px) and (min-height: 501px) and (max-height: 779px) {
-  .name { font-size: min(20.9vw, (100svh - 290px) / 1.14); }
+  .name { font-size: min(25cqw, (100svh - 290px) / 1.14); }
   .small { flex-wrap: nowrap; gap: 30px; margin-top: 26px; }
   .small ul { flex: none; gap: 0 18px; }
   .small p { max-width: 50ch; font-size: 14px; line-height: 1.4; }
@@ -458,7 +458,6 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .s-pot .words { top: calc(var(--top) + 4svh - var(--drop)); }
   .s-pot .mask { width: 7%; top: 10%; }
   .giver-l { left: 50%; }
-  .name { font-size: 19.6vw; }
   .note { width: 44vw; font-size: 18px; }
   .fighters.pinned .who { flex-direction: column; align-items: flex-start; gap: 2px; }
   .who b { font-size: 11vw; }

@@ -40,11 +40,13 @@ export type PlayView = { air: boolean; balance: number; cup: CupView | null; mat
 export type InviteView = { from: Face; game: number; title: string | null; mine: boolean; open: boolean; playAt: string | null };
 export type RankRow = { place: number; name: string; look: string; won: number; lost: number; waiting: boolean };
 export type RanksView = { top: RankRow[]; me: RankRow | null };
-// Everything anybody may see about one player. games: in the order of GAMES. place: on the leaderboard of all games, null before their first cup match.
-// matches: the last cup matches between two people. in: the cup they have a place in. gifts: can they be sent one, and all they have been sent. live: their match is on the Watch page right now
+export type Tally = { won: number; drawn: number; lost: number };
+// Everything anybody may see about one player. The numbers are every match they finished against people: in cups, with friends and in a team.
+// games: in the order of GAMES. others: games that are not on our list, by the name they typed. of: how many of each kind. place: on the leaderboard of all games, where only cup matches count, so null before the first one.
+// matches: the last ten. sizes: how many stood on their side and on the other, in a team match, and them carries the other team's name then. in: the cup they have a place in. gifts: can they be sent one, and all they have been sent. live: their match is on the Watch page right now
 export type PlayerView = {
-  name: string; look: string; guest: boolean; since: string; links: Link[]; won: number; lost: number; place: number | null; cups: { game: number; at: string }[];
-  games: { won: number; lost: number }[]; matches: { won: boolean; game: number; round: number; at: string; them: Face }[]; in: { game: number; day: number } | null; live: boolean; gifts: { open: boolean; got: number };
+  name: string; look: string; guest: boolean; since: string; links: Link[]; won: number; drawn: number; lost: number; of: { cup: number; friend: number; team: number }; place: number | null; cups: { game: number; at: string }[];
+  games: Tally[]; others: (Tally & { title: string })[]; matches: { end: 'won' | 'drawn' | 'lost'; game: number; title: string | null; round: number; kind: 'cup' | 'friend' | 'team'; sizes: [number, number] | null; at: string; them: Face }[]; in: { game: number; day: number } | null; live: boolean; gifts: { open: boolean; got: number };
 };
 // gifts: gift coins to send, and the ones people sent you. null while gifts are shut. test: they are test coins
 export type GiftPurse = { send: number; earned: number; test: boolean };

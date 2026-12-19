@@ -1,6 +1,6 @@
 import type { Link } from '../lib/links.ts';
 import { HERE, unkeep } from '../lib/stream.ts';
-import type { CupView, Face, InviteView, MatchView, OwnerView, PlayView, PlayerView, RankRow, RanksView, WaitingRow, WalletView, WatchView } from '../lib/views.ts';
+import type { CupView, Face, InviteView, MatchView, OwnerView, PlayView, PlayerView, RankRow, RanksView, Tally, WaitingRow, WalletView, WatchView } from '../lib/views.ts';
 import { ENTRY, GAMES, prizeOf } from '../lib/data.ts';
 import { answeredAfter, canAir, shown } from './air.ts';
 import { DAY, HOUR, SECOND, now } from './clock.ts';
@@ -103,21 +103,31 @@ export async function ranks(q: Q, game: number, me: Who | null): Promise<RanksVi
 }
 
 // One player's page. Practice ghosts and closed accounts have none. Nothing here says who somebody is, except the links they added themselves.
+// Every match one player ($1) finished against people. In a cup: the ones the leaderboard counts, see decide in cups.ts. With friends and in a team: the ones both sides answered the same.
+// foe is who stood across from them, or the other captain in a team match, and team is that captain's team.
+const PLAYED = `select m.id, m.game, m.title, m.round, m.decided_at, m.side, case when m.cup_id is not null then 'cup' when m.team_a is not null then 'team' else 'friend' end as kind,
+    case when m.winner is null then 'drawn' when m.winner = case m.side when 'a' then m.a else m.b end then 'won' else 'lost' end as ended, case m.side when 'a' then m.b else m.a end as foe, case m.side when 'a' then m.team_b else m.team_a end as team
+  from (select n.*, case when n.a = $1 then 'a' when n.b = $1 then 'b' else (select side from lineups where match_id = n.id and player_id = $1) end as side from matches n where n.status = 'decided' and (n.a = $1 or n.b = $1 or n.id in (select match_id from lineups where player_id = $1))) m
+  left join cups c on c.id = m.cup_id join players pa on pa.id = m.a join players pb on pb.id = m.b
+  where pa.kind <> 'practice' and pb.kind <> 'practice' and case when m.cup_id is null then m.how in ('agreed', 'draw') else not c.practice and m.winner is not null and m.how not in ('practice', 'walkover', 'coin') and (m.said_a is not null or m.said_b is not null) end`;
+
 export async function playerPage(q: Q, name: string): Promise<PlayerView | null> {
   const [p] = await q<{ id: string; name: string; look: string; kind: Who['kind']; created_at: Date }>("select id, name, look, kind, created_at from players where lower(name) = lower($1) and closed_at is null and kind <> 'practice'", [name]);
   if (!p) return null;
-  const rec = await q<{ game: number; won: number; lost: number }>('select game, won, lost from records where player_id = $1', [p.id]), games = GAMES.map((_, i) => { const r = rec.find(x => x.game === i); return { won: r?.won ?? 0, lost: r?.lost ?? 0 }; });
+  const sums = await q<{ kind: 'cup' | 'friend' | 'team'; game: number; title: string | null; won: number; drawn: number; lost: number }>(
+    `select kind, game, min(title) as title, count(*) filter (where ended = 'won')::int as won, count(*) filter (where ended = 'drawn')::int as drawn, count(*) filter (where ended = 'lost')::int as lost from (${PLAYED}) x group by kind, game, lower(title)`, [p.id]);
+  const add = (rows: Tally[]): Tally => rows.reduce<Tally>((n, r) => ({ won: n.won + r.won, drawn: n.drawn + r.drawn, lost: n.lost + r.lost }), { won: 0, drawn: 0, lost: 0 }), count = (t: Tally) => t.won + t.drawn + t.lost, of = (k: string) => count(add(sums.filter(s => s.kind === k)));
+  const typed = sums.filter(s => s.game >= GAMES.length && s.title), others = [...new Set(typed.map(s => s.title!.toLowerCase()))].map(n => { const same = typed.filter(s => s.title!.toLowerCase() === n); return { title: same[0].title!, ...add(same) }; }).sort((a, b) => count(b) - count(a));
   const board = await ranks(q, -1, { ...p, owner: false }), cups = await q<{ game: number; won_at: Date }>('select game, won_at from cups where winner = $1 and not practice order by won_at desc', [p.id]);
-  // the same matches the record counts, see decide in cups.ts. One against somebody whose account has been closed is left out
-  const matches = await q(`select m.winner = $1 as won, m.game, m.round, m.decided_at, o.name, o.look from matches m join cups c on c.id = m.cup_id join players o on o.id = case when m.a = $1 then m.b else m.a end
-    where (m.a = $1 or m.b = $1) and not c.practice and m.status = 'decided' and m.winner is not null and m.how not in ('practice', 'walkover', 'coin') and (m.said_a is not null or m.said_b is not null) and o.kind <> 'practice' and o.closed_at is null
-    order by m.decided_at desc, m.round desc limit 8`, [p.id]);
+  // a match against somebody whose account has been closed still counts above, but is left out of the list
+  const matches = await q(`select x.*, coalesce(t.name, o.name) as name, o.look, case when x.team is not null then (select array[count(*) filter (where side = x.side)::int, count(*) filter (where side <> x.side)::int] from lineups where match_id = x.id) end as sizes
+    from (${PLAYED}) x join players o on o.id = x.foe left join teams t on t.id = x.team where o.closed_at is null order by x.decided_at desc, x.round desc limit 10`, [p.id]);
   const [seat] = await q<{ game: number; day: number }>("select c.game, c.day from seats s join cups c on c.id = s.cup_id where s.player_id = $1 and c.status = 'open'", [p.id]);
   const [live] = await q(`select 1 from matches m where m.status = 'ready' and ((m.a = $1 and ${shown('a', 2)} is not null) or (m.b = $1 and ${shown('b', 2)} is not null)) limit 1`, [p.id, answeredAfter()]);
   return {
-    name: p.name, look: p.look, guest: p.kind === 'guest', since: p.created_at.toISOString(), links: await linksOf(q, p.id), won: games.reduce((n, g) => n + g.won, 0), lost: games.reduce((n, g) => n + g.lost, 0), place: board.me?.place ?? null,
-    cups: cups.map(c => ({ game: c.game, at: c.won_at.toISOString() })), games, in: seat ?? null, live: !!live, gifts: { open: giftsOpen() && p.kind === 'account', got: (await q<{ n: number }>('select coalesce(sum(coins), 0)::int as n from gifts where receiver = $1', [p.id]))[0].n },
-    matches: matches.map(m => ({ won: m.won, game: m.game, round: m.round, at: m.decided_at.toISOString(), them: { name: m.name, look: m.look, practice: false } }))
+    name: p.name, look: p.look, guest: p.kind === 'guest', since: p.created_at.toISOString(), links: await linksOf(q, p.id), ...add(sums), of: { cup: of('cup'), friend: of('friend'), team: of('team') }, place: board.me?.place ?? null,
+    cups: cups.map(c => ({ game: c.game, at: c.won_at.toISOString() })), games: GAMES.map((_, i) => add(sums.filter(s => s.game === i))), others, in: seat ?? null, live: !!live, gifts: { open: giftsOpen() && p.kind === 'account', got: (await q<{ n: number }>('select coalesce(sum(coins), 0)::int as n from gifts where receiver = $1', [p.id]))[0].n },
+    matches: matches.map(m => ({ end: m.ended, game: m.game, title: m.title, round: m.round, kind: m.kind, sizes: m.sizes, at: m.decided_at.toISOString(), them: { name: m.name, look: m.look, practice: false } }))
   };
 }
 

@@ -87,8 +87,8 @@ section > header p { max-width: 34ch; }
 .you:hover .mask { transform: scale(1.12) rotate(-5deg); }
 .bar .you b { position: absolute; left: calc(100% + 8px); padding: 7px 12px 8px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 650; line-height: 1.2; white-space: nowrap; opacity: 0; transform: translateX(-8px); transition: opacity .2s, transform .3s var(--out); pointer-events: none; }
 .bar .you:is(:hover, :focus-visible) b { opacity: 1; transform: none; }
-.bar:is(.past, .away) .home { pointer-events: none; }
-.bar:is(.past, .away) .home > * { opacity: 0; }
+.bar:is(.past, .away, .under) .home { pointer-events: none; }
+.bar:is(.past, .away, .under) .home > * { opacity: 0; }
 .menu { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: calc(var(--top) + 3dvh) var(--pad) calc(var(--edge) + 10px); overflow: auto; background: #a58bd0; color: var(--ink); }
 .menu[open] { display: grid; grid-template: 1fr auto / minmax(0, 1fr) auto; align-items: center; }
 .names li { position: relative; overflow: hidden; }

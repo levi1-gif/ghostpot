@@ -6,6 +6,7 @@ import { FIGHTERS, PAGES } from '../lib/data';
 import { DECK } from '../lib/deck';
 import { BACKS, EYES } from '../lib/look';
 import { me } from '../lib/me';
+import { pageFor } from '../lib/names';
 import { Mask, Wordmark } from './Eyes';
 import Portrait from './Portrait';
 
@@ -47,6 +48,11 @@ export default function Frame() {
       el.classList.toggle('on-dark', r * 0.3 + g * 0.6 + u * 0.1 > 140);
       el.classList.toggle('past', !home && y > 40);
       el.classList.toggle('clear', !!hit?.closest('.fighters .stage'));
+      // on the landing page the name steps aside while words slide under it
+      if (home) {
+        const n = el.querySelector('.home')!.getBoundingClientRect();
+        el.classList.toggle('under', [0.2, 0.8].some(x => [0.4, 1.05].some(v => document.elementsFromPoint(n.left + n.width * x, n.top + n.height * v).some(e => !el.contains(e) && !e.closest('#loader, .menu') && e.closest('h2, h3, p, .name')))));
+      }
       if (home || y < 40 || y < was - 6) el.classList.remove('off'); else if (y > was + 6) el.classList.add('off');
       was = y;
     };
@@ -64,7 +70,7 @@ export default function Frame() {
   const here = (h: string) => (path === h ? 'page' as const : undefined);
   const up = (e: React.MouseEvent) => { if (home) { e.preventDefault(); menu.current?.close(); top(); } };
   const lines = <><i className="ln h t" /><i className="ln h r" /><i className="ln h b" /><i className="ln v s" /><i className="ln v l" /><i className="ln v e" /><i className="ln x" /></>;
-  const you = who !== undefined && <a className="you" href="/enter" aria-label={who ? `You are ${who.name}` : 'Sign in'}><Mask finish={who ? FIGHTERS[who.look.mask].mask : 'bone'} eye={who ? EYES[who.look.eye].c : '#ff3048'} /><b>{who ? who.name : 'Sign in'}</b></a>;
+  const you = who !== undefined && <a className="you" href={who ? pageFor(who.name) : '/enter'} aria-label={who ? `Your profile, ${who.name}` : 'Sign in'}><Mask finish={who ? FIGHTERS[who.look.mask].mask : 'bone'} eye={who ? EYES[who.look.eye].c : '#ff3048'} /><b>{who ? who.name : 'Sign in'}</b></a>;
 
   return (
     <>

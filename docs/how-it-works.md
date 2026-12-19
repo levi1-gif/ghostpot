@@ -63,7 +63,7 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 - Every request that changes something must come from the site itself, and nobody can send too many at once.
 - No other site can put a GhostPot page inside its own. The browser is told to load scripts, styles and data only from GhostPot, and to let only YouTube and Twitch play inside a page. When live streaming is switched on, LiveKit's addresses are let in too.
 - What people write next to a match is deleted after a week. Links are refused, and the two players and the owner can remove any line.
-- Guests can do everything except stream and add links to their player page. They can keep their ghost later by adding an email and a password.
+- Guests can do everything except stream and add links to their profile. They can keep their ghost later by adding an email and a password.
 
 ## Live streams
 
@@ -103,4 +103,4 @@ A player can paste a YouTube or Twitch link, or go live on GhostPot itself. The 
 | `POST /api/owner/claim` | Become the owner with the key, once |
 | `GET /api/owner` and the calls under it | Owner only |
 
-Every player also has a page at `/player/Their-Name`. It is drawn on the server from `playerPage` in `server/views.ts`, and holds only their ghost, their record, their last cup matches, the cup they are waiting in and the links they added themselves. Practice ghosts and closed accounts have no page. Links are kept as a name on one of the four sites and the address is built in `lib/links.ts`, so nobody can put any other address on the site.
+Every player also has a page at `/player/Their-Name`. It is drawn on the server from `playerPage` in `server/views.ts`, and holds only their ghost, how many matches they played, won, drew and lost in each game, their last ten, the cup they are waiting in and the links they added themselves. Practice ghosts and closed accounts have no page. Links are kept as a name on one of the four sites and the address is built in `lib/links.ts`, so nobody can put any other address on the site.

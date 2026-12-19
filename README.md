@@ -39,7 +39,7 @@ To put it online, follow [docs/going-online.md](docs/going-online.md).
 - **Any other game.** Pick "Other game" and write its name. Friends and teams can play it and stream it.
 - **Pick when to play.** Either player can ask for another time, and it changes once the other agrees.
 - **Stream and watch.** On a computer, players go live on GhostPot itself by sharing their screen. From a phone or console they paste a YouTube or Twitch link. Either way the match plays on the Watch page, side by side if both players are live here, with a chat next to it.
-- **Player pages** with your record and, if you want to be known, your own links.
+- **Profiles** with how many matches you played, won, drew and lost, which games they were, your last ten and, if you want to be known, your own links.
 - **Gifts (not open yet).** Viewers will buy gift coins, send them to a player, and the player can turn them into money. They never mix with the free cup coins. It needs a payment company first, so on the live site it is switched off.
 - **Make your ghost.** 86,240 characters from painted parts, kept on your account.
 - **Leaderboard** for each game. Only cup matches between two people count.
@@ -54,7 +54,7 @@ Next.js 16, React 19, TypeScript and GSAP, with Postgres behind it. Live video g
 | `components` | Each screen and its animation |
 | `server` | The rules: cups, matches, coins, players |
 | `lib` | What the pages and the server share |
-| `tests` | 40 tests that play whole cups against a real database, and one that keeps page styles apart |
+| `tests` | 41 tests that play whole cups against a real database, and one that keeps page styles apart |
 
 The parts I would point to first are in [docs/how-it-works.md](docs/how-it-works.md): a coin record that cannot be edited, what happens when forty people rush for three places, and how a cup moves on with no background worker.
 

@@ -327,8 +327,8 @@ test('a player page: the ghost, the record, and nothing about who it is', async 
   assert.equal(await playerPage(d.q, 'Nobody At All'), null); const [bot] = await d.q<{ name: string }>("select name from players where kind = 'practice' limit 1"); assert.equal(await playerPage(d.q, bot.name), null, 'practice ghosts have no page');
   const open = await cup(4, 1); await d.tx(q => enter(q, open, me.id)); assert.deepEqual((await page()).in, { game: 4, day: 1 }); await d.tx(q => leave(q, open, me.id));
   const id = await group(4, 1, [me, b]); await playOut(id, me.id); const after = await page(), theirs = await page(b.name);
-  assert.deepEqual([after.won, after.lost, after.games[4].won, after.cups.length, after.cups[0].game, after.in], [1, 0, 1, 1, 4, null]); assert.ok(after.place! >= 1); assert.deepEqual([after.matches.length, after.matches[0].won, after.matches[0].them.name], [1, true, b.name]);
-  assert.deepEqual([theirs.won, theirs.lost, theirs.guest, theirs.cups.length, theirs.matches[0].won], [0, 1, true, 0, false]);
+  assert.deepEqual([after.won, after.lost, after.games[4].won, after.cups.length, after.cups[0].game, after.in], [1, 0, 1, 1, 4, null]); assert.ok(after.place! >= 1); assert.deepEqual([after.matches.length, after.matches[0].end, after.matches[0].kind, after.matches[0].them.name], [1, 'won', 'cup', b.name]); assert.deepEqual(after.of, { cup: 1, friend: 0, team: 0 });
+  assert.deepEqual([theirs.won, theirs.lost, theirs.guest, theirs.cups.length, theirs.matches[0].end], [0, 1, true, 0, 'lost']);
   await solo(0, c); await win(c); assert.deepEqual((await page(c.name)).matches, [], 'practice is not on it');
   const all = JSON.stringify([after, theirs]).toLowerCase(); for (const secret of [f.email, f.password, me.id, b.id, TAG]) assert.ok(!all.includes(secret.toLowerCase()), 'never on the page');
 });
@@ -443,7 +443,8 @@ test('any other game: friends type its name', async () => {
   for (const bad of ['', 'x', undefined, 'play.com', 'fuck this', '<b>Chess</b>', 'a'.repeat(40)]) await assert.rejects(ask(bad), no('game'));
   const { invite } = await ask('  Chess   .com '.replace(' .com', '')); assert.equal((await inviteOf(d.q, invite, b)).title, 'Chess'); await assert.rejects(d.tx(q => accept(q, invite, a.id, true)), no('practice'));
   await d.tx(q => accept(q, invite, b.id, false)); const m = (await playOf(d, b)).match!; assert.deepEqual([m.game, m.title], [OTHER, 'Chess']); assert.equal(gameName(m.game, m.title), 'Chess');
-  await answer(m.id, a.id, 'won'); await answer(m.id, b.id, 'lost'); assert.equal((await playOf(d, a)).last!.end, 'won'); assert.equal((await playerPage(d.q, a.name))!.won, 0, 'only cups count');
+  await answer(m.id, a.id, 'won'); await answer(m.id, b.id, 'lost'); assert.equal((await playOf(d, a)).last!.end, 'won'); assert.equal((await ranks(d.q, -1, a)).me, null, 'only cups count for the leaderboard');
+  const mine = (await playerPage(d.q, a.name))!; assert.deepEqual([mine.won, mine.drawn, mine.lost, mine.place, mine.others], [1, 0, 0, null, [{ title: 'Chess', won: 1, drawn: 0, lost: 0 }]]); assert.deepEqual([mine.matches[0].title, mine.matches[0].kind, mine.matches[0].end], ['Chess', 'friend', 'won']);
   const { invite: two } = await ask('ignored', 2); assert.equal((await inviteOf(d.q, two, b)).title, null);
 });
 
@@ -474,6 +475,18 @@ test('teams: 1v2 from a link, and the captains answer', async () => {
   await goLive(d.tx, m.id, b, 'https://www.twitch.tv/somebody'); const show = (await watch(d, null)).shows.find(s => s.match === m.id)!; assert.deepEqual([show.teams, show.a.name, show.b.name], [[2, 1], 'Two Of Us', 'Lone Wolf']); assert.ok(!JSON.stringify(show).includes(b.name));
   await say(d.q, m.id, mate, 'we are live'); assert.equal((await linesOf(d.q, m.id, null)).lines[0].side, 'a'); const viewer = await account(); await d.tx(q => testCoins(q, viewer.id)); await d.tx(q => giftSide(q, m.id, viewer, 'a', 50)); assert.equal(await balance(d.q, earned(b.id)), 50, 'a gift to a team goes to its captain'); await assert.rejects(d.tx(q => giftSide(q, m.id, mate, 'b', 50)), no('playing'));
   await answer(m.id, a.id, 'lost'); await answer(m.id, b.id, 'won'); const end = (await playOf(d, mate)).last!; assert.equal(end.end, 'won'); assert.equal(end.teams!.theirs.mates[0].tag, null, 'in-game names are gone when it is over'); assert.equal((await playOf(d, a)).last!.end, 'lost'); const t = await teamOf(b); assert.deepEqual([t.won, t.lost], [1, 0]);
+});
+
+test('a profile counts every match two sides agreed on, and the games they were', async () => {
+  const me = await account(), b = await account(), page = async (n = me.name) => (await playerPage(d.q, n))!;
+  const friend = async (game: number, mine: string, theirs: string, title?: string) => { const { invite } = await d.tx(q => call(q, me.id, game, undefined, TAG, title)); await d.tx(q => accept(q, invite, b.id, false)); const m = (await playOf(d, me)).match!; await answer(m.id, me.id, mine); await answer(m.id, b.id, theirs); jump(MINUTE); };
+  await friend(0, 'draw', 'draw'); await friend(0, 'won', 'lost'); await friend(2, 'lost', 'won'); await friend(1, 'won', 'won'); await friend(OTHER, 'won', 'lost', 'Chess'); await friend(OTHER, 'draw', 'draw', 'CHESS');
+  const v = await page(); assert.deepEqual([v.won, v.drawn, v.lost], [2, 2, 1], 'the one they disagreed on is nobody\'s'); assert.deepEqual(v.games[0], { won: 1, drawn: 1, lost: 0 }); assert.deepEqual(v.games[1], { won: 0, drawn: 0, lost: 0 });
+  assert.equal(v.others.length, 1); assert.deepEqual([v.others[0].title.toLowerCase(), v.others[0].won, v.others[0].drawn], ['chess', 1, 1]); assert.deepEqual(v.of, { cup: 0, friend: 5, team: 0 }); assert.equal(v.place, null);
+  assert.deepEqual(v.matches.map(m => m.end), ['drawn', 'won', 'lost', 'won', 'drawn']); const t = await page(b.name); assert.deepEqual([t.won, t.drawn, t.lost], [1, 2, 2]);
+  const us = await team('Profile Pair', 2), them = await team('Profile Solo', 1), dare = (await teamOf(them[0])).dare!; await d.tx(q => setAgainst(q, them[0].id, 2)); await d.tx(q => goIn(q, dare, us[0], '')); const m = (await playOf(d, us[0])).match!;
+  await answer(m.id, us[0].id, 'won'); await answer(m.id, them[0].id, 'lost'); const mate = await page(us[1].name), solo = await page(them[0].name);
+  assert.deepEqual([mate.won, mate.of.team, mate.matches[0].kind, mate.matches[0].sizes, mate.matches[0].them.name], [1, 1, 'team', [2, 1], 'Profile Solo'], 'a win is for the whole team'); assert.deepEqual([solo.lost, solo.matches[0].sizes, solo.matches[0].them.name], [1, [1, 2], 'Profile Pair']);
 });
 
 test('teams: looking for each other, 2v2 and 4v4', async () => {

@@ -83,7 +83,7 @@ export default function Hero() {
         </div></div>
         <div className="about"><Lines v={[56]} h={[0, 100]} />
           <h2>Everyone sees the mask. Players never see your email.</h2>
-          <p>You play as a ghost. People see your ghost name, your mask and your record. Want to be known? Add your own links to your player page. Anyone with more than one account will be banned, and anyone who tries to cheat will be suspended for a period of time.</p>
+          <p>You play as a ghost. People see your ghost name, your mask and your record. Want to be known? Add your own links to your profile. Anyone with more than one account will be banned, and anyone who tries to cheat will be suspended for a period of time.</p>
         </div>
       </div></div>
     </section>
