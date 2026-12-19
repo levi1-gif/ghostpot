@@ -14,7 +14,8 @@ import Portrait from './Portrait';
 // through. The menu opens the pages as a list of big names. This also runs the wandering eyes and the blinking.
 export default function Frame() {
   const path = usePathname(), home = path === '/', bar = useRef<HTMLElement>(null), menu = useRef<HTMLDialogElement>(null), who = me.use();
-  const now = Math.max(PAGES.findIndex(p => p.href === path), 0), [at, setAt] = useState<number | null>(null);   // the page being pointed at, null while the menu is shut
+  const mine = who ? pageFor(who.name) : '/profile', hrefOf = (h: string) => (h === '/profile' ? mine : h), guide = (i: number) => (PAGES[i].href === '/profile' && who ? who.look : DECK[i]);
+  const now = Math.max(PAGES.findIndex(p => hrefOf(p.href) === path), 0), [at, setAt] = useState<number | null>(null);   // the page being pointed at, null while the menu is shut
 
   useGSAP(() => {
     const root = document.documentElement;
@@ -46,7 +47,7 @@ export default function Frame() {
       const hit = document.elementsFromPoint(b.left + b.width / 2, Math.max(b.top, 8) + b.height / 2).find(e => !el.contains(e) && !e.closest('#loader, .menu'));
       const [r, g, u] = hit ? getComputedStyle(hit).color.match(/[\d.]+/g)!.map(Number) : [0, 0, 0];
       el.classList.toggle('on-dark', r * 0.3 + g * 0.6 + u * 0.1 > 140);
-      el.classList.toggle('past', !home && y > 40);
+      el.classList.toggle('past', !home && y > 40); el.classList.toggle('down', y > 40);
       el.classList.toggle('clear', !!hit?.closest('.fighters .stage'));
       // on the landing page the name steps aside while words slide under it
       if (home) {
@@ -70,7 +71,8 @@ export default function Frame() {
   const here = (h: string) => (path === h ? 'page' as const : undefined);
   const up = (e: React.MouseEvent) => { if (home) { e.preventDefault(); menu.current?.close(); top(); } };
   const lines = <><i className="ln h t" /><i className="ln h r" /><i className="ln h b" /><i className="ln v s" /><i className="ln v l" /><i className="ln v e" /><i className="ln x" /></>;
-  const you = who !== undefined && <a className="you" href={who ? pageFor(who.name) : '/enter'} aria-label={who ? `Your profile, ${who.name}` : 'Sign in'}><Mask finish={who ? FIGHTERS[who.look.mask].mask : 'bone'} eye={who ? EYES[who.look.eye].c : '#ff3048'} /><b>{who ? who.name : 'Sign in'}</b></a>;
+  // you, next to Play on every page, so your profile is always one press away
+  const you = <a className="you" href={mine} aria-current={who && path === mine ? 'page' : undefined} aria-label={who ? `Your profile, ${who.name}` : 'Your profile. Sign in first'}><Mask finish={who ? FIGHTERS[who.look.mask].mask : 'bone'} eye={who ? EYES[who.look.eye].c : '#ff3048'} /><b>Profile</b></a>;
 
   return (
     <>
@@ -78,19 +80,20 @@ export default function Frame() {
         {lines}
         <button type="button" className="more" aria-label="Menu" onClick={show}><i /><i /><i /></button>
         <a className="home" href="/" onClick={up}><Wordmark /></a>
-        <a className="go" href="/play" aria-current={here('/play')}>Play</a>
         {you}
+        <a className="go" href="/play" aria-current={here('/play')}>Play</a>
       </header>
       <dialog ref={menu} className="menu" aria-label="Menu" onClose={() => setAt(null)}>
         <div className="bar">
           {lines}
           <button type="button" className="more shut" aria-label="Close" onClick={() => menu.current?.close()}><i /><i /><i /></button>
           <a className="home" href="/" onClick={up}><Wordmark /></a>
+          {you}
           <a className="go" href="/play" aria-current={here('/play')}>Play</a>
         </div>
-        <nav aria-label="Main"><ul className="names">{PAGES.map((p, i) => <li key={p.href}><i className="ln h" /><a href={p.href} aria-current={here(p.href)} onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={e => { if (p.href === path) { e.preventDefault(); menu.current?.close(); if (home) top(); } }}>{p.name}</a></li>)}</ul></nav>
-        {at !== null && <div className="guide" aria-hidden="true"><div className="face" key={at} style={{ background: BACKS[DECK[at].back].css }}><Portrait look={DECK[at]} /></div></div>}
-        {you}
+        <nav aria-label="Main"><ul className="names">{PAGES.map((p, i) => <li key={p.href}><i className="ln h" /><a href={hrefOf(p.href)} aria-current={here(hrefOf(p.href))} onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={e => { if (hrefOf(p.href) === path) { e.preventDefault(); menu.current?.close(); if (home) top(); } }}>{p.name}</a></li>)}</ul></nav>
+        {at !== null && <div className="guide" aria-hidden="true"><div className="face" key={at} style={{ background: BACKS[guide(at).back].css }}><Portrait look={guide(at)} /></div></div>}
+        <a className="me" href="/enter">{who ? <>Signed in as <b>{who.name}</b></> : <b>Sign in or make an account</b>}</a>
       </dialog>
     </>
   );

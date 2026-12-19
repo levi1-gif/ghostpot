@@ -81,12 +81,14 @@ section > header p { max-width: 34ch; }
 .bar .home > * { transition: opacity .25s; }
 .bar .go { padding: 0 30px 0 36px; background: var(--red); color: var(--ink); font-size: 23px; font-weight: 900; font-stretch: 62%; text-transform: uppercase; clip-path: polygon(0 0, 100% 0, 100% 100%, 15px 100%, 0 calc(100% - 15px)); transition: background .2s; }
 .bar .go:hover { background: #fff; }
-/* you, at the foot of the narrow column. The name comes out when you point at it */
-.bar .you { position: absolute; left: 0; bottom: 0; justify-content: center; width: var(--side); height: 64px; }
-.you .mask { width: 24px; flex: none; transition: transform .3s var(--out); }
+/* you, next to Play */
+.bar .you { gap: 9px; padding: 0 22px 0 14px; font-size: 16px; font-weight: 700; }
+.bar .you b { font-weight: 700; }
+/* once words can slide under it, it stands on paper like Play does */
+.bar.down .you { background: #fff; color: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 100%, 13px 100%, 0 calc(100% - 13px)); }
+.bar .you:hover b, .bar .you[aria-current] b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.you .mask { width: 25px; flex: none; transition: transform .3s var(--out); }
 .you:hover .mask { transform: scale(1.12) rotate(-5deg); }
-.bar .you b { position: absolute; left: calc(100% + 8px); padding: 7px 12px 8px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 650; line-height: 1.2; white-space: nowrap; opacity: 0; transform: translateX(-8px); transition: opacity .2s, transform .3s var(--out); pointer-events: none; }
-.bar .you:is(:hover, :focus-visible) b { opacity: 1; transform: none; }
 .bar:is(.past, .away, .under) .home { pointer-events: none; }
 .bar:is(.past, .away, .under) .home > * { opacity: 0; }
 .menu { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; padding: calc(var(--top) + 3dvh) var(--pad) calc(var(--edge) + 10px); overflow: auto; background: #a58bd0; color: var(--ink); }
@@ -94,15 +96,15 @@ section > header p { max-width: 34ch; }
 .names li { position: relative; overflow: hidden; }
 .names .ln { bottom: 0; }
 .names li:first-child { border-top: 1px solid #0e0b1133; }
-.names a { display: block; margin-left: -.12em; padding: .2em .12em .14em; font-size: min(13vw, 8.6dvh); line-height: .84; transition: opacity .2s; }
+.names a { display: block; margin-left: -.12em; padding: .2em .12em .14em; font-size: min(13vw, 7.5dvh); line-height: .84; transition: opacity .2s; }
 .names:hover a:not(:hover, [aria-current]) { opacity: .45; }
 .names a[aria-current]::after { content: ''; display: inline-block; width: .34em; height: .34em; margin-left: .3em; background: var(--red); clip-path: polygon(0 0, 70% 0, 100% 30%, 100% 100%, 30% 100%, 0 70%); vertical-align: .16em; }
 /* the ghost that stands next to the names, a different one for each page */
 .guide { grid-area: 1 / 2 / -1; width: min(30vw, 52dvh); margin: 0 2vw 0 6vw; rotate: 3deg; }
 .guide .face { position: relative; aspect-ratio: 4 / 5; overflow: hidden; animation: turn .45s var(--out); }
 @keyframes turn { from { transform: translateY(26px) rotate(-5deg); opacity: 0; } }
-.menu > .you { justify-self: start; display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: 18px; font-weight: 600; }
-.menu > .you b { font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
+.menu > .me { justify-self: start; display: flex; align-items: center; gap: .3em; min-height: 48px; font-size: 18px; font-weight: 600; }
+.menu > .me b { font-weight: 600; text-decoration: underline; text-underline-offset: 5px; }
 
 /* loader: one small mask in the dark */
 #loader { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: var(--ink); color: #fff; cursor: pointer; animation: giveup .01s 12s forwards; }
@@ -164,6 +166,8 @@ h1 { font-size: min(5.2vw, 9.6svh); }
 @keyframes rise { from { transform: translateY(40%); opacity: 0; } }
 @keyframes giveup { to { visibility: hidden; } }
 
+/* the smallest phones: the word alone */
+@media (max-width: 349px) { .bar .you { padding: 0 10px !important; } .bar .you .mask { display: none; } }
 /* no room for a ghost next to the names */
 @media (max-width: 699px) { .guide { display: none; } .menu[open] { grid-template: 1fr auto / 1fr; } }
 /* phones and tablets held upright */
@@ -171,8 +175,10 @@ h1 { font-size: min(5.2vw, 9.6svh); }
   :root { --fold: 22px; --edge: 10px; --row: 46px; --side: 48px; --low: 26px; --low-at: 26px; --pad: 24px; }
   body { font-size: 16px; }
   .lines { left: var(--edge); }
-  .ln.l, .bar .you { display: none; }
+  .ln.l { display: none; }
   .bar .home { padding: 0 4px; font-size: 22px; }
+  .bar .you { gap: 6px; padding: 0 12px 0 6px; font-size: 14.5px; }
+  .bar .you .mask { width: 21px; }
   .bar .go { padding: 0 22px 0 28px; font-size: 21px; }
   /* away from the top there are words under here, so the lines and the name step aside and the menu button stands on paper */
   .bar.past > .ln { opacity: 0; }
@@ -218,7 +224,8 @@ h1 { font-size: min(5.2vw, 9.6svh); }
 @media (max-height: 500px) and (min-width: 480px) {
   :root { --fold: 18px; --edge: max(6px, env(safe-area-inset-left)); --row: 36px; --side: 46px; --low: 14px; --low-at: 14px; --pad: calc(var(--edge) + 66px); --top: 42px; }
   .bar { top: 6px; bottom: 6px; }
-  .bar .you { height: 46px; }
+  .bar .you { gap: 7px; padding: 0 16px 0 10px; font-size: 14px; }
+  .bar .you .mask { width: 20px; }
   .opening > .lines { inset-block: -12px -8px; }
   .lede > .ln { top: -12px; bottom: -8px; }
   body { font-size: 15px; }
@@ -233,7 +240,7 @@ h1 { font-size: min(5.2vw, 9.6svh); }
   .about { gap: 10px; }
   .about h2 { font-size: 9svh; }
   .about p { font-size: 14px; line-height: 1.4; }
-  .names a { font-size: 9.6dvh; }
+  .names a { font-size: 7.4dvh; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #loader { display: none; } }
 /* On a phone the browser's bars shrink away as you scroll. Each scene on the landing page is as tall as the screen with the bars gone,

@@ -80,6 +80,7 @@ export const PAGES: { name: string; href: string }[] = [
   { name: 'Cups', href: '/join' },
   { name: 'Watch', href: '/watch' },
   { name: 'Ranks', href: '/leaderboard' },
+  { name: 'Profile', href: '/profile' },
   { name: 'Characters', href: '/characters' },
   { name: 'Rules', href: '/rules' }
 ];

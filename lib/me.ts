@@ -83,7 +83,7 @@ export const dare = kept<string>('gp-dare', () => sessionStorage);
 // the last result this browser has already shown, so it is not celebrated twice
 export const shown = kept<{ last?: string; again?: string }>('gp-shown', () => localStorage);
 // pages that ask you to sign in first
-export const LOCKED = ['/play', '/join'];
+export const LOCKED = ['/play', '/join', '/profile'];
 
 // ---- times, in the player's own clock ----
 export const clock = (iso: string) => {
