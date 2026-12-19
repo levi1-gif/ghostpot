@@ -5,7 +5,7 @@ import { db } from '../../server/db';
 import { pass } from '../../server/http';
 import { whoIs } from '../../server/players';
 
-export const metadata = { title: 'Your profile | GhostPot' };
+export const metadata = { title: 'Your profile | GhostCup' };
 export const dynamic = 'force-dynamic';
 // One address for everybody's own profile, so a link to it can be anywhere.
 export default async function Page() {

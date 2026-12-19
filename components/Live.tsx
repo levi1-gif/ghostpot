@@ -7,7 +7,7 @@ import { No, api, said } from '../lib/me';
 type Side = 'a' | 'b';
 const Speaker = ({ on }: { on: boolean }) => <svg viewBox="0 0 22 18" width="20" height="16" aria-hidden="true"><path d="M0 6h4l6-5v16l-6-5H0z" fill="currentColor" />{on ? <path d="M13 5q3 4 0 8M16 2q6 7 0 14" fill="none" stroke="currentColor" strokeWidth="2" /> : <path d="M13 6l6 6m0-6l-6 6" fill="none" stroke="currentColor" strokeWidth="2" />}</svg>;
 
-// A match that is live on GhostPot itself. One screen fills the place, two stand side by side, and you hear one of them at a time.
+// A match that is live on GhostCup itself. One screen fills the place, two stand side by side, and you hear one of them at a time.
 export default function Live({ match, names }: { match: string; names: Record<Side, string> }) {
   const box = useRef<HTMLDivElement>(null), a = useRef<HTMLVideoElement>(null), b = useRef<HTMLVideoElement>(null), sounds = useRef(new Map<HTMLMediaElement, Side>()), room = useRef<Room | null>(null);
   const [up, setUp] = useState<Record<Side, boolean>>({ a: false, b: false }), [ear, setEar] = useState<Side | null | undefined>(undefined), [state, setState] = useState<'opening' | 'in' | 'off'>('opening'), [wrong, setWrong] = useState(''), [hush, setHush] = useState(false), [go, setGo] = useState(0);

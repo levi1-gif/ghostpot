@@ -314,4 +314,15 @@ create table browsers (
   primary key (mark, player_id)
 );
 create index browsers_player on browsers (player_id);
+`, `
+-- Cups are free to enter. Every cup has one prize, set before anybody comes in, and it does not change with how many people come.
+alter table cups add column prize int not null default 0 check (prize >= 0);
+update cups set prize = 10000 where status <> 'won' and not practice;
+update cups c set prize = l.amount / 1000 from transfers t join lines l on l.transfer_id = t.id where t.key = 'prize:' || c.id and c.status = 'won' and l.account = 'player:' || c.winner;
+-- Coins people had put into a cup that is not over yet go back to them.
+insert into transfers (key, what, cup_id, at) select 'free:' || s.id, 'refund', c.id, now() from seats s join cups c on c.id = s.cup_id join transfers t on t.key = 'entry:' || s.id where c.status in ('open', 'playing');
+insert into lines (transfer_id, account, amount) select n.id, l.account, -l.amount from transfers n join transfers e on e.key = 'entry:' || substr(n.key, 6) join lines l on l.transfer_id = e.id where n.key like 'free:%';
+-- The name changed. This is how a stream on the site itself is written down.
+update matches set stream_a = 'ghostcup:here' where stream_a = 'ghostpot:here';
+update matches set stream_b = 'ghostcup:here' where stream_b = 'ghostpot:here';
 `];

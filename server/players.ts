@@ -4,8 +4,7 @@ import { SITES, readName, type Link } from '../lib/links.ts';
 import { fromCode } from '../lib/look.ts';
 import { DAY, now } from './clock.ts';
 import type { Q } from './db.ts';
-import { OTHER, START, gameName } from '../lib/data.ts';
-import { move, player as purse } from './money.ts';
+import { OTHER, gameName } from '../lib/data.ts';
 import { Stop } from './stop.ts';
 
 export type Who = { id: string; kind: 'account' | 'guest' | 'practice'; name: string; look: string; owner: boolean };
@@ -31,7 +30,7 @@ export async function whoIs(q: Q, token: string | undefined): Promise<Who | null
 }
 
 // Not a full filter, only enough to keep the obvious ones off the board. The owner sees everybody.
-const UGLY = ['fuck', 'shit', 'nigg', 'cunt', 'rapist', 'hitler', 'nazi', 'porn', 'bitch', 'faggot', 'whore', 'slut', 'penis', 'pussy', 'ashawo', 'olosho'], OURS = ['ghostpot', 'admin', 'referee', 'official', 'practice'];
+const UGLY = ['fuck', 'shit', 'nigg', 'cunt', 'rapist', 'hitler', 'nazi', 'porn', 'bitch', 'faggot', 'whore', 'slut', 'penis', 'pussy', 'ashawo', 'olosho'], OURS = ['ghostcup', 'ghostpot', 'admin', 'referee', 'official', 'practice'];
 const flat = (n: string) => n.toLowerCase().replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/[^\p{L}]/gu, '');
 export function goodName(raw: unknown, what = 'ghost') {
   const n = tidy(String(raw ?? ''));
@@ -56,9 +55,7 @@ const taken = () => new Stop(409, 'taken', 'Somebody already wears that name. Tr
 
 async function make(q: Q, kind: 'account' | 'guest', name: string, look: string) {
   const [p] = await q<{ id: string }>('insert into players (kind, name, look, adult_at, terms_at, created_at) values ($1, $2, $3, $4, $4, $4) on conflict (lower(name)) do nothing returning id', [kind, name, look, now()]);
-  if (!p) return null;
-  await move(q, `start:${p.id}`, 'welcome', null, [['mint', -START], [purse(p.id), START]]);
-  return p.id;
+  return p?.id ?? null;
 }
 
 // A guest gets in with nothing but a mask. The name always comes from our own words.
@@ -90,7 +87,7 @@ export function goodEmail(raw: unknown) {
 }
 // the words people reach for first. Numbers and signs stuck to either end do not make them any harder to guess
 const OBVIOUS = new Set(`password passw passwor qwerty qwertyuiop qwert asdfgh asdfghjkl zxcvbnm abc abcd abcde abcdef abcdefg abcdefgh letmein welcome admin administrator login secret changeme iloveyou iloveu loveme lovely monkey dragon master
-  princess sunshine shadow superman batman spiderman pokemon minecraft fortnite gamer gaming player football efootball soccer freefire callofduty codmobile mortalkombat playstation ghost ghostpot chelsea arsenal manchester manutd liverpool barcelona
+  princess sunshine shadow superman batman spiderman pokemon minecraft fortnite gamer gaming player football efootball soccer freefire callofduty codmobile mortalkombat playstation ghost ghostcup ghostpot chelsea arsenal manchester manutd liverpool barcelona
   realmadrid ronaldo messi naija nigeria lagos abuja jesus jesuschrist jesusislord godisgood godislove blessing blessed favour emmanuel samuel michael daniel david victor joshua money family mother father baby babygirl`.split(/\s+/));
 export function goodPassword(raw: unknown, email = '', name = '') {
   const p = String(raw ?? ''), low = p.toLowerCase(), word = low.replace(/^[^a-z]+|[^a-z]+$/g, '').replace(/@/g, 'a').replace(/0/g, 'o').replace(/\$/g, 's').replace(/[^a-z]/g, '');
@@ -100,7 +97,7 @@ export function goodPassword(raw: unknown, email = '', name = '') {
   if ((p.length < 14 && OBVIOUS.has(word)) || /^(.)\1+$/.test(p) || (p.length < 16 && /^[\d\s.+-]+$/.test(p)) || same(email) || same(email.split('@')[0]) || same(name.toLowerCase())) throw new Stop(400, 'password', 'That password is too easy to guess. Try a longer one.');
   return p;
 }
-// GhostPot sends no emails, so this code is the way back in for somebody who forgets their password.
+// GhostCup sends no emails, so this code is the way back in for somebody who forgets their password.
 const SAFE = 'ABCDEFGHJKMNPQRTUVWXY346789';
 const newRecovery = () => Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => SAFE[randomInt(SAFE.length)]).join('')).join('-');
 const plainCode = (raw: unknown) => String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 40);
@@ -152,7 +149,7 @@ export async function newPassword(tx: Tx, q: Q, me: Who, token: string, f: { old
   const pass = await scramble(goodPassword(f.password, p.email.toLowerCase(), me.name));
   await tx(async t => { await t('update people set password = $2 where player_id = $1', [me.id, pass]); await t('delete from sessions where player_id = $1 and token <> $2', [me.id, print(token)]); });
 }
-// This browser was used for this account. Guests are left out: anybody may try GhostPot first and make an account later
+// This browser was used for this account. Guests are left out: anybody may try GhostCup first and make an account later
 export const usedIn = (q: Q, mark: string, token: string) => q("insert into browsers (mark, player_id, at) select $1, p.id, $3 from sessions s join players p on p.id = s.player_id where s.token = $2 and p.kind = 'account' on conflict (mark, player_id) do update set at = excluded.at", [print(mark), print(token), now()]);
 
 // ---- In-game names ----
@@ -184,14 +181,14 @@ export async function showLinks(q: Q, me: Who, f: Record<string, unknown>) {
 export const dropLinks = async (q: Q, id: string) => { await q('delete from links where player_id = $1', [id]); };
 
 // ---- The owner ----
-// Whoever runs GhostPot signs up like everybody else, then types the owner's key once. Only its fingerprint is here, so reading this file opens nothing.
+// Whoever runs GhostCup signs up like everybody else, then types the owner's key once. Only its fingerprint is here, so reading this file opens nothing.
 // Running your own copy? Make a key with docs/going-online.md and put its fingerprint in OWNER_KEY_PRINT.
 const KEY = () => process.env.OWNER_KEY_PRINT || '56s9MvxsRCmiVDJh8vsoLQ_QeqyJ5GG2_cSigIUeE8o';
 export async function claimOwner(q: Q, me: Who, key: unknown) {
   if (me.kind !== 'account') throw new Stop(403, 'guest', 'Make an account first. A guest ghost can be lost with this browser.');
   if (!timingSafeEqual(createHash('sha256').update(print(plainCode(key))).digest(), createHash('sha256').update(KEY()).digest())) throw new Stop(403, 'key', 'That is not the owner’s key.');
   await q('lock table players in share row exclusive mode');
-  if ((await q('select 1 from players where owner')).length) throw new Stop(409, 'taken', 'GhostPot already has an owner, so this key no longer works.');
+  if ((await q('select 1 from players where owner')).length) throw new Stop(409, 'taken', 'GhostCup already has an owner, so this key no longer works.');
   await q('update players set owner = true where id = $1', [me.id]);
 }
 // Banning or suspending an account signs it out everywhere and keeps it out, for good or for this many days. Opening it again undoes that

@@ -1,4 +1,4 @@
-// Where a player can be found outside GhostPot, if they want to be known. Only their name on each site is kept, and the address is always
+// Where a player can be found outside GhostCup, if they want to be known. Only their name on each site is kept, and the address is always
 // built here, so a link on a player page can never lead anywhere else.
 export type Site = 'tiktok' | 'youtube' | 'twitch' | 'instagram';
 export type Link = { site: Site; name: string };

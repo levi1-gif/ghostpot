@@ -1,11 +1,11 @@
 import { useId } from 'react';
 
-// The pot with ghost eyes. The gold in its eyes rises with what is inside, from 0 to 100.
+// The great cup with ghost eyes. The gold in its eyes rises as the places fill, from 0 to 100.
 export default function Jar({ level }: { level: number }) {
   const id = useId();
   return (
     <div className="jar">
-      <img src="/art/pot-solo.webp" width={640} height={691} alt="" />
+      <img src="/art/bowl-solo.webp" width={640} height={691} alt="" />
       <svg viewBox="0 0 640 691" aria-hidden="true">
         <defs><clipPath id={id}>{[238, 402].map(x => <ellipse key={x} cx={x} cy="352" rx="44" ry="76" />)}</clipPath></defs>
         {[238, 402].map(x => <g key={x}><ellipse className="socket" cx={x} cy="352" rx="51" ry="84" /><ellipse fill="#0b080d" cx={x} cy="352" rx="44" ry="76" /></g>)}

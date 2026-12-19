@@ -7,7 +7,7 @@ import { useRanks } from '../lib/me';
 import Portrait from './Portrait';
 import Scene, { Cuts, Lines } from './Scene';
 
-// The five best, climbing to the pot. On a wide screen each one stands on their own step. On an upright one the steps lie on
+// The five best, climbing to the great cup. On a wide screen each one stands on their own step. On an upright one the steps lie on
 // their side: five bars, the longest at the top, so every name can be read. A place nobody has earned yet is a shadow.
 export default function Board() {
   const el = useRef<HTMLElement>(null), { name, fx, alt } = SCENE_OF['/leaderboard'];

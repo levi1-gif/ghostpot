@@ -45,14 +45,14 @@ export default function Film() {
   return (
     <section ref={el} id="trailer" className="film">
       <Lines v={[68, 90]} />
-      <header><h2><span><i>Watch</i></span> <span><i>the</i></span> <span><i>trailer</i></span></h2><p>Twenty ghosts, one pot, and one of them left standing. It shows what a full cup is like.</p></header>
+      <header><h2><span><i>Watch</i></span> <span><i>the</i></span> <span><i>trailer</i></span></h2><p>Twenty ghosts go in, and one is left standing. It shows what a full cup is like.</p></header>
       <div className="reel-hold"><div className="reel-box">
         <video ref={small} src={TRAILER_LOOP || TRAILER} poster="/art/film.webp" preload="none" muted loop playsInline aria-hidden="true" tabIndex={-1} />
         <button type="button" onClick={enter}><span className="cut"><svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M0 0l12 7-12 7z" /></svg>Play with sound</span></button>
       </div></div>
-      <dialog ref={hall} className="hall" aria-label="The GhostPot trailer" onCancel={e => { e.preventDefault(); leave(); }} onClose={shut}>
+      <dialog ref={hall} className="hall" aria-label="The GhostCup trailer" onCancel={e => { e.preventDefault(); leave(); }} onClose={shut}>
         <i className="hall-dark" />
-        <video ref={big} src={TRAILER} preload="none" playsInline controls onEnded={leave} aria-label="The GhostPot trailer" />
+        <video ref={big} src={TRAILER} preload="none" playsInline controls onEnded={leave} aria-label="The GhostCup trailer" />
         <button className="hall-shut" type="button" onClick={leave}>Close</button>
       </dialog>
     </section>

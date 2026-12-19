@@ -20,20 +20,13 @@ export const ARENAS: { art: string; layers: string[]; at: string; flip?: boolean
   { art: 'street', layers: ['bg', 'fg'], at: '50%', ground: '#e5bd68', who: 3 },
   { art: 'island', layers: ['bg', 'fg'], at: '38%', ground: '#7fced6', who: 2 }
 ];
-// A cup: up to 20 players drop free coins in the pot, they knock each other out in 1v1 matches, and the last one standing takes the pot. GhostPot keeps FEE of it.
-// Change the entry, the places or the fee here and every page follows.
-export const ENTRY = 500;
+// A cup: up to 20 players enter for free, they knock each other out in 1v1 matches, and the last one standing gets the prize.
+// GhostCup puts the prize up itself. It is set before anybody enters and stays the same however many come, so nobody ever plays for what the others paid.
 export const PLACES = 20;
-export const FEE = 0.1;
-// what is in the pot with this many players in, and what the winner gets out of it
-export const potOf = (players: number) => ENTRY * players;
-export const prizeOf = (players: number) => Math.round(potOf(players) * (1 - FEE));
-export const POT = potOf(PLACES);   // a full cup
-export const PRIZE = prizeOf(PLACES);
+export const PRIZE = 10000;
 // What a viewer can send a player. Gift coins are their own thing and never go into a cup, see server/gifts.ts. mask: how it looks, when it is not just coins
 export const GIFTS: { name: string; coins: number; mask?: Finish }[] = [{ name: 'A coin', coins: 10 }, { name: 'A handful', coins: 50 }, { name: 'Bone mask', coins: 100, mask: 'bone' }, { name: 'Gold mask', coins: 500, mask: 'king' }];
-// Coins are free. Nobody can buy them, and they cannot be turned into money
-export const START = 2000;   // what every new player gets, and gets again when they run out
+// Coins are what you win. Nobody can buy them, and they cannot be turned into money
 export const amount = (n: number) => Math.round(n).toLocaleString('en-US');
 export const coins = (n: number) => amount(n) + ' coins';
 export const DAYS = ['Tonight', 'Friday', 'Saturday'];
@@ -56,7 +49,7 @@ export const FIGHTERS: { name: string; line: string; ground: string; eye: string
   { name: 'The Striker', line: 'Already celebrating.', ground: '#526472', eye: '#ff3a2e', mask: 'striker', art: 'striker' }
 ];
 
-// The first ten practice ghosts, run by GhostPot and marked as practice everywhere. look is their ghost (see lib/look).
+// The first ten practice ghosts, run by GhostCup and marked as practice everywhere. look is their ghost (see lib/look).
 export const RANKS: { name: string; look: string }[] = [
   { name: 'Quiet Storm', look: '5-1-5-5-0-5' },
   { name: 'Nine Lives', look: '0-1-0-0-0-0' },
@@ -86,15 +79,15 @@ export const PAGES: { name: string; href: string }[] = [
 ];
 
 // Which painted scene stands behind each page.
-export const SCENE_OF: Record<string, { name: 'pot' | 'arena' | 'city' | 'night'; fx: number; alt: string }> = {
-  '/': { name: 'pot', fx: 0.66, alt: '' },
+export const SCENE_OF: Record<string, { name: 'bowl' | 'arena' | 'city' | 'night'; fx: number; alt: string }> = {
+  '/': { name: 'bowl', fx: 0.66, alt: '' },
   '/play': { name: 'arena', fx: 0.5, alt: 'Two fighters facing each other in a stone arena chained between cliffs' },
   '/join': { name: 'night', fx: 0.56, alt: 'A city on the water at night, with a giant fallen mask in the lagoon' },
   '/watch': { name: 'arena', fx: 0.5, alt: 'A stone arena chained between cliffs above the clouds' },
   '/owner': { name: 'night', fx: 0.56, alt: 'A city on the water at night' },
   '/enter': { name: 'city', fx: 0.6, alt: 'A city on the water at dusk' },
-  '/terms': { name: 'pot', fx: 0.66, alt: '' },
+  '/terms': { name: 'bowl', fx: 0.66, alt: '' },
   '/characters': { name: 'city', fx: 0.6, alt: 'A giant fallen mask lying in a lagoon in the middle of a city at dusk' },
-  '/leaderboard': { name: 'pot', fx: 0.66, alt: 'A long stairway climbing to a giant burning pot above the clouds' },
+  '/leaderboard': { name: 'bowl', fx: 0.66, alt: 'A long stairway climbing to a giant burning cup above the clouds' },
   '/rules': { name: 'arena', fx: 0.5, alt: 'A stone arena chained between cliffs above the clouds' }
 };

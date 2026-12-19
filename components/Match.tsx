@@ -2,14 +2,14 @@
 import { useRef, useState } from 'react';
 import { gsap, useGSAP, arrive, PIN } from '../lib/motion';
 import { tall, wide } from '../lib/art';
-import { ENTRY, FEE, PLACES, POT, PRIZE, START, amount, coins } from '../lib/data';
+import { PLACES, PRIZE, amount, coins } from '../lib/data';
 import { Mask } from './Eyes';
 import Scene, { Cuts, Lines } from './Scene';
 
 const GOLD = '#ffb02e', CYAN = '#4de8f4', COINS = [0, 1, 2, 3, 4];
 const Note = ({ children }: { children: React.ReactNode }) => <p className="note">{children}</p>;
 
-// One cup told as a trip through the world: the King and the Brawler enter, the pot fills, they play, the last one standing takes the pot.
+// One cup told as a trip through the world: the King and the Brawler enter, the prize falls into the great cup, they play, the last one standing takes it.
 // Every step is a painted scene, and the camera only ever moves forward through them.
 export default function Match() {
   const el = useRef<HTMLElement>(null), [fight, setFight] = useState(false);
@@ -18,7 +18,7 @@ export default function Match() {
     const mm = gsap.matchMedia(), q = gsap.utils.selector(el);
     mm.add(PIN, () => {
       el.current!.classList.add('pinned');
-      const stage = q('.trip')[0], [face, pot, arena, win] = q('.shot') as HTMLElement[];
+      const stage = q('.trip')[0], [face, bowl, arena, win] = q('.shot') as HTMLElement[];
       arrive(q('[data-deep]')[0] as HTMLElement, stage, q('.s-face h3'));
       const W = () => stage.clientWidth, H = () => stage.clientHeight;
       // the numbers follow the story's own clock, so they are right whichever way and however fast you scroll
@@ -28,31 +28,31 @@ export default function Match() {
       const words = (shot: string, at: number) => { tl.fromTo(q(`${shot} h3 i`), { yPercent: 130 }, { yPercent: 0, duration: 0.4, stagger: 0.08, ease: 'power3.out' }, at); };
       const note = (shot: string, at: number) => { tl.fromTo(q(`${shot} .note`), { y: 60, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.2, ease: 'power3.out' }, at); };
       const bye = (shot: string, at: number) => { tl.to(q(`${shot} .note`), { y: 60, autoAlpha: 0, duration: 0.12, immediateRender: false }, at); };
-      gsap.set([pot, arena, win], { autoAlpha: 0 });
+      gsap.set([bowl, arena, win], { autoAlpha: 0 });
       q('.sum')[0].textContent = '0'; q('.won b')[0].textContent = '0';
 
-      // 1. face to face, each on their own side of the same city. Then the two sides open like doors, onto the pot
+      // 1. face to face, each on their own side of the same city. Then the two sides open like doors, onto the great cup
       tl.fromTo(q('.half img'), { scale: 1 }, { scale: 1.25, duration: 1.1, ease: 'none' }, 0)
         .to(q('.s-face h3 i'), { yPercent: -130, duration: 0.25, ease: 'power2.in' }, 0.42)
         .to(q('.half.l'), { x: () => -W() * 0.6, duration: 0.62, ease: 'power3.in' }, 0.5).to(q('.half.r'), { x: () => W() * 0.6, duration: 0.62, ease: 'power3.in' }, 0.5)
         .to(q('.foe.l'), { x: () => -W() * 0.66, scale: 1.35, duration: 0.6, ease: 'power2.in' }, 0.46)
         .to(q('.s-face .foe.r'), { x: () => W() * 0.66, scale: 1.35, duration: 0.6, ease: 'power2.in' }, 0.46);
       bye('.s-face', 0.5);
-      // 2. the pot was waiting behind them: the camera flies through the doorway and the pot settles into view
-      tl.set(face, { zIndex: 2, backgroundColor: 'transparent' }, 0.44).set(pot, { autoAlpha: 1 }, 0.44).fromTo(face, { '--hide': 1 }, { '--hide': 0, duration: 0.12, ease: 'none' }, 0.44)
-        .fromTo(q('.pot .cam'), { scale: 1.6 }, { scale: 1, duration: 1.1, ease: 'power2.out' }, 0.5)
-        .fromTo(q('.pot .fg'), { scale: 2.2, yPercent: 18 }, { scale: 1, yPercent: 0, duration: 1.1, ease: 'power2.out' }, 0.5)
-        .fromTo(q('.s-pot .veil'), { opacity: 0.7 }, { opacity: 0, duration: 0.6, ease: 'none' }, 0.5).set(face, { autoAlpha: 0 }, 1.13);
-      words('.s-pot', 0.9); note('.s-pot', 1.12);
-      // both masks drop their coins in
-      tl.fromTo(q('.drop-l'), { left: '50%', top: '12%', autoAlpha: 0 }, { keyframes: { left: ['50%', '58%', '65%'], top: ['12%', '0%', '16%'], autoAlpha: [1, 1, 0] }, duration: 0.24, stagger: 0.03, ease: 'none' }, 1.2)
-        .fromTo(q('.drop-r'), { left: '84%', top: '12%', autoAlpha: 0 }, { keyframes: { left: ['84%', '75%', '67%'], top: ['12%', '0%', '16%'], autoAlpha: [1, 1, 0] }, duration: 0.24, stagger: 0.03, ease: 'none' }, 1.46)
+      // 2. the great cup was waiting behind them: the camera flies through the doorway and it settles into view
+      tl.set(face, { zIndex: 2, backgroundColor: 'transparent' }, 0.44).set(bowl, { autoAlpha: 1 }, 0.44).fromTo(face, { '--hide': 1 }, { '--hide': 0, duration: 0.12, ease: 'none' }, 0.44)
+        .fromTo(q('.bowl .cam'), { scale: 1.6 }, { scale: 1, duration: 1.1, ease: 'power2.out' }, 0.5)
+        .fromTo(q('.bowl .fg'), { scale: 2.2, yPercent: 18 }, { scale: 1, yPercent: 0, duration: 1.1, ease: 'power2.out' }, 0.5)
+        .fromTo(q('.s-bowl .veil'), { opacity: 0.7 }, { opacity: 0, duration: 0.6, ease: 'none' }, 0.5).set(face, { autoAlpha: 0 }, 1.13);
+      words('.s-bowl', 0.9); note('.s-bowl', 1.12);
+      // the prize falls in from above while both masks look on. Nobody who plays puts anything in
+      tl.fromTo(q('.drop-l'), { left: i => `${61.5 + i * 1.3}%`, top: '0%', autoAlpha: 0 }, { keyframes: { top: ['0%', '3%', '9%', '15%'], autoAlpha: [0, 1, 1, 0] }, duration: 0.24, stagger: 0.03, ease: 'power1.in' }, 1.2)
+        .fromTo(q('.drop-r'), { left: i => `${70.5 - i * 1.3}%`, top: '0%', autoAlpha: 0 }, { keyframes: { top: ['0%', '3%', '9%', '15%'], autoAlpha: [0, 1, 1, 0] }, duration: 0.24, stagger: 0.03, ease: 'power1.in' }, 1.46)
         .fromTo(q('.fire'), { scale: 0.8, opacity: 0.35 }, { scale: 1.2, opacity: 0.9, duration: 0.5 }, 1.34);
       // 3. through the fire and out over the arena
-      bye('.s-pot', 1.94);
-      tl.to(q('.pot .cam'), { scale: 5, duration: 0.42, ease: 'power3.in' }, 1.94).to(q('.pot .fg'), { scale: 3.4, yPercent: 60, duration: 0.3, ease: 'power2.in' }, 1.94)
+      bye('.s-bowl', 1.94);
+      tl.to(q('.bowl .cam'), { scale: 5, duration: 0.42, ease: 'power3.in' }, 1.94).to(q('.bowl .fg'), { scale: 3.4, yPercent: 60, duration: 0.3, ease: 'power2.in' }, 1.94)
         .fromTo(q('.flash'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.14, ease: 'none' }, 2.2)
-        .set(arena, { autoAlpha: 1 }, 2.36).set(pot, { autoAlpha: 0 }, 2.36)
+        .set(arena, { autoAlpha: 1 }, 2.36).set(bowl, { autoAlpha: 0 }, 2.36)
         .to(q('.flash'), { autoAlpha: 0, duration: 0.26, ease: 'none' }, 2.37)
         .fromTo(q('.s-arena .cam'), { scale: 1.8 }, { scale: 1, duration: 0.6, ease: 'power3.out' }, 2.34)
         .fromTo(q('.s-arena .fg'), { scale: 2.4 }, { scale: 1, duration: 0.8, ease: 'power3.out' }, 2.34);
@@ -72,9 +72,9 @@ export default function Match() {
       words('.s-win', 3.66); note('.s-win', 3.9);
       tl.to({}, { duration: 0.5 }, 4.4);
       const sum = q('.sum')[0], won = q('.won b')[0];
-      tl.eventCallback('onUpdate', () => { const t = tl.time(); setFight(t > 2.85); show(sum, ramp(t, 1.36, POT / 2) + ramp(t, 1.62, POT / 2)); show(won, ramp(t, 3.6, PRIZE)); });
+      tl.eventCallback('onUpdate', () => { const t = tl.time(); setFight(t > 2.85); show(sum, ramp(t, 1.36, PRIZE / 2) + ramp(t, 1.62, PRIZE / 2)); show(won, ramp(t, 3.6, PRIZE)); });
       gsap.to(q('.breathe'), { opacity: 0.6, duration: 0.9, repeat: -1, yoyo: true, ease: 'sine.inOut', scrollTrigger: { trigger: stage, start: 'top bottom', end: '+=560%', toggleActions: 'play pause resume pause' } });
-      return () => { el.current?.classList.remove('pinned'); q('.sum')[0].textContent = amount(POT); q('.won b')[0].textContent = amount(PRIZE); };
+      return () => { el.current?.classList.remove('pinned'); q('.sum')[0].textContent = amount(PRIZE); q('.won b')[0].textContent = amount(PRIZE); };
     });
   }, { scope: el });
 
@@ -89,17 +89,17 @@ export default function Match() {
           <h3><span><i>Enter</i></span> <span><i>the cup</i></span></h3>
           <div className="foe l"><img {...tall('king-cut')} width={1024} height={1024} alt="The King, in a crown and a black and gold mask, holding up a coin" loading="lazy" /></div>
           <div className="foe r"><img {...tall('brawler-cut')} width={1024} height={1134} alt="The Brawler, with a steel fist and a cracked mask" loading="lazy" /></div>
-          <Note>Pick your game and pay {coins(ENTRY)} to take one of the {PLACES} places. Cups start every evening, and the draw decides who you play.</Note>
+          <Note>Pick your game and take one of the {PLACES} places. It is free. Cups start every evening, and the draw decides who you play.</Note>
         </div>
-        <div className="shot s-pot">
-          <Scene name="pot" fx={0.66} alt="A giant burning pot standing on mountains above the clouds" words={<h3><span><i>Lock</i></span> <span><i>the pot</i></span></h3>}>
+        <div className="shot s-bowl">
+          <Scene name="bowl" fx={0.66} alt="A giant burning cup standing on mountains above the clouds" words={<h3><span><i>See the</i></span> <span><i>prize</i></span></h3>}>
             <div className="breathe"><i className="fire" /></div>
-            <b className="sum" aria-hidden="true">{amount(POT)}</b>
+            <b className="sum" aria-hidden="true">{amount(PRIZE)}</b>
             <Mask className="flip giver-l" finish="king" eye={GOLD} /><Mask className="giver-r" finish="brawler" eye={CYAN} />
             {COINS.map(i => <i key={i} className="coin drop-l" />)}{COINS.map(i => <i key={i} className="coin drop-r" />)}
           </Scene>
           <i className="veil" />
-          <Note>Every player drops the same before the first match. A full cup makes a pot of {coins(POT)}. Coins are free, and you get {amount(START)} when you join.</Note>
+          <Note>Every cup has one prize, {coins(PRIZE)}, set before anybody enters. It stays the same however many people play. Coins are not money.</Note>
         </div>
         <div className="shot s-arena">
           <Scene name="arena" fx={0.5} alt="Two fighters facing each other in a stone arena chained between cliffs" words={<h3><span><i>Play your</i></span> <span><i>game</i></span></h3>}>
@@ -111,8 +111,8 @@ export default function Match() {
           <i className="shade" />
           <div className="foe r"><img {...tall('brawler-cut')} width={1024} height={1134} alt="" loading="lazy" /></div>
           <div className="rain" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} className="coin" style={{ left: `${(i * 37 + 6) % 97}%`, scale: String(0.8 + ((i * 7) % 5) * 0.28) }} />)}</div>
-          <div className="over" data-ride="0.38"><div className="prize"><p className="won" aria-hidden="true"><b>{amount(PRIZE)}</b><small>coins</small></p><h3><span><i>Winner takes</i></span> <span><i>the pot</i></span></h3></div>
-          <Note>The last player standing gets the pot, and GhostPot keeps {FEE * 100}% of the coins. If two players disagree about a score, a referee checks the recordings.</Note></div>
+          <div className="over" data-ride="0.38"><div className="prize"><p className="won" aria-hidden="true"><b>{amount(PRIZE)}</b><small>coins</small></p><h3><span><i>Winner takes</i></span> <span><i>the cup</i></span></h3></div>
+          <Note>The last player standing gets the whole prize. If two players disagree about a score, a referee checks the recordings.</Note></div>
         </div>
         <i className="flash" aria-hidden="true" />
         <Cuts />

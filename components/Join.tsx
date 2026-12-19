@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { gsap, useGSAP, travel, MOVE } from '../lib/motion';
-import { DAYS, ENTRY, FEE, FIGHTERS, GAMES, PLACES, RANKS, SCENE_OF, TEAM, coins, dayIn, gameName, ruleOf } from '../lib/data';
+import { DAYS, FIGHTERS, GAMES, PLACES, PRIZE, RANKS, SCENE_OF, TEAM, coins, dayIn, gameName, ruleOf } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, clock, cups, dare, me, next, pick, said, startsAt, useCups, type Me } from '../lib/me';
 import { pageFor } from '../lib/names';
@@ -95,7 +95,7 @@ function Room({ who }: { who: Me }) {
         <div className="chips picks" role="group" aria-label="Show one game">
           {['All games', ...GAMES.map(g => g.name)].map((n, i) => <label key={n}><input type="radio" name="only" checked={game === i - 1} onChange={() => setGame(i - 1)} /><span>{n}</span></label>)}
         </div>
-        {gone ? <p className="fine" role="status">{gone}</p> : <p className="fine">{!here ? '' : list.length ? 'The people at the front have a place in a cup. The closer they stand, the fuller it is.' : 'Nobody is in a cup right now.'} The practice ghosts at the back play any time, for no coins.</p>}
+        {gone ? <p className="fine" role="status">{gone}</p> : <p className="fine">{!here ? '' : list.length ? 'The people at the front have a place in a cup. The closer they stand, the fuller it is.' : 'Nobody is in a cup right now.'} The practice ghosts at the back play any time, just to learn.</p>}
       </div>
       <div className="street" onPointerLeave={() => setNear('')}>
         {here && lines.map((l, n) => (l.length || n === 3) && <ul key={n} className={`line l${n}`}>
@@ -122,12 +122,12 @@ function Room({ who }: { who: Me }) {
                 {door.yours ? <p className="tell">You are already in {door.yours.name}. Leave that team on the Play screen first, then open this link again.</p> : !door.open && <p className="tell">This team is full.</p>}</>
               : <><h2>{door.team} wants a match</h2><p>{plays}, {door.size} against {door.against}. {ruleOf(door.game, true)} It is free, and the captains say who won.</p>
                 {!go && <p className="tell">{!door.open ? 'They are playing right now. Try again when they are done.' : !door.yours ? `You need ${door.against === 1 ? 'a team, and a team of one is fine' : `a team of ${door.against}`}. Make yours first, and we keep this match ready for you.` : !sameGame ? `Your team plays ${gameName(door.yours.game, door.yours.title)}, so this is not a match for you.` : !door.yours.captain ? 'Only your captain can say yes. Send them this link.' : `They want to play ${people(door.against)}, and you are ${door.yours.size}. Change that on the Play screen, and the match is waiting there.`}</p>}</>)
-              : 'invite' in open ? <><h2>{them.name} wants {plays}</h2><p>{open.invite.playAt ? `You would play ${clock(open.invite.playAt)}. ` : ''}{ruleOf(open.invite.game)} This is a free match between the two of you, so it costs no coins.</p></>
+              : 'invite' in open ? <><h2>{them.name} wants {plays}</h2><p>{open.invite.playAt ? `You would play ${clock(open.invite.playAt)}. ` : ''}{ruleOf(open.invite.game)} This is a free match between the two of you, so there is no prize.</p></>
               : 'bot' in open ? <><h2>Practise {GAMES[open.bot.game].name}</h2><p>A whole cup against {open.bot.name} and 18 other practice ghosts, starting now. It costs nothing, pays nothing and does not count on the leaderboard.</p><p>Nobody is behind them, so there is no game to play. You say how each match ended and see how a cup works.</p></>
-              : 'at' in open && <><h2>{them.name} is in the {GAMES[open.at.game].name} cup</h2><p>{open.at.taken} of {PLACES} places are taken. It starts when it is full, or {cup ? startsAt(cup) : DAYS[open.at.day]}. You drop {coins(ENTRY)} in the pot like everybody else, and the winner gets it, minus {FEE * 100}%.</p><p>The draw decides who you meet, so you may not play {them.name}.</p></>}
+              : 'at' in open && <><h2>{them.name} is in the {GAMES[open.at.game].name} cup</h2><p>{open.at.taken} of {PLACES} places are taken. It starts when it is full, or {cup ? startsAt(cup) : DAYS[open.at.day]}. It is free to enter, and the winner gets {coins(cup?.prize ?? PRIZE)}.</p><p>The draw decides who you meet, so you may not play {them.name}.</p></>}
             {!('bot' in open) && (!door || (joins && go)) && <form id="take" onSubmit={e => { e.preventDefault(); take(); }}><Tag game={plays} team={!!door} value={tag} onValue={setTyped} /></form>}
             {wrong && <p className="wrong" role="alert">{wrong}</p>}
-            <div className="acts">{door ? (go ? <button className="cut" type={joins ? 'submit' : 'button'} form={joins ? 'take' : undefined} disabled={busy} onClick={joins ? undefined : take}>{joins ? 'Join the team' : 'Play them now'}</button> : door.open && (joins ? <a className="cut" href="/play">Go to your team</a> : (!door.yours || (door.yours.captain && sameGame)) && <button className="cut" type="button" onClick={take}>{door.yours ? 'Go to your team' : 'Make your team'}</button>)) : 'bot' in open ? <button className="cut" type="button" disabled={busy} onClick={take}>Start practising</button> : <button className="cut" type="submit" form="take" disabled={busy}>{'invite' in open ? 'Play for free' : `Enter for ${coins(ENTRY)}`}</button>}{!('bot' in open) && <a className="plain" href={pageFor(them.name)}>See their page</a>}<button className="plain" type="button" onClick={shut}>Not this one</button></div>
+            <div className="acts">{door ? (go ? <button className="cut" type={joins ? 'submit' : 'button'} form={joins ? 'take' : undefined} disabled={busy} onClick={joins ? undefined : take}>{joins ? 'Join the team' : 'Play them now'}</button> : door.open && (joins ? <a className="cut" href="/play">Go to your team</a> : (!door.yours || (door.yours.captain && sameGame)) && <button className="cut" type="button" onClick={take}>{door.yours ? 'Go to your team' : 'Make your team'}</button>)) : 'bot' in open ? <button className="cut" type="button" disabled={busy} onClick={take}>Start practising</button> : <button className="cut" type="submit" form="take" disabled={busy}>{'invite' in open ? 'Play for free' : 'Enter for free'}</button>}{!('bot' in open) && <a className="plain" href={pageFor(them.name)}>See their page</a>}<button className="plain" type="button" onClick={shut}>Not this one</button></div>
           </div>
         </div>}
       </dialog>

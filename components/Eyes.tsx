@@ -36,9 +36,10 @@ export function Eyes({ mood = 'calm', className = '' }: { mood?: Mood; className
   );
 }
 
-// One eye that stands in for the letter O in the name.
+// The letters of the name that are eyes: the O is one, and the U is a cup with one sitting in it.
 export const EyeO = () => <svg className="eyeo" viewBox="-24 -40 48 80" aria-hidden="true"><g className="lid"><ellipse className="glass" rx="22" ry="38" /><g className="look"><Line d={FLAT.calm[0]} /></g></g></svg>;
-export const Wordmark = () => <span className="wordmark"><span className="sr">GhostPot</span><span aria-hidden="true">GH<EyeO />STP<EyeO />T</span></span>;
+const EyeU = () => <svg className="eyeo" viewBox="-30 -40 60 80" aria-hidden="true"><path className="cup-u" d="M-25 -38.5V13A25 20.5 0 0 0 25 13V-38.5" /><g transform="translate(0 -7) scale(.735)"><g className="lid"><ellipse className="glass" rx="22" ry="38" /><g className="look"><Line d={FLAT.calm[0]} /></g></g></g></svg>;
+export const Wordmark = () => <span className="wordmark"><span className="sr">GhostCup</span><span aria-hidden="true">GH<EyeO />STC<EyeU />P</span></span>;
 
 // The same moods, drawn in the painted mask's own measurements. Near eye first, then the far one.
 export const PAINTED: Record<Mood, [string, string][]> = {

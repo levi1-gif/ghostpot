@@ -58,7 +58,7 @@ export default function Loader() {
 
   if (gone) return null;
   return (
-    <div ref={el} id="loader" role="status" aria-label="Loading GhostPot">
+    <div ref={el} id="loader" role="status" aria-label="Loading GhostCup">
       <div className="sleeper">
         <img {...face('mask-bone', '300px')} width={344} height={462} alt="" />
         <svg viewBox="268 150 344 462" aria-hidden="true">

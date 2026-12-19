@@ -19,7 +19,7 @@ const sure = (e: BeforeUnloadEvent) => { if (air.get()?.on) e.preventDefault(); 
 // false: they closed the browser's own window without picking a screen
 export async function goOnAir(match: string) {
   if (air.get()) return false;
-  const { Room, RoomEvent, Track, TrackEvent, VideoPreset, createLocalScreenTracks } = await kit().catch(() => { throw new No('We cannot reach GhostPot. Check your internet and try again.', 'offline'); });
+  const { Room, RoomEvent, Track, TrackEvent, VideoPreset, createLocalScreenTracks } = await kit().catch(() => { throw new No('We cannot reach GhostCup. Check your internet and try again.', 'offline'); });
   let tracks: LocalTrack[];
   try {
     // 720p at 30 pictures a second, with the game's own sound left as it is

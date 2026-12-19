@@ -79,7 +79,7 @@ export default function Enter({ air }: { air: boolean }) {
       <div className="gate">
         <h1><span><i>{TITLE[at][0]}</i></span> <span><i>{TITLE[at][1]}</i></span></h1>
         {at === 'code' ? <div className="sheet">
-          <p>GhostPot sends no emails, so this recovery code is the only way back in if you forget your password. We show it once. Write it down or save it with your passwords.</p>
+          <p>GhostCup sends no emails, so this recovery code is the only way back in if you forget your password. We show it once. Write it down or save it with your passwords.</p>
           <p className="secret"><code>{fresh}</code></p>
           <div className="acts"><button className="cut dark" type="button" onClick={() => navigator.clipboard?.writeText(fresh).then(() => setCopied(true), () => setCopied(false))}>{copied ? 'Copied' : 'Copy the code'}</button><button className="cut" type="button" onClick={on}>I have saved it</button></div>
         </div> : at === 'in' && who ? <form className="sheet" onSubmit={e => { e.preventDefault(); submit(); }}>

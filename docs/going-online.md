@@ -1,4 +1,4 @@
-# Putting GhostPot online
+# Putting GhostCup online
 
 Both services have a free plan that is enough to start with. You make the accounts and copy the keys yourself. Never put a key in the code, in a chat or in a screenshot.
 
@@ -19,7 +19,7 @@ That is your `DATABASE_URL`. The site makes its own tables the first time it run
 4. Deploy, then copy the address it gives you, such as `https://ghostpot.vercel.app`.
 5. Put the region nearest your database in `vercel.json`, then push. Vercel has a list of the short names, such as `iad1` for US East. Otherwise every press has to cross an ocean and back.
 
-People can already make accounts and play at this point. Nothing else is needed for that: accounts use an email and a password, and GhostPot sends no emails.
+People can already make accounts and play at this point. Nothing else is needed for that: accounts use an email and a password, and GhostCup sends no emails.
 
 ## 3. Live streams: LiveKit
 

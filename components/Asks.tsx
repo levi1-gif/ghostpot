@@ -52,7 +52,7 @@ export function GoLive({ m, guest, busy, here, act, onLink }: { m: MatchView; gu
   const [open, setOpen] = useState(false), [link, setLink] = useState(''), on = air.use(), share = here && canShare();
   if (m.them?.practice) return null;
   if (on?.match === m.id) return <OnAir busy={busy} gifts={m.gifts} act={act} />;
-  if (m.live && m.live.site !== 'ghostpot') return <p className="asks"><span>You are on the <a href="/watch">Watch page</a>, from <a href={pageOf(m.live)} target="_blank" rel="noreferrer">your {m.live.site === 'youtube' ? 'YouTube video' : 'Twitch channel'}</a>.</span> <button type="button" disabled={busy} onClick={() => onLink(null)}>Take it down</button></p>;
+  if (m.live && m.live.site !== 'ghostcup') return <p className="asks"><span>You are on the <a href="/watch">Watch page</a>, from <a href={pageOf(m.live)} target="_blank" rel="noreferrer">your {m.live.site === 'youtube' ? 'YouTube video' : 'Twitch channel'}</a>.</span> <button type="button" disabled={busy} onClick={() => onLink(null)}>Take it down</button></p>;
   if (!open) return <p className="asks"><span>{share ? 'Want people to watch?' : 'Streaming it?'}</span> <button type="button" onClick={() => { setOpen(true); if (share && !guest) kit().catch(() => {}); }}>{share ? 'Go live' : 'Show it on the Watch page'}</button></p>;
   if (guest) return <p className="asks"><span>You need an account to go live. Guests can watch.</span> <a href="/enter">Make an account</a></p>;
   return (

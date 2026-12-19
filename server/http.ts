@@ -55,7 +55,7 @@ export function on(need: 'anyone' | 'player' | 'owner', work: (a: Ask) => Promis
       if (changes) {
         // another website cannot press our buttons with a player's cookie
         const from = req.headers.get('origin'); let host = ''; try { host = from ? new URL(from).host : ''; } catch { /* not an address */ }
-        if (!host || host !== (req.headers.get('x-forwarded-host') ?? req.headers.get('host'))) throw new Stop(403, 'origin', 'That did not come from GhostPot.');
+        if (!host || host !== (req.headers.get('x-forwarded-host') ?? req.headers.get('host'))) throw new Stop(403, 'origin', 'That did not come from GhostCup.');
       }
       const who = await whoIs(d.q, await pass.read());
       if (need !== 'anyone' && !who) throw new Stop(401, 'out', 'Put on a mask first.');

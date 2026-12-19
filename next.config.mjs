@@ -1,7 +1,7 @@
-// What the browser is told about every page. Scripts, styles, pictures and data only come from GhostPot itself, only YouTube and Twitch may play
+// What the browser is told about every page. Scripts, styles, pictures and data only come from GhostCup itself, only YouTube and Twitch may play
 // inside our pages, and nobody may put ours inside theirs. Next's own start-up scripts are written into the page, so those are allowed.
 const DEV = process.env.NODE_ENV !== 'production';
-// live streams on GhostPot itself travel through LiveKit. Its addresses are only let in when it is switched on
+// live streams on GhostCup itself travel through LiveKit. Its addresses are only let in when it is switched on
 const AIR = process.env.LIVEKIT_URL ? ' https://*.livekit.cloud wss://*.livekit.cloud' : '';
 const rules = [
   "default-src 'self'", `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ''}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self'", "font-src 'self'", `connect-src 'self'${AIR}${DEV ? ' ws:' : ''}`,

@@ -11,7 +11,7 @@ export const MOOD_NAMES = ['Calm', 'Angry', 'Happy', 'Dizzy'];
 const place = (name: string, art: string, at: string) => ({ name, css: `url(/art/${art}-mid.webp) ${at} / cover, url(/art/${art}-bg.webp) ${at} / cover`, art, at: parseInt(at) / 100 });
 export const BACKS: { name: string; css: string; art?: string; at?: number }[] = [
   ...['Mauve', 'Coral', 'Teal', 'Mustard', 'Rose', 'Sage', 'Slate'].map((name, i) => ({ name, css: FIGHTERS[i].ground })),
-  place('The City', 'city', '62% 50%'), place('The Arena', 'arena', '50% 50%'), place('The Night', 'night', '60% 50%'), place('The Pot', 'pot', '68% 50%')
+  place('The City', 'city', '62% 50%'), place('The Arena', 'arena', '50% 50%'), place('The Night', 'night', '60% 50%'), place('The Great Cup', 'bowl', '68% 50%')
 ];
 const SIZES: Record<keyof Look, number> = { body: FIGHTERS.length, skin: SKINS.length, mask: FIGHTERS.length, eye: EYES.length, mood: MOODS.length, back: BACKS.length };
 const KEYS = Object.keys(SIZES) as (keyof Look)[];

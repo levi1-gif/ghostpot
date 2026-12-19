@@ -12,8 +12,8 @@ const find = cache(async (part: string) => { const name = nameIn(part); return n
 
 // Search engines may only keep the page of a player who chose to be known.
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const v = await find((await params).name); if (!v) return { title: 'Nobody here yet | GhostPot', robots: { index: false } };
-  return { title: `${v.name} | GhostPot`, description: `${v.name} plays on GhostPot. ${v.won + v.drawn + v.lost} matches: ${v.won} won, ${v.drawn} drawn, ${v.lost} lost.`, robots: { index: v.links.length > 0 } };
+  const v = await find((await params).name); if (!v) return { title: 'Nobody here yet | GhostCup', robots: { index: false } };
+  return { title: `${v.name} | GhostCup`, description: `${v.name} plays on GhostCup. ${v.won + v.drawn + v.lost} matches: ${v.won} won, ${v.drawn} drawn, ${v.lost} lost.`, robots: { index: v.links.length > 0 } };
 }
 export default async function Page({ params }: Props) {
   const v = await find((await params).name); if (!v) notFound();

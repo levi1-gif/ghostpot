@@ -76,7 +76,7 @@ button { cursor: pointer; }
 .add:hover span, .add input:focus-visible + span { background: #ece7ee; }
 .add.has span { border-style: solid; background: #dff7d6; }
 
-/* join: a crowd in the city at night. The city stays put while you walk towards the big stakes */
+/* join: a crowd in the city at night. The city stays put while you walk towards the Final */
 .join { --ground: #17142c; background: var(--ground); padding-bottom: 0; }
 .join { --h: min(6.4vw, 11svh); --under: calc(var(--top) + 4.5svh + var(--h) * 1.8 + 20px); }
 .join h1 { font-size: var(--h); }
@@ -257,7 +257,7 @@ h2[tabindex]:focus { outline: 0; }
 .first button:is(:hover, :focus-visible) { translate: 0 -34px; scale: 1.08; outline: 0; }
 .first button:is(:hover, :focus-visible) .neon { opacity: 1; }
 
-/* ranks: three steps in front of the pot, then the climb */
+/* ranks: three steps in front of the great cup, then the climb */
 .ranks { --ground: #251d2c; background: var(--ground); padding-top: 0; }
 .ranks .back::after { background: linear-gradient(#251d2c00 55%, var(--ground)); }
 .ranks h1 { font-size: min(9vw, 15.5svh); }
@@ -535,7 +535,7 @@ h2[tabindex]:focus { outline: 0; }
 @media (max-aspect-ratio: 1 / 1) and (min-width: 600px) and (min-height: 501px) {
   .bench { --w: 32vw; }
   .bench .sheet { width: calc(100% - 14px); }
-  /* the tall pot would stand in front of the title, so it sits lower */
+  /* the tall cup would stand in front of the title, so it sits lower */
   :is(.terms, .ranks) > .back .scene { --drop: 15svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
   :is(.terms, .ranks) > .back { background: #dfa98c; }
   :is(.terms, .ranks) > .back .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
@@ -886,7 +886,7 @@ h2[tabindex]:focus { outline: 0; }
   .bouts .ago { grid-column: 4; }
 }
 
-/* live on GhostPot itself: one screen, or two side by side. The name under each one says whose it is and turns its sound on */
+/* live on GhostCup itself: one screen, or two side by side. The name under each one says whose it is and turns its sound on */
 .onstage { position: absolute; inset: 0; display: grid; grid-template-rows: 100%; background: #000; overflow: hidden; }
 .onstage.two { grid-template-columns: 1fr 1fr; gap: 4px; }
 .view { position: relative; min-width: 0; min-height: 0; }

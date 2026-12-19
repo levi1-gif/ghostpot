@@ -6,7 +6,7 @@ main > section, .foot { position: relative; }
 /* the lines standing in the plain colour before a painting comes up */
 section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .worlds, .shot, .window, .ascent, .town, .choose { color: #fff; }
-.s-pot { color: var(--ink); }
+.s-bowl { color: var(--ink); }
 /* the folder's corners, see unfold in lib/motion.ts. They only show while a painting opens */
 .cuts { --n: min(9vw, 9svh); position: absolute; inset: 0; z-index: 9; overflow: hidden; visibility: hidden; pointer-events: none; }
 .cuts i { position: absolute; background: var(--behind); }
@@ -100,8 +100,8 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .cam, .cam > img, .scene > .fg { position: absolute; inset: 0; max-width: none; }
 .cam > .mask img { height: auto; }
 .words { position: absolute; left: calc(var(--pad) - var(--l)); width: calc(100vw - var(--pad) * 2); }
-.pot .cam { transform-origin: 66% 15%; }
-.pot .fg { transform-origin: 55% 20%; }
+.bowl .cam { transform-origin: 66% 15%; }
+.bowl .fg { transform-origin: 55% 20%; }
 .arena .cam { transform-origin: 50% 58%; }
 .arena .fg { transform-origin: 43% 74%; }
 :is(.city, .night) .cam { transform-origin: 50% 27%; }
@@ -109,7 +109,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .words { top: calc(var(--top) + 4.5svh); }
 .city-ground { background: #8281a3; }
 .night-ground { background: #34325f; }
-.pot-ground { background: #8a8c93; }
+.bowl-ground { background: #8a8c93; }
 .arena-ground { background: #505278; }
 
 /* the match */
@@ -127,11 +127,11 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .half.r { clip-path: polygon(calc(53.5% + 4px) 0, 100% 0, 100% 100%, calc(46.5% + 4px) 100%); }
 .half img { width: 100%; height: 100%; object-fit: cover; object-position: 52% 50%; transform-origin: 50% 40%; }
 .s-face h3 { position: absolute; left: var(--pad); right: var(--pad); top: calc(var(--top) + 4.5svh); display: flex; justify-content: center; gap: .2em; font-size: min(7vw, 13svh); }
-.s-pot h3 { color: var(--ink); }
+.s-bowl h3 { color: var(--ink); }
 .s-arena h3 { text-align: center; font-size: min(7vw, 12.5svh); }
 /* each scene has its own colour underneath, for the moment before its painting has loaded */
-.s-pot { background: #8a8c93; }
-/* the pot is dim while the doors open in front of it, then the light comes up */
+.s-bowl { background: #8a8c93; }
+/* the great cup is dim while the doors open in front of it, then the light comes up */
 .veil { position: absolute; inset: 0; z-index: 1; background: #1a1424; opacity: 0; pointer-events: none; }
 .s-arena { background: #505278; }
 .note { position: absolute; z-index: 3; right: var(--pad); bottom: calc(var(--low) + 6px); width: min(350px, 30vw); padding: 18px 22px 20px; background: var(--ink); color: #fff; font-weight: 500; line-height: 1.42; clip-path: polygon(0 0, 50% 0, calc(50% + 12px) 10px, 100% 10px, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); }
@@ -152,7 +152,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 
 .s-win h3 { font-size: min(5.6vw, 9.6svh); }
 .match.pinned .over { position: absolute; inset: 0; z-index: 3; }
-.s-pot .coin { width: 46px; height: 46px; margin: -23px; opacity: 0; }
+.s-bowl .coin { width: 46px; height: 46px; margin: -23px; opacity: 0; }
 .rain { position: absolute; inset: 0; z-index: 1; }
 .rain .coin { width: 60px; height: 60px; top: 0; }
 .rain .coin:nth-child(3n) { animation-duration: .95s; animation-direction: reverse; }
@@ -160,7 +160,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .match:not(.pinned) .rain { display: none; }
 .fire { position: absolute; left: 53%; top: -14%; width: 26%; height: 42%; background: radial-gradient(closest-side, #ffce6bb3, #ff8a2b4d 45%, #ff8a2b00); mix-blend-mode: screen; }
 .sum { position: absolute; left: 70.5%; top: 42%; translate: -50% -50%; font-size: calc(var(--w) * .054); font-weight: 900; font-stretch: 62%; line-height: 1; color: #ffe2ab; text-shadow: 0 0 .12em #ff8a2b, 0 0 .4em #ff7a1f; }
-.s-pot .mask { position: absolute; top: 3%; width: 8.5%; }
+.s-bowl .mask { position: absolute; top: 3%; width: 8.5%; }
 .giver-l { left: 43.5%; }
 .giver-r { left: 80%; }
 .tag-l, .tag-r { position: absolute; top: 45.5%; width: 4.6%; }
@@ -228,7 +228,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .who b { white-space: nowrap; font-size: min(9.4vw, 15svh); animation: rise .5s cubic-bezier(.16, 1, .3, 1); }
 .who span { font-size: 19px; padding-bottom: 8px; }
 
-/* top ghosts: five steps up to the pot */
+/* top ghosts: five steps up to the great cup */
 .board { background: #e5bd68; color: var(--ink); overflow-x: clip; }
 .ascent { --s: 13.4vw; --b: min(16vw, 27svh); position: relative; height: max(var(--screen), 560px); overflow: clip; background: #251d2c; color: #fff; }
 .ascent .words { z-index: 1; }
@@ -266,7 +266,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .hush.deep { background: #120e24; opacity: 0; }
 /* while the red card slides over it, the city stays where it is */
 .foot.pinned .base { margin-top: 70svh; }
-.name { position: relative; padding-top: .48em; font-size: 25cqw; line-height: .8; word-spacing: 0; }
+.name { position: relative; padding-top: .48em; font-size: 24.2cqw; line-height: .8; word-spacing: 0; }
 .name .wordmark { z-index: 2; }
 .name .glass { stroke-width: 4; }
 .peekers { position: absolute; inset: .14em 0 0; }
@@ -310,8 +310,8 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .scene { --drop: 21svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
   .cam > .bg { -webkit-mask: linear-gradient(#0000, #000 15%); mask: linear-gradient(#0000, #000 15%); }
   /* the top of this painting is grey cloud, so here the sunset lower down is carried up into the plain colour instead */
-  .s-pot, .pot-ground { background: #dfa98c; }
-  .pot .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
+  .s-bowl, .bowl-ground { background: #dfa98c; }
+  .bowl .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
   .scene .words { top: calc(var(--top) + 3.5svh - var(--drop)); }
   .shot h3 { display: block; text-align: left; font-size: min(12.5vw, 7.6svh); }
   .s-win h3 { font-size: min(10.5vw, 6.4svh); }
@@ -331,7 +331,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .s-win .foe { z-index: 0; }
   .prize { left: var(--pad); top: auto; bottom: calc(var(--low) + 166px); gap: 1.4svh; }
   .won { font-size: min(19vw, 9.6svh); }
-  .s-pot .mask { width: 6%; top: 2%; }
+  .s-bowl .mask { width: 6%; top: 2%; }
   .giver-l { left: 55%; }
   .giver-r { left: 72%; }
   .tag-l, .tag-r { width: 5.4%; top: 44.5%; }
@@ -375,10 +375,10 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .note { padding: 13px 16px 12px; font-size: 13.5px; line-height: 1.35; width: 34vw; }
   .s-face .note { left: 33vw; }
   .words, .s-face h3 { top: calc(var(--top) + 8px); }
-  .s-pot h3 { font-size: 17svh; }
+  .s-bowl h3 { font-size: 17svh; }
   .town h2 { font-size: 16svh; }
   .fans .window::after { inset: 16% 0 0; background: linear-gradient(#0e0b1100, #0e0b11cc 45%, var(--ink) 75%); }
-  .s-pot .coin { width: 24px; height: 24px; margin: -12px; }
+  .s-bowl .coin { width: 24px; height: 24px; margin: -12px; }
   .rain .coin { width: 32px; height: 32px; }
   .fans .window { min-height: var(--screen); }
   .say { gap: 8px 4vw; }
@@ -400,7 +400,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 @media (min-width: 600px) and (max-height: 719px) { .fighters.pinned .card figcaption { display: none; } }
 /* a wide, short window: the whole red card fits under the menu, masks and all */
 @media (min-width: 600px) and (min-height: 501px) and (max-height: 779px) {
-  .name { font-size: min(25cqw, (100svh - 290px) / 1.14); }
+  .name { font-size: min(24.2cqw, (100svh - 290px) / 1.14); }
   .small { flex-wrap: nowrap; gap: 30px; margin-top: 26px; }
   .small ul { flex: none; gap: 0 18px; }
   .small p { max-width: 50ch; font-size: 14px; line-height: 1.4; }
@@ -450,19 +450,19 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .choose .rule { margin-top: 6px; }
 }
 
-/* A tablet held upright keeps the computer's layout. The pot is so tall there that it would stand in front of its own words, so it sits lower */
+/* A tablet held upright keeps the computer's layout. The great cup is so tall there that it would stand in front of its own words, so it sits lower */
 @media (max-aspect-ratio: 1 / 1) and (min-width: 600px) and (min-height: 501px) {
-  .s-pot .scene { --drop: 15svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
-  .s-pot { background: #dfa98c; }
-  .s-pot .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
-  .s-pot .words { top: calc(var(--top) + 4svh - var(--drop)); }
-  .s-pot .mask { width: 7%; top: 10%; }
+  .s-bowl .scene { --drop: 15svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
+  .s-bowl { background: #dfa98c; }
+  .s-bowl .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
+  .s-bowl .words { top: calc(var(--top) + 4svh - var(--drop)); }
+  .s-bowl .mask { width: 7%; top: 10%; }
   .giver-l { left: 50%; }
   .note { width: 44vw; font-size: 18px; }
   .fighters.pinned .who { flex-direction: column; align-items: flex-start; gap: 2px; }
   .who b { font-size: 11vw; }
   .fans .window::after { inset: 28% 0 0; }
-  /* the words and the button stand in the sky, above the pot */
+  /* the words and the button stand in the sky, above the great cup */
   .ascent { --s: 14.6vw; --b: 15vw; }
   .ascent .scene { --drop: 24svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
   .ascent .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }

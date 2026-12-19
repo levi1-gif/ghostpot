@@ -25,7 +25,7 @@ export async function cardPicture(look: Look, name: string) {
   const font = getComputedStyle(document.body).fontFamily;
   g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
   let size = 130; do g.font = `900 extra-condensed ${size}px ${font}`; while (g.measureText(name.toUpperCase()).width > W * 0.72 && --size > 40);
-  g.fillText(name.toUpperCase(), W * 0.09, H * 0.915); g.font = `600 34px ${font}`; g.fillText('GhostPot', W * 0.09, H * 0.953);
+  g.fillText(name.toUpperCase(), W * 0.09, H * 0.915); g.font = `600 34px ${font}`; g.fillText('GhostCup', W * 0.09, H * 0.953);
   g.restore();
   g.strokeStyle = eye; g.shadowColor = eye; g.lineJoin = 'round'; g.lineWidth = 12;
   for (const b of [60, 22, 0]) { g.shadowBlur = b; g.stroke(edge); }

@@ -9,7 +9,7 @@ import { Mask } from './Eyes';
 import Ghost from './Ghost';
 import Scene from './Scene';
 
-// The leaderboard: the top three stand on their steps in front of the burning pot, everybody else climbs below them.
+// The leaderboard: the top three stand on their steps in front of the great burning cup, everybody else climbs below them.
 export default function Ranks() {
   const el = useRef<HTMLElement>(null), who = me.use(), [game, setGame] = useState(-1), [near, setNear] = useState(-1), { name, fx, alt } = SCENE_OF['/leaderboard'];
   // places nobody has earned yet are shown as open

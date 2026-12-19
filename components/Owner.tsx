@@ -21,10 +21,10 @@ export default function Owner() {
       {who?.owner ? <Room /> : known && <div className="sheet door">
         {start?.home ? <><h2>Open the owner&rsquo;s room</h2><p>This button only exists while the site runs on this computer. It signs you out of {who ? who.name : 'nothing'} and in as the owner. Online, you get in once with the owner&rsquo;s key.</p>
           <div className="acts"><button className="cut" type="button" onClick={async () => { try { await api('auth/home', {}); await me.refresh(); } catch (e) { setWrong(said(e)); } }}>Open it</button><a className="plain" href="/">Back home</a></div>{wrong && <p className="wrong" role="alert">{wrong}</p>}</>
-          : who?.kind === 'account' ? <form onSubmit={async e => { e.preventDefault(); setWrong(''); try { await api('owner/claim', { key }); await me.refresh(); } catch (x) { setWrong(said(x)); } }}><h2>This room is for the owner</h2><p>If you run GhostPot, type the owner&rsquo;s key. It works once, for one account.</p>
+          : who?.kind === 'account' ? <form onSubmit={async e => { e.preventDefault(); setWrong(''); try { await api('owner/claim', { key }); await me.refresh(); } catch (x) { setWrong(said(x)); } }}><h2>This room is for the owner</h2><p>If you run GhostCup, type the owner&rsquo;s key. It works once, for one account.</p>
               <label className="field text"><span>Owner&rsquo;s key</span><input value={key} onChange={e => setKey(e.target.value)} autoComplete="off" spellCheck={false} required /></label>{wrong && <p className="wrong" role="alert">{wrong}</p>}
               <div className="acts"><button className="cut" type="submit">Open the room</button><a className="plain" href="/">Back home</a></div></form>
-          : <><h2>This room is for the owner</h2><p>Everybody else can go back home. If you run GhostPot, sign in to your account first.</p><div className="acts"><a className="cut" href="/">Back home</a><a className="plain" href="/enter" onClick={() => next.set('/owner')}>Sign in</a></div></>}
+          : <><h2>This room is for the owner</h2><p>Everybody else can go back home. If you run GhostCup, sign in to your account first.</p><div className="acts"><a className="cut" href="/">Back home</a><a className="plain" href="/enter" onClick={() => next.set('/owner')}>Sign in</a></div></>}
       </div>}
     </main>
   );
@@ -36,7 +36,7 @@ function Room() {
   useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 10000); return () => clearInterval(t); }, [load]);
   const act = async (work: () => Promise<unknown>) => { setBusy(true); setWrong(''); try { await work(); await load(); } catch (e) { setWrong(said(e)); } finally { setBusy(false); } };
   if (!v) return <div className="sheet door"><p>{wrong || 'Opening.'}</p></div>;
-  const m = v.money, sums: [string, number][] = [['Given out', m.made], ['Players hold', m.players], ['In pots', m.pots], ['The 10%', m.fees], ...(m.gifts ? [['Gift coins', m.gifts] as [string, number]] : []), ...(m.bank ? [['Cashed out before', m.bank] as [string, number]] : [])];
+  const m = v.money, sums: [string, number][] = [['Given out', m.made], ['Players hold', m.players], ...(m.cups ? [['Waiting in cups', m.cups] as [string, number]] : []), ...(m.fees ? [['Kept before cups were free', m.fees] as [string, number]] : []), ...(m.gifts ? [['Gift coins', m.gifts] as [string, number]] : []), ...(m.bank ? [['Cashed out before', m.bank] as [string, number]] : [])];
   return (
     <div className="desk">
       {wrong && <p className="wrong" role="alert">{wrong}</p>}
@@ -52,7 +52,7 @@ function Room() {
 
       <section className="sheet"><h2>Coins</h2><dl className="sums">{sums.map(([n, x]) => <div key={n}><dt>{n}</dt><dd>{coins(Math.abs(x))}</dd></div>)}</dl><p className={m.off ? 'wrong' : 'right'}>{m.off ? `The record is off by ${coins(m.off)}. Something is wrong.` : 'Every coin is accounted for.'}</p></section>
 
-      {v.live.length > 0 && <section className="sheet"><h2>On the Watch page</h2><ul className="people">{v.live.map(l => <li key={l.id}><b>{l.names.join(' and ')}</b><span>{gameName(l.game, l.title)}</span><span>{l.links.map(s => <a key={s.id} className="plain" href={pageOf(s)} target="_blank" rel="noreferrer">{s.site === 'youtube' ? 'YouTube' : s.site === 'ghostpot' ? 'Live here' : s.id}</a>)}</span><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/matches/${l.id}/stream`, undefined, 'DELETE'))}>Take it down</button></li>)}</ul></section>}
+      {v.live.length > 0 && <section className="sheet"><h2>On the Watch page</h2><ul className="people">{v.live.map(l => <li key={l.id}><b>{l.names.join(' and ')}</b><span>{gameName(l.game, l.title)}</span><span>{l.links.map(s => <a key={s.id} className="plain" href={pageOf(s)} target="_blank" rel="noreferrer">{s.site === 'youtube' ? 'YouTube' : s.site === 'ghostcup' ? 'Live here' : s.id}</a>)}</span><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/matches/${l.id}/stream`, undefined, 'DELETE'))}>Take it down</button></li>)}</ul></section>}
 
       <section className="sheet"><h2>{v.people.length} {v.people.length === 1 ? 'person' : 'people'}</h2><p>You can look up the email behind a mask. Each time you do, it is written down. A suspended account opens again by itself when its time is up. A banned one stays shut. When two accounts have been used in one browser, it says so under both. They can still be two people who share a phone, so look before you ban.</p>
         <ul className="people">{v.people.map(p => { const l = fromCode(p.look) ?? ownLook(0); return <li key={p.id}><Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} /><b>{p.name}</b><span>{p.won} won, {p.lost} lost</span><span>{coins(p.balance)}</span>

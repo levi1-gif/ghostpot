@@ -6,7 +6,7 @@ import { show } from './matches.ts';
 import type { Who } from './players.ts';
 import { Stop } from './stop.ts';
 
-// Going live on GhostPot itself. The picture and the sound travel through LiveKit, which passes them on and keeps nothing.
+// Going live on GhostCup itself. The picture and the sound travel through LiveKit, which passes them on and keeps nothing.
 // We only say who may send, who may watch, and when it is over. Without the three keys none of this is offered.
 const keys = () => ({ url: process.env.LIVEKIT_URL ?? '', key: process.env.LIVEKIT_API_KEY ?? '', secret: process.env.LIVEKIT_API_SECRET ?? '' });
 export const canAir = () => { const k = keys(); return !!(k.url && k.key && k.secret); };
@@ -88,6 +88,6 @@ export async function seatAt(q: Q, id: string, who: Who | null) {
   if (who && (m.a === who.id || m.b === who.id || (await q('select 1 from lineups where match_id = $1 and player_id = $2', [id, who.id])).length)) throw new Stop(403, 'playing', 'You are playing this match, so you cannot watch it here.');
   return pass(`fan-${randomUUID()}`, roomOf(id), false);
 }
-// What a match really shows on one side: a stream on GhostPot only counts while its browser keeps answering. $n is the moment it must have answered after.
+// What a match really shows on one side: a stream on GhostCup only counts while its browser keeps answering. $n is the moment it must have answered after.
 export const shown = (side: Side, n: number) => `case when m.stream_${side} = '${HERE}' and not exists (select 1 from airs x where x.match_id = m.id and x.side = '${side}' and x.at > $${n}) then null else m.stream_${side} end`;
 export const answeredAfter = fresh;

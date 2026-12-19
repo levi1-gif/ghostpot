@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto';
-import { DAYS, ENTRY, FEE, GAMES, PLACES, ROUNDS, coins } from '../lib/data.ts';
+import { DAYS, GAMES, PLACES, PRIZE, ROUNDS } from '../lib/data.ts';
 import { DAY, HOUR, MINUTE, SECOND, now } from './clock.ts';
 import type { Q } from './db.ts';
-import { balance, cup as pot, move, player as purse } from './money.ts';
+import { move, player as purse } from './money.ts';
 import { tagFor } from './players.ts';
 import { Stop } from './stop.ts';
 
@@ -14,7 +14,7 @@ export type Match = {
   practice_says: 'agree' | 'disagree' | null; stream_a: string | null; stream_b: string | null; winner: string | null; how: string | null; again: number; again_why: string | null;
   play_at: Date | null; asked_at: Date | null; asked_by: string | null; ready_at: Date | null; disputed_at: Date | null; decided_at: Date | null; team_a: string | null; team_b: string | null;
 };
-export type Cup = { id: string; game: number; day: number; starts_at: Date; status: 'open' | 'playing' | 'won'; winner: string | null; practice: boolean };
+export type Cup = { id: string; game: number; day: number; starts_at: Date; status: 'open' | 'playing' | 'won'; winner: string | null; practice: boolean; prize: number };
 type Seat = { player_id: string; kind: string; lost_in: number | null };
 
 export const FINAL = ROUNDS.length - 1;
@@ -49,7 +49,7 @@ export async function openCups(q: Q) {
   const have = new Set((await q<{ k: number }>(`select game * 10 + day as k from cups where status = 'open'`)).map(r => r.k));
   for (let game = 0; game < GAMES.length; game++) for (let day = 0; day < DAYS.length; day++) {
     if (have.has(game * 10 + day)) continue;
-    await q(`insert into cups (game, day, starts_at, status, created_at) values ($1, $2, $3, 'open', $4) on conflict (game, day) where status = 'open' do nothing`, [game, day, startOf(day), now()]);
+    await q(`insert into cups (game, day, starts_at, status, created_at, prize) values ($1, $2, $3, 'open', $4, $5) on conflict (game, day) where status = 'open' do nothing`, [game, day, startOf(day), now(), PRIZE]);
   }
 }
 
@@ -57,11 +57,11 @@ export async function openCups(q: Q) {
 const seatPractice = (q: Q, cupId: string, n: number) => q(
   `insert into seats (cup_id, player_id, at) select $1::uuid, id, $2::timestamptz from players where kind = 'practice' and id not in (select player_id from seats where cup_id = $1) order by random() limit $3`, [cupId, now(), n]);
 
-const lock = async (q: Q, id: string) => (await q<Cup>('select id, game, day, starts_at, status, winner, practice from cups where id = $1 for update', [id]))[0];
+const lock = async (q: Q, id: string) => (await q<Cup>('select id, game, day, starts_at, status, winner, practice, prize from cups where id = $1 for update', [id]))[0];
 
 // The cup somebody still has a place in, if any.
 export const cupOf = async (q: Q, me: string) => (await q<Cup>(
-  `select c.id, c.game, c.day, c.starts_at, c.status, c.winner, c.practice from seats s join cups c on c.id = s.cup_id where s.player_id = $1 and (c.status = 'open' or (c.status = 'playing' and s.lost_in is null)) limit 1`, [me]))[0] ?? null;
+  `select c.id, c.game, c.day, c.starts_at, c.status, c.winner, c.practice, c.prize from seats s join cups c on c.id = s.cup_id where s.player_id = $1 and (c.status = 'open' or (c.status = 'playing' and s.lost_in is null)) limit 1`, [me]))[0] ?? null;
 // Every free match somebody still has to play, alone or in a team, soonest first. One is "on" from ten minutes before its time. Before that it is only in the diary and blocks nothing.
 export const friendliesOf = (q: Q, me: string) => q<Match>(
   `select * from matches where cup_id is null and (a = $1 or b = $1 or id in (select match_id from lineups where player_id = $1)) and status in ('waiting', 'ready') order by play_at nulls first, created_at desc`, [me]);
@@ -83,18 +83,15 @@ export async function enter(q: Q, id: string, me: string, tag?: unknown) {
   await free(q, me); await tagFor(q, me, c.game, tag);
   const taken = (await q<{ n: number }>('select count(*)::int as n from seats where cup_id = $1', [id]))[0].n;
   if (c.status !== 'open' || taken >= PLACES) throw new Stop(409, 'full', 'That cup has just filled up. Pick another one.');
-  if (await balance(q, purse(me)) < ENTRY) throw new Stop(402, 'broke', `You need ${coins(ENTRY)} to enter. Get more first, they are free.`);
-  const [seat] = await q<{ id: string }>('insert into seats (cup_id, player_id, at) values ($1, $2, $3) returning id', [id, me, now()]);
-  await move(q, `entry:${seat.id}`, 'entry', id, [[purse(me), -ENTRY], [pot(id), ENTRY]]);
+  await q('insert into seats (cup_id, player_id, at) values ($1, $2, $3)', [id, me, now()]);
   await note(q, 'entered', id, null, me);
   if (taken + 1 === PLACES) await start(q, c);
 }
 
-// Takes somebody out of a cup that has not started and gives their entry back. why: they left, or nobody else came
-async function giveBack(q: Q, id: string, who: string, why: 'left' | 'alone') {
+// Takes somebody out of a cup that has not started. why: they left, or nobody else came
+async function takeOut(q: Q, id: string, who: string, why: 'left' | 'alone') {
   const [seat] = await q<{ id: string }>('delete from seats where cup_id = $1 and player_id = $2 returning id', [id, who]);
   if (!seat) throw new Stop(404, 'gone', 'You do not have a place in this cup.');
-  await move(q, `refund:${seat.id}`, 'refund', id, [[pot(id), -ENTRY], [purse(who), ENTRY]]);
   await note(q, why, id, null, who);
 }
 
@@ -103,13 +100,13 @@ export async function leave(q: Q, id: string, me: string) {
   // a practice cup is nobody else's, so you can walk out of it whenever you like
   if (c?.practice) return void await refresh(q, id, t => { const m = t.all.find(x => (x.status === 'ready' || x.status === 'disputed') && (x.a === me || x.b === me)); if (m) t.decide(m, m.a === me ? m.b : m.a, 'cancelled'); });
   if (c?.status !== 'open') throw new Stop(409, 'started', 'This cup has started, so nobody can leave it any more.');
-  await giveBack(q, id, me, 'left');
+  await takeOut(q, id, me, 'left');
 }
 
 // A cup to learn with: you and 19 practice ghosts, right now. It costs nothing, pays nothing and is not counted anywhere.
 export async function practise(q: Q, game: number, me: string) {
   await free(q, me);
-  const [c] = await q<Cup>(`insert into cups (game, day, starts_at, status, practice, created_at) values ($1, 0, $2, 'playing', true, $2) returning id, game, day, starts_at, status, winner, practice`, [game, now()]);
+  const [c] = await q<Cup>(`insert into cups (game, day, starts_at, status, practice, created_at) values ($1, 0, $2, 'playing', true, $2) returning id, game, day, starts_at, status, winner, practice, prize`, [game, now()]);
   await q('insert into seats (cup_id, player_id, at) values ($1, $2, $3)', [c.id, me, now()]);
   await start(q, c);
 }
@@ -221,9 +218,8 @@ export class Table {
     if (this.champion) {
       const w = this.champion;
       await q(`update cups set status = 'won', winner = $2, won_at = $3 where id = $1`, [cup.id, w, this.t]); cup.status = 'won'; cup.winner = w;
-      // the pot is what the people in this cup put in, however many came
-      const full = await balance(q, pot(cup.id)), fee = Math.round(full * FEE);
-      if (full) await move(q, `prize:${cup.id}`, 'prize', cup.id, [[pot(cup.id), -full], [this.practice(w) ? 'mint' : purse(w), full - fee], ['house', fee]]);
+      // the prize that was set before anybody came in
+      if (cup.prize && !this.practice(w)) await move(q, `prize:${cup.id}`, 'prize', cup.id, [['mint', -cup.prize], [purse(w), cup.prize]]);
       await note(q, 'won', cup.id, null, w);
     }
   }
@@ -247,13 +243,13 @@ async function settle(q: Q, c: Cup, work: (t: Table) => void | Promise<void> = (
   await t.save();
 }
 
-// Brings a cup up to date. A cup whose time has come starts if at least two people are in it. Somebody who waited alone gets their coins back, and the cup moves to its next time.
+// Brings a cup up to date. A cup whose time has come starts if at least two people are in it. Somebody who waited alone is told, and the cup moves to its next time.
 export async function refresh(q: Q, id: string, work?: (t: Table) => void | Promise<void>) {
   const c = await lock(q, id);
   if (c?.status === 'open' && c.starts_at.getTime() <= now().getTime()) {
     const seats = await kinds(q, id);
     if (seats.length > 1) await start(q, c);
-    else { if (seats[0]) await giveBack(q, id, seats[0].player_id, 'alone'); c.starts_at = startOf(c.day); await q('update cups set starts_at = $2 where id = $1', [id, c.starts_at]); }
+    else { if (seats[0]) await takeOut(q, id, seats[0].player_id, 'alone'); c.starts_at = startOf(c.day); await q('update cups set starts_at = $2 where id = $1', [id, c.starts_at]); }
   }
   if (c) await settle(q, c, work);
   return c;

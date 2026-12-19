@@ -6,13 +6,13 @@ The browser shows things and asks for things. It is never trusted to say who won
 
 Amounts are whole units, a thousand to a coin. Every movement is a transfer with two or more lines that add up to zero, so coins can move but never appear or vanish. The database itself refuses to change or delete a line. A player's balance is the sum of their lines.
 
-Each transfer has a key, such as "this player's entry to this cup", so the same thing can never be charged twice, even with two tabs open.
+Each transfer has a key, such as "the prize of this cup", so the same thing can never be paid twice, even with two tabs open.
 
-A cup takes 500 coins from each player, up to 20 of them. A full cup pays 9,000 to the winner, and 1,000 (10%) leave the game. With fewer players the pot is smaller and the split is the same. Coins are free, and nothing turns them into money.
+A cup is free to enter. Its prize is written down when the cup is made, so it is the same with two players or twenty, and the site puts it up and keeps none of it. Coins are only ever won, and nothing turns them into money. It used to work differently: players put coins in and the winner took most of them. When that changed, every coin still sitting in a cup went back to whoever put it there.
 
 ## Cups
 
-A real cup only has people in it. It starts when it is full, or at its time if at least two people are in. Somebody drawn against an empty place goes straight through, and that does not count on the leaderboard. Somebody who turns up alone gets their coins back.
+A real cup only has people in it. It starts when it is full, or at its time if at least two people are in. Somebody drawn against an empty place goes straight through, and that does not count on the leaderboard. Somebody who turns up alone is told so, and the cup moves to its next evening.
 
 A practice cup is one person and 19 practice ghosts. It takes no coins, pays nothing and never touches the leaderboard, so there is nothing to farm.
 
@@ -24,7 +24,7 @@ A captain's page says "still looking" every few seconds. Two teams are matched w
 
 ## Gifts
 
-Gift coins are for real money one day, so they are kept in accounts of their own. Nothing moves between them and the free coins that pay for cups. Nobody can send a gift to themselves, or to somebody in the same cup or match. Until a payment company is connected the server refuses every gift on the live site.
+Gift coins are for real money one day, so they are kept in accounts of their own. Nothing moves between them and the coins people win in cups. Nobody can send a gift to themselves, or to somebody in the same cup or match. Until a payment company is connected the server refuses every gift on the live site.
 
 ## Rushes
 
@@ -51,7 +51,7 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 ## Sign in and privacy
 
 - An account is an email and a password. The password and the recovery code are kept only as scrypt hashes. A wrong password and an unknown email get the same answer in about the same time.
-- GhostPot sends no emails. The recovery code, shown once, is the only way back into an account. Using it signs out every other browser.
+- GhostCup sends no emails. The recovery code, shown once, is the only way back into an account. Using it signs out every other browser.
 - Trying passwords, recovery codes, owner's keys or links one after another is stopped after a few goes.
 - Passwords people use everywhere are refused, and so are phone numbers, your ghost name and your email. Changing a password asks for the old one and signs out every other browser.
 - Each browser keeps a random number after signing out. When two accounts have been used in one browser, the owner sees it. It can still be two people who share a phone, so nothing is banned by itself.
@@ -61,19 +61,19 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 - Pictures and links sent as proof are deleted after a week.
 - The browser holds a random token in a cookie that scripts cannot read. The database holds only its hash.
 - Every request that changes something must come from the site itself, and nobody can send too many at once.
-- No other site can put a GhostPot page inside its own. The browser is told to load scripts, styles and data only from GhostPot, and to let only YouTube and Twitch play inside a page. When live streaming is switched on, LiveKit's addresses are let in too.
+- No other site can put a GhostCup page inside its own. The browser is told to load scripts, styles and data only from GhostCup, and to let only YouTube and Twitch play inside a page. When live streaming is switched on, LiveKit's addresses are let in too.
 - What people write next to a match is deleted after a week. Links are refused, and the two players and the owner can remove any line.
 - Guests can do everything except stream and add links to their profile. They can keep their ghost later by adding an email and a password.
 
 ## Live streams
 
-A player can paste a YouTube or Twitch link, or go live on GhostPot itself. The second one needs three LiveKit keys (see [going-online.md](going-online.md)). Without them it is not offered, and the rest of the site works the same.
+A player can paste a YouTube or Twitch link, or go live on GhostCup itself. The second one needs three LiveKit keys (see [going-online.md](going-online.md)). Without them it is not offered, and the rest of the site works the same.
 
 - The player's browser shares one screen or window, with its sound, at up to 720p. Only computers can do this: phone browsers cannot share a screen, so phones and consoles use YouTube or Twitch.
 - `server/air.ts` hands out passes that last five minutes. A player's pass can only send a screen, its sound and a microphone. A fan's pass can only watch. Neither carries a name.
 - Each match has one room. When both players are live, fans see both screens in it and pick whose sound they hear. The two players cannot open their own match.
 - The player's browser says "still here" every 20 seconds. After 75 seconds without it the stream leaves the Watch page. A stream also ends with the match, when the owner takes it down, and after two hours.
-- GhostPot records nothing.
+- GhostCup records nothing.
 - Fans can write next to any match that is being shown (`server/chat.ts`). Everybody can read, and only accounts can write.
 
 ## Endpoints
@@ -91,7 +91,7 @@ A player can paste a YouTube or Twitch link, or go live on GhostPot itself. The 
 | `GET /api/play` | Everything the Play screen needs |
 | `POST /api/friendlies`, `GET` and `POST /api/friendlies/:invite` | Make, look at and accept an invite |
 | `POST /api/matches/:id/claim`, `/proof`, `/time`, `/stream`, `/quit` | Answer, send proof, change the time, go live, cancel |
-| `POST`, `PUT`, `DELETE /api/matches/:id/live` | Go live on GhostPot itself, say "still here", and stop |
+| `POST`, `PUT`, `DELETE /api/matches/:id/live` | Go live on GhostCup itself, say "still here", and stop |
 | `POST /api/matches/:id/seat` | A pass to watch a match that is live here |
 | `GET`, `POST`, `DELETE /api/matches/:id/chat` | Read, write and remove lines next to a match |
 | `GET`, `POST`, `PUT`, `DELETE /api/teams` | Your team: see it, make it, say how many you want to face, leave it |
@@ -99,7 +99,7 @@ A player can paste a YouTube or Twitch link, or go live on GhostPot itself. The 
 | `POST /api/teams/look`, `/teams/rivals/:id` | Look for a match, or pick a team that is looking |
 | `POST /api/gifts`, `/api/matches/:id/gift` | Send a gift. Switched off on the live site |
 | `GET /api/watch`, `GET /api/ranks` | Live matches, and the leaderboard |
-| `GET /api/wallet`, `POST /api/wallet/topup` | Your coins, and more of them for free when you run out |
+| `GET /api/wallet` | Your coins, and every time they moved |
 | `POST /api/owner/claim` | Become the owner with the key, once |
 | `GET /api/owner` and the calls under it | Owner only |
 

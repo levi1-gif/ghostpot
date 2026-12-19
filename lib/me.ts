@@ -10,7 +10,7 @@ export class No extends Error { code: string; constructor(message: string, code:
 export async function api<T = { ok: true }>(path: string, send?: object | Blob, method = send === undefined ? 'GET' : 'POST'): Promise<T> {
   let r: Response;
   try { r = await fetch(`/api/${path}`, { method, cache: 'no-store', headers: send === undefined || send instanceof Blob ? undefined : { 'content-type': 'application/json' }, body: send === undefined ? undefined : send instanceof Blob ? send : JSON.stringify(send) }); }
-  catch { throw new No('We cannot reach GhostPot. Check your internet and try again.', 'offline'); }
+  catch { throw new No('We cannot reach GhostCup. Check your internet and try again.', 'offline'); }
   const out = await r.json().catch(() => null);
   if (!r.ok) throw new No(out?.error ?? 'Something broke on our side. Try again in a moment.', out?.code ?? 'broke');
   return out as T;

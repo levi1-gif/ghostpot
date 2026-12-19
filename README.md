@@ -1,10 +1,10 @@
-# GhostPot
+# GhostCup
 
 **Live: [ghostpot.vercel.app](https://ghostpot.vercel.app)**
 
-Knockout cups for people who play eFootball, EA FC, Mortal Kombat, COD Mobile and Free Fire. Up to twenty players enter, they play 1v1 in their own game until one is left, and the winner takes the pot. Outside the cups, friends and teams play any game they like, from 1v1 to 5v5. Players can stream their matches, and anybody can watch them on the site. Everybody wears a mask: other people see a ghost name and a character, and only the player you are matched with sees your in-game name.
+Knockout cups for people who play eFootball, EA FC, Mortal Kombat, COD Mobile and Free Fire. Up to twenty players enter, they play 1v1 in their own game until one is left, and the winner gets the prize. Outside the cups, friends and teams play any game they like, from 1v1 to 5v5. Players can stream their matches, and anybody can watch them on the site. Everybody wears a mask: other people see a ghost name and a character, and only the player you are matched with sees your in-game name.
 
-**It is free.** Everybody starts with 2,000 coins and gets more for free when they run out. Coins cannot be bought, sold or turned into money. Real cups only have people in them. Practice cups are separate, cost nothing, pay nothing and never count.
+**It is free.** Nobody pays to enter a cup. Each one has a single prize, 10,000 coins, set before anybody comes in, and it does not change with how many people play. Coins are only ever won. They cannot be bought, sold or turned into money, and nobody can put them on who wins. Real cups only have people in them. Practice cups are separate, cost nothing, pay nothing and never count.
 
 ![The home page](docs/home.jpg)
 
@@ -32,13 +32,13 @@ To put it online, follow [docs/going-online.md](docs/going-online.md).
 ## What it does
 
 - **Accounts** with an email and a password, or a guest ghost that can be turned into an account later.
-- **Cups.** The server draws the bracket, runs up to five rounds and gives the winner the pot, minus 10%. A cup starts with two people or more. If only one came, they get their coins back.
+- **Cups.** The server draws the bracket, runs up to five rounds and gives the winner the whole prize. A cup starts with two people or more. If only one came, it moves to its next evening.
 - **Who won.** Both players answer without seeing the other's answer. From the quarter-finals on, each also needs a score screen. If the answers differ, recordings go to the owner. Nobody can win by getting friends to vote.
 - **Free matches with a friend**, from an invite link.
 - **Teams.** A captain sends one link that brings up to five people in. Then they look for another team, or send it a link. The sizes do not have to match, so 1v2 works too.
 - **Any other game.** Pick "Other game" and write its name. Friends and teams can play it and stream it.
 - **Pick when to play.** Either player can ask for another time, and it changes once the other agrees.
-- **Stream and watch.** On a computer, players go live on GhostPot itself by sharing their screen. From a phone or console they paste a YouTube or Twitch link. Either way the match plays on the Watch page, side by side if both players are live here, with a chat next to it.
+- **Stream and watch.** On a computer, players go live on GhostCup itself by sharing their screen. From a phone or console they paste a YouTube or Twitch link. Either way the match plays on the Watch page, side by side if both players are live here, with a chat next to it.
 - **Profiles** with how many matches you played, won, drew and lost, which games they were, your last ten and, if you want to be known, your own links.
 - **Gifts (not open yet).** Viewers will buy gift coins, send them to a player, and the player can turn them into money. They never mix with the free cup coins. It needs a payment company first, so on the live site it is switched off.
 - **Make your ghost.** 86,240 characters from painted parts, kept on your account.
@@ -66,4 +66,4 @@ npm test
 
 Real money, on purpose. There is no way to pay in, cash out or win a prize worth money.
 
-GhostPot is not connected to any of the games or companies named here.
+GhostCup is not connected to any of the games or companies named here.

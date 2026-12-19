@@ -26,7 +26,7 @@ function Trailer() {
   useEffect(() => { if (on || calm()) quiet.current?.pause(); else quiet.current?.play().catch(() => {}); }, [on]);
   const done = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); setOn(false); };
   return <>
-    <video ref={full} className="full" src={TRAILER} preload="none" playsInline controls={on} onEnded={done} tabIndex={on ? 0 : -1} aria-hidden={!on} aria-label="The GhostPot trailer" />
+    <video ref={full} className="full" src={TRAILER} preload="none" playsInline controls={on} onEnded={done} tabIndex={on ? 0 : -1} aria-hidden={!on} aria-label="The GhostCup trailer" />
     <video ref={quiet} src={TRAILER_LOOP || TRAILER} poster="/art/film@2x.webp" preload="none" muted loop playsInline aria-hidden="true" tabIndex={-1} style={{ visibility: on ? 'hidden' : 'visible' }} />
     {!on && <button className="press" type="button" onClick={() => { setOn(true); roll(full.current!); }}><span className="cut"><svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M0 0l12 7-12 7z" /></svg>Play with sound</span></button>}
   </>;
@@ -76,7 +76,7 @@ export default function Watch() {
           <div className="peer one" aria-hidden="true"><Mask finish={FIGHTERS[a.mask].mask} eye={EYES[a.eye].c} mood={show?.winner === 'b' ? 'lost' : 'angry'} /></div>
           <div className="peer two" aria-hidden="true"><Mask finish={FIGHTERS[b.mask].mask} eye={EYES[b.eye].c} mood={show?.winner === 'a' ? 'lost' : 'angry'} /></div>
           <div className="screen">
-            {playing && show.stream.site === 'ghostpot' ? <Live key={show.match} match={show.match} names={{ a: show.a.name, b: show.b.name }} />
+            {playing && show.stream.site === 'ghostcup' ? <Live key={show.match} match={show.match} names={{ a: show.a.name, b: show.b.name }} />
               : playing && !away ? <iframe key={show.id} src={frameOf(show.stream, host)} title={`${show.a.name} against ${show.b.name}`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
               : !show && TRAILER ? <Trailer />
               : <div className="idle">

@@ -14,7 +14,7 @@ import Portrait from './Portrait';
 import Scene from './Scene';
 
 // The scene behind a player is the background of their own card. A plain colour gets the city at night.
-const SCENES = { city: '/characters', arena: '/watch', night: '/join', pot: '/leaderboard' } as const;
+const SCENES = { city: '/characters', arena: '/watch', night: '/join', bowl: '/leaderboard' } as const;
 // How wide one line is, counted in ordinary letters: an M or a W takes the room of one and a half.
 const long = (lines: string[]) => Math.max(...lines.map(l => [...l.toUpperCase()].reduce((n, c) => n + ('MW'.includes(c) ? 1.55 : 1), 0)));
 // A name stands on one line or two, whichever keeps it biggest.
@@ -43,7 +43,7 @@ export default function Player({ v }: { v: PlayerView }) {
 
   const share = async () => {
     const url = location.origin + pageFor(v.name);
-    try { if (navigator.share && matchMedia('(hover: none)').matches) return await navigator.share({ title: `${v.name} on GhostPot`, url }); await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* they closed it, or the browser said no */ }
+    try { if (navigator.share && matchMedia('(hover: none)').matches) return await navigator.share({ title: `${v.name} on GhostCup`, url }); await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* they closed it, or the browser said no */ }
   };
   const all = played(v), most = [...v.games.map((g, i) => [GAMES[i].name, played(g)] as const), ...v.others.map(o => [o.title, played(o)] as const)].reduce((a, b) => (b[1] > a[1] ? b : a), ['', 0] as readonly [string, number])[0];
   const sums: [string, number][] = [['Played', all], ['Won', v.won], ['Drawn', v.drawn], ['Lost', v.lost]];
@@ -65,7 +65,7 @@ export default function Player({ v }: { v: PlayerView }) {
 
       {links.length > 0 && <section className="bay found"><h2>{mine ? 'Where people find you' : `Find ${v.name}`}</h2>
         <ul className="tonight">{links.map(l => <li key={l.site} className="pop"><a href={linkTo(l)} target="_blank" rel="noopener noreferrer nofollow"><b>{SITES.find(s => s.id === l.site)!.name}</b><span>@{l.name}</span><span>Open</span></a></li>)}</ul>
-        <p className="fine">{mine ? 'Everybody can see these.' : 'The player added these. GhostPot does not check whose they are.'}</p></section>}
+        <p className="fine">{mine ? 'Everybody can see these.' : 'The player added these. GhostCup does not check whose they are.'}</p></section>}
       {mine && <section className="bay unmask"><h2>{links.length ? 'Change your links' : 'Want to be known?'}</h2>{who!.kind === 'guest' ? <div className="sheet pop"><p>Add your TikTok, YouTube, Twitch or Instagram here and people can follow you. Guests cannot do this yet, so make an account and keep this ghost first.</p><div className="acts"><a className="cut" href="/enter">Make an account</a></div></div> : <Known links={links} onSaved={setLinks} />}</section>}
 
       <section className="bay"><h2>{their} games</h2>
