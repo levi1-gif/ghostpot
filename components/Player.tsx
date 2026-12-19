@@ -1,14 +1,15 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
 import { wide } from '../lib/art';
-import { ARENAS, FIGHTERS, GAMES, ROUNDS, SCENE_OF, dayIn } from '../lib/data';
+import { ARENAS, FIGHTERS, GAMES, ROUNDS, SCENE_OF, amount, dayIn } from '../lib/data';
 import { SITES, linkTo, type Link, type Site } from '../lib/links';
 import { BACKS, EYES, fromCode, ownLook } from '../lib/look';
-import { api, me, pick, said } from '../lib/me';
+import { api, me, next, pick, said } from '../lib/me';
 import { pageFor } from '../lib/names';
 import type { PlayerView } from '../lib/views';
 import { Mask } from './Eyes';
+import Gift from './Gift';
 import Portrait from './Portrait';
 import Scene from './Scene';
 
@@ -27,7 +28,7 @@ const day = (iso: string, how: Intl.DateTimeFormatOptions = { month: 'long', yea
 // One player, for anybody to open: the ghost standing tall, what they have won, and where to find them if they want to be known.
 export default function Player({ v }: { v: PlayerView }) {
   const el = useRef<HTMLElement>(null), who = me.use(), mine = who?.name === v.name, look = (mine && who?.look) || fromCode(v.look) || ownLook(0), art = BACKS[look.back].art as keyof typeof SCENES | undefined, { name: scene, fx, alt } = SCENE_OF[SCENES[art ?? 'night']];
-  const [links, setLinks] = useState<Link[]>(v.links), [copied, setCopied] = useState(false), lines = inLines(v.name), their = mine ? 'Your' : 'Their';
+  const [links, setLinks] = useState<Link[]>(v.links), [copied, setCopied] = useState(false), [giving, setGiving] = useState(false), lines = inLines(v.name), their = mine ? 'Your' : 'Their';
 
   useGSAP(() => {
     if (!matchMedia(MOVE).matches) return;
@@ -51,8 +52,9 @@ export default function Player({ v }: { v: PlayerView }) {
       <section className="dossier" aria-label="Record">
         {v.live ? <a className="cut big" href="/watch">Watch live</a> : v.in && <p className="place-in">In the {GAMES[v.in.game].name} cup, {dayIn(v.in.day)}. <a href="/play" onClick={() => pick.set({ game: v.in!.game, day: v.in!.day })}>{mine ? 'See your cup' : 'Enter it too'}</a></p>}
         <dl className="tally"><i />{sums.map(([n, x]) => <div key={n} className={x === 'Not yet' ? 'none-yet' : ''}><dt>{n}</dt><dd>{x}</dd></div>)}</dl>
-        <div className="acts"><button className="cut" type="button" onClick={share}>{copied ? 'Link copied' : 'Share this page'}</button>{mine && <a className="plain" href="/characters">Change your ghost</a>}</div>
-        <p className="since">{v.guest ? 'A guest, here' : 'Here'} since {day(v.since)}. {links.length ? '' : mine ? 'Nothing here says who you are.' : 'They have not said who they are.'}</p>
+        <div className="acts"><button className="cut" type="button" onClick={share}>{copied ? 'Link copied' : 'Share this page'}</button>{mine ? <a className="plain" href="/characters">Change your ghost</a> : v.gifts.open && (who?.kind === 'account' ? <button className="plain" type="button" onClick={() => setGiving(true)}>Send a gift</button> : <a className="plain" href="/enter" onClick={() => next.set(pageFor(v.name))}>Send a gift</a>)}</div>
+        {giving && <Giving name={v.name} onShut={() => setGiving(false)} />}
+        <p className="since">{v.guest ? 'A guest, here' : 'Here'} since {day(v.since)}. {links.length ? '' : mine ? 'Nothing here says who you are.' : 'They have not said who they are.'}{v.gifts.got ? ` ${mine ? 'You have' : 'They have'} been sent ${amount(v.gifts.got)} gift coins.` : ''}</p>
       </section>
 
       {links.length > 0 && <section className="bay found"><h2>{mine ? 'Where people find you' : `Find ${v.name}`}</h2>
@@ -62,7 +64,7 @@ export default function Player({ v }: { v: PlayerView }) {
 
       <section className="bay"><h2>{their} games</h2>
         <ul className="lanes">{GAMES.map((g, i) => { const r = v.games[i], n = r.won + r.lost, a = ARENAS[i]; return <li key={g.name} className="pop" style={{ ['--at' as string]: a.at, background: a.ground }}>
-          <span className="pane" aria-hidden="true">{a.layers.map(l => <img key={l} {...wide(`${a.art}-${l}`)} sizes="(max-width: 899px) 100vw, 60vw" width={1344} height={756} alt="" loading="lazy" decoding="async" />)}</span>
+          <span className="pane" aria-hidden="true">{a.layers.map(l => <img key={l} {...wide(`${a.art}-${l}`)} sizes="(max-width: 599px) 100vw, 60vw" width={1344} height={756} alt="" loading="lazy" decoding="async" />)}</span>
           <b>{g.name}</b><span className="rec">{n ? `${r.won} won, ${r.lost} lost` : 'Not played yet'}</span>{n > 0 && <i className="bar" style={{ width: `${(r.won / n) * 100}%` }} />}</li>; })}</ul></section>
 
       <section className="bay bouts"><h2>Last matches</h2>
@@ -71,6 +73,16 @@ export default function Player({ v }: { v: PlayerView }) {
           : <div className="nothing pop"><p>{mine ? 'You have not played a cup match yet. The first one shows up here.' : `${v.name} has not played a cup match yet.`}</p><a className="cut" href="/join">See the cups</a></div>}
         <p className="fine">Only cup matches between two people are on this page. Practice cups, friend matches and empty places are not.</p></section>
     </main>
+  );
+}
+
+// Sending this player a gift, from their own page.
+function Giving({ name, onShut }: { name: string; onShut: () => void }) {
+  const box = useRef<HTMLDialogElement>(null); useEffect(() => { box.current!.showModal(); }, []);
+  return (
+    <dialog ref={box} className="facing giving" aria-label="Send a gift" onClose={onShut} onClick={e => e.target === box.current && box.current.close()}>
+      <div className="sheet"><h2>A gift for {name}</h2><Gift to={[{ key: name, name }]} onSend={async (to, coins) => { await api('gifts', { to, coins }); }} /><button className="plain" type="button" onClick={() => box.current?.close()}>Close</button></div>
+    </dialog>
   );
 }
 

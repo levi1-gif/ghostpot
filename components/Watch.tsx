@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { calm, roll } from '../lib/cinema';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
-import { FIGHTERS, GAMES, PLACES, ROUNDS, SCENE_OF, TRAILER, TRAILER_LOOP, dayIn } from '../lib/data';
+import { FIGHTERS, GAMES, PLACES, ROUNDS, SCENE_OF, TRAILER, TRAILER_LOOP, dayIn, gameName } from '../lib/data';
 import { BACKS, EYES, fromCode, ownLook } from '../lib/look';
 import { api, clock, me, pick, startsAt } from '../lib/me';
 import { pageFor } from '../lib/names';
@@ -13,13 +13,12 @@ import Ghost from './Ghost';
 import Live from './Live';
 import Portrait from './Portrait';
 import Scene from './Scene';
-import Sides from './Sides';
 import Talk from './Talk';
 
-const Named = ({ p }: { p: Face }) => (p.practice ? p.name : <a href={pageFor(p.name)}>{p.name}</a>);
+const Named = ({ p, team }: { p: Face; team: boolean }) => (p.practice || team ? p.name : <a href={pageFor(p.name)}>{p.name}</a>);
 const face = (code: string) => fromCode(code) ?? ownLook(0);
 const showing = (s: Show) => (s.both ? 'both screens' : `shown by ${s[s.from].name}`);
-const what = (s: Show) => `${GAMES[s.game].name}, ${s.friend ? 'a friend match' : ROUNDS[s.round].toLowerCase()}`;
+const what = (s: Show) => `${gameName(s.game, s.title)}, ${s.teams ? `${s.teams[0]}v${s.teams[1]}` : s.friend ? 'a friend match' : ROUNDS[s.round].toLowerCase()}`;
 
 // What is on the big screen while nobody is live: the trailer, small and silent until it is pressed, then from the start with sound.
 function Trailer() {
@@ -88,18 +87,16 @@ export default function Watch() {
           </div>
         </div>
         <div className="caption" aria-live="polite">
-          {show ? <><h2><Named p={show.a} /> <span>against</span> <Named p={show.b} /></h2><p>{show.live && <b className="live">Live</b>}{what(show)}, {showing(show)}{show.winner ? `. ${show[show.winner].name} won` : ''}.</p></>
+          {show ? <><h2><Named p={show.a} team={!!show.teams} /> <span>against</span> <Named p={show.b} team={!!show.teams} /></h2><p>{show.live && <b className="live">Live</b>}{what(show)}, {showing(show)}{show.winner ? `. ${show[show.winner].name} won` : ''}.</p></>
             : known && <><h2>Nobody is live right now</h2><p>This is the trailer. When a player streams their match, it plays on this screen. The next cups start {tonight[0] ? startsAt(tonight[0]) : 'this evening'}.</p></>}
         </div>
-        {show && <Talk key={show.match} match={show.match} who={who} />}
+        {show && <Talk key={show.match} match={show.match} who={who} gifts={now!.gifts && show.live ? [{ key: 'a', name: show.a.name }, { key: 'b', name: show.b.name }] : []} />}
       </section>
 
       {known && <>
         {rest.length > 0 && <section className="bay"><h2>Also on</h2><ul className="reel">{rest.map(s => <li key={s.id} className="pop"><button type="button" onClick={() => put(s.id)} style={{ ['--eye' as string]: EYES[face(s[s.from].look).eye].c }}>
           <span className="pairing" aria-hidden="true">{[s.a, s.b].map((p, i) => { const l = face(p.look); return <Mask key={i} className={i ? '' : 'flip'} finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} />; })}</span>
           <b>{s.a.name} <span>against</span> {s.b.name}</b><span className="rec">{what(s)}</span><em className={s.live ? 'live' : ''}>{s.live ? 'Live' : 'Again'}</em></button></li>)}</ul></section>}
-
-        <Sides backing={now?.backing ?? []} backed={now?.backed ?? []} soon={tonight[0]} who={who} onDone={refresh} />
 
         <section className="bay tonight"><h2>On tonight</h2><ul>{tonight.map(c => <li key={c.id} className="pop"><a href="/play" onClick={() => pick.set({ game: c.game, day: 0 })}><b>{GAMES[c.game].name}</b><span>{c.taken} of {PLACES} in</span><span>{startsAt(c)}</span></a></li>)}</ul></section>
 

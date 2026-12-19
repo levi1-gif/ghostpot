@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { gsap, useGSAP, unfold, MOVE } from '../lib/motion';
 import { wide } from '../lib/art';
-import { ARENAS, GAMES } from '../lib/data';
+import { ARENAS, GAMES, OTHER } from '../lib/data';
 import { ownLook } from '../lib/look';
 import { pick } from '../lib/me';
 import Portrait from './Portrait';
@@ -46,7 +46,7 @@ export default function Games() {
     <section ref={el} id="games" className="games" style={{ ['--now' as string]: ARENAS[on].ground }}>
       <div className="yard"><div data-deep>
         <Lines v={[22, 78]} h={[32, 68]} />
-        <header className="intro"><h2><span><i>Pick</i></span> <span><i>your</i></span> <span><i>game</i></span></h2><p>You play inside the game itself, on your own phone or console. GhostPot finds who you play, checks who won and keeps the score.</p></header>
+        <header className="intro"><h2><span><i>Pick</i></span> <span><i>your</i></span> <span><i>game</i></span></h2><p>You play inside the game itself, on your own phone or console. Go alone in a cup, or bring a team for a 2v2, 4v4 or even 1v2. GhostPot finds who you play and checks who won.</p></header>
         <div className="worlds">
           {ARENAS.map((a, i) => (
             <div key={i} className={i === on ? 'world on' : 'world'} aria-hidden="true" style={{ ['--at' as string]: a.at }}>
@@ -58,7 +58,7 @@ export default function Games() {
         </div>
         <div className={here ? 'choose here' : 'choose'}>
           <p className="ask">Pick your game</p>
-          <ul>{GAMES.map((g, i) => <li key={g.name}><button type="button" aria-pressed={i === on} onClick={() => setOn(i)}>{g.name}</button></li>)}</ul>
+          <ul>{GAMES.map((g, i) => <li key={g.name}><button type="button" aria-pressed={i === on} onClick={() => setOn(i)}>{g.name}</button></li>)}<li className="any"><a href="/play" onClick={() => pick.set({ game: OTHER, day: 0, how: 'friend' })}>Other game</a></li></ul>
           <a className="cut big" href="/play" onClick={() => pick.set({ game: on, day: 0 })}>Play {game.name}</a>
           <p className="rule" aria-live="polite">{game.rule}</p>
         </div>

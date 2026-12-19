@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { FIGHTERS, GAMES, ROUNDS, SCENE_OF, coins } from '../lib/data';
+import { FIGHTERS, GAMES, ROUNDS, SCENE_OF, coins, gameName } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, begin, clock, me, next, said } from '../lib/me';
 import { SITES, linkTo } from '../lib/links';
@@ -36,7 +36,7 @@ function Room() {
   useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 10000); return () => clearInterval(t); }, [load]);
   const act = async (work: () => Promise<unknown>) => { setBusy(true); setWrong(''); try { await work(); await load(); } catch (e) { setWrong(said(e)); } finally { setBusy(false); } };
   if (!v) return <div className="sheet door"><p>{wrong || 'Opening.'}</p></div>;
-  const m = v.money, sums: [string, number][] = [['Given out', m.made], ['Players hold', m.players], ['In pots', m.pots], ['The 10%', m.fees], ...(m.bank ? [['Cashed out before', m.bank] as [string, number]] : [])];
+  const m = v.money, sums: [string, number][] = [['Given out', m.made], ['Players hold', m.players], ['In pots', m.pots], ['The 10%', m.fees], ...(m.gifts ? [['Gift coins', m.gifts] as [string, number]] : []), ...(m.bank ? [['Cashed out before', m.bank] as [string, number]] : [])];
   return (
     <div className="desk">
       {wrong && <p className="wrong" role="alert">{wrong}</p>}
@@ -52,12 +52,14 @@ function Room() {
 
       <section className="sheet"><h2>Coins</h2><dl className="sums">{sums.map(([n, x]) => <div key={n}><dt>{n}</dt><dd>{coins(Math.abs(x))}</dd></div>)}</dl><p className={m.off ? 'wrong' : 'right'}>{m.off ? `The record is off by ${coins(m.off)}. Something is wrong.` : 'Every coin is accounted for.'}</p></section>
 
-      {v.live.length > 0 && <section className="sheet"><h2>On the Watch page</h2><ul className="people">{v.live.map(l => <li key={l.id}><b>{l.names.join(' and ')}</b><span>{GAMES[l.game].name}</span><span>{l.links.map(s => <a key={s.id} className="plain" href={pageOf(s)} target="_blank" rel="noreferrer">{s.site === 'youtube' ? 'YouTube' : s.site === 'ghostpot' ? 'Live here' : s.id}</a>)}</span><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/matches/${l.id}/stream`, undefined, 'DELETE'))}>Take it down</button></li>)}</ul></section>}
+      {v.live.length > 0 && <section className="sheet"><h2>On the Watch page</h2><ul className="people">{v.live.map(l => <li key={l.id}><b>{l.names.join(' and ')}</b><span>{gameName(l.game, l.title)}</span><span>{l.links.map(s => <a key={s.id} className="plain" href={pageOf(s)} target="_blank" rel="noreferrer">{s.site === 'youtube' ? 'YouTube' : s.site === 'ghostpot' ? 'Live here' : s.id}</a>)}</span><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/matches/${l.id}/stream`, undefined, 'DELETE'))}>Take it down</button></li>)}</ul></section>}
 
-      <section className="sheet"><h2>{v.people.length} {v.people.length === 1 ? 'person' : 'people'}</h2><p>You can look up the email behind a mask. Each time you do, it is written down. Closing an account signs that person out and keeps them out.</p>
+      <section className="sheet"><h2>{v.people.length} {v.people.length === 1 ? 'person' : 'people'}</h2><p>You can look up the email behind a mask. Each time you do, it is written down. A suspended account opens again by itself when its time is up. A banned one stays shut. When two accounts have been used in one browser, it says so under both. They can still be two people who share a phone, so look before you ban.</p>
         <ul className="people">{v.people.map(p => { const l = fromCode(p.look) ?? ownLook(0); return <li key={p.id}><Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} /><b>{p.name}</b><span>{p.won} won, {p.lost} lost</span><span>{coins(p.balance)}</span>
           <span className="does">{p.kind === 'guest' ? <span>Guest</span> : real[p.id] ? <span className="real">{real[p.id]}</span> : <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { const r = await api<{ email: string }>(`owner/people/${p.id}`, {}); setReal(o => ({ ...o, [p.id]: r.email })); })}>Show the email</button>}
-            <button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}`, { closed: !p.closed }, 'PUT'))}>{p.closed ? 'Open again' : 'Close account'}</button>
+            <button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}`, p.shut ? { closed: false } : { days: 7 }, 'PUT'))}>{p.shut ? 'Open again' : 'Suspend 7 days'}</button>
+            {p.shut ? <span>{p.shut.until ? `Suspended until ${new Date(p.shut.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : 'Banned'}</span> : <><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}`, { days: 30 }, 'PUT'))}>Suspend 30 days</button><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}`, { closed: true }, 'PUT'))}>Ban</button></>}
+            {p.twins.length > 0 && <span className="twins">Same browser as {p.twins.join(', ')}</span>}
             {p.links.length > 0 && <><span>{p.links.map(l => <a key={l.site} className="plain" href={linkTo(l)} target="_blank" rel="noreferrer nofollow">{SITES.find(s => s.id === l.site)!.name}</a>)}</span><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}/links`, undefined, 'DELETE'))}>Take the links off</button></>}</span></li>; })}</ul></section>
     </div>
   );

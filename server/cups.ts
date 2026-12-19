@@ -1,6 +1,5 @@
 import { randomInt } from 'node:crypto';
 import { DAYS, ENTRY, FEE, GAMES, PLACES, ROUNDS, coins } from '../lib/data.ts';
-import { payBacks } from './backs.ts';
 import { DAY, HOUR, MINUTE, SECOND, now } from './clock.ts';
 import type { Q } from './db.ts';
 import { balance, cup as pot, move, player as purse } from './money.ts';
@@ -10,10 +9,10 @@ import { Stop } from './stop.ts';
 export type Side = 'a' | 'b';
 export type Said = 'won' | 'lost' | 'draw';
 export type Match = {
-  id: string; cup_id: string | null; game: number; round: number; slot: number; a: string | null; b: string | null; code: string; invite: string | null;
+  id: string; cup_id: string | null; game: number; title: string | null; round: number; slot: number; a: string | null; b: string | null; code: string; invite: string | null;
   status: 'waiting' | 'ready' | 'disputed' | 'decided' | 'void'; said_a: Said | null; said_b: Said | null; said_a_at: Date | null; said_b_at: Date | null;
   practice_says: 'agree' | 'disagree' | null; stream_a: string | null; stream_b: string | null; winner: string | null; how: string | null; again: number; again_why: string | null;
-  play_at: Date | null; asked_at: Date | null; asked_by: string | null; ready_at: Date | null; disputed_at: Date | null; decided_at: Date | null;
+  play_at: Date | null; asked_at: Date | null; asked_by: string | null; ready_at: Date | null; disputed_at: Date | null; decided_at: Date | null; team_a: string | null; team_b: string | null;
 };
 export type Cup = { id: string; game: number; day: number; starts_at: Date; status: 'open' | 'playing' | 'won'; winner: string | null; practice: boolean };
 type Seat = { player_id: string; kind: string; lost_in: number | null };
@@ -24,11 +23,11 @@ export const THINKS = 2.5 * SECOND, WATCHES = 3.8 * SECOND;
 // how long real people get. Somebody in a practice cup keeps nobody waiting, so they get a whole day
 const PLAY_IN = 20 * MINUTE, ALONE_IN = DAY, ANSWER_IN = 5 * MINUTE, REFEREE_IN = 30 * MINUTE, REPLAYS = 2;
 
-// Fans can back a side for this long after the draw, so a cup match begins when that closes, or at the time both players agreed on
-const BACK_IN = 3 * MINUTE;
-export const kickoff = (m: Match) => { const from = m.ready_at!.getTime() + (m.cup_id && !m.again ? BACK_IN : 0); return m.play_at && m.play_at.getTime() > from ? m.play_at : new Date(from); };
+// Time to see who you were drawn against and find each other in the game. A cup match begins after this, or at the time both players agreed on
+const FIND_IN = 3 * MINUTE;
+export const kickoff = (m: Match) => { const from = m.ready_at!.getTime() + (m.cup_id && !m.again ? FIND_IN : 0); return m.play_at && m.play_at.getTime() > from ? m.play_at : new Date(from); };
 export const lateAt = (m: Match) => new Date(kickoff(m).getTime() + PLAY_IN);
-export const backable = (m: Match) => m.status === 'ready' && !m.again && !m.said_a && !m.said_b && now() < kickoff(m);
+
 
 const SAFE = 'ABCDEFGHJKMNPQRTUVWXY346789';   // no letters or numbers that look alike
 export const newCode = (n = 4) => Array.from({ length: n }, () => SAFE[randomInt(SAFE.length)]).join('');
@@ -63,9 +62,9 @@ const lock = async (q: Q, id: string) => (await q<Cup>('select id, game, day, st
 // The cup somebody still has a place in, if any.
 export const cupOf = async (q: Q, me: string) => (await q<Cup>(
   `select c.id, c.game, c.day, c.starts_at, c.status, c.winner, c.practice from seats s join cups c on c.id = s.cup_id where s.player_id = $1 and (c.status = 'open' or (c.status = 'playing' and s.lost_in is null)) limit 1`, [me]))[0] ?? null;
-// Every free match somebody still has to play, soonest first. One is "on" from ten minutes before its time. Before that it is only in the diary and blocks nothing.
+// Every free match somebody still has to play, alone or in a team, soonest first. One is "on" from ten minutes before its time. Before that it is only in the diary and blocks nothing.
 export const friendliesOf = (q: Q, me: string) => q<Match>(
-  `select * from matches where cup_id is null and (a = $1 or b = $1) and status in ('waiting', 'ready') order by play_at nulls first, created_at desc`, [me]);
+  `select * from matches where cup_id is null and (a = $1 or b = $1 or id in (select match_id from lineups where player_id = $1)) and status in ('waiting', 'ready') order by play_at nulls first, created_at desc`, [me]);
 export const isOn = (m: Match) => !m.play_at || m.play_at.getTime() - now().getTime() <= 10 * MINUTE;
 export const DIARY = 5;
 
@@ -227,7 +226,6 @@ export class Table {
       if (full) await move(q, `prize:${cup.id}`, 'prize', cup.id, [[pot(cup.id), -full], [this.practice(w) ? 'mint' : purse(w), full - fee], ['house', fee]]);
       await note(q, 'won', cup.id, null, w);
     }
-    if (!cup.practice) await payBacks(q, cup.id, [...this.touched].filter(m => m.status === 'decided' || m.status === 'void'));
   }
 }
 

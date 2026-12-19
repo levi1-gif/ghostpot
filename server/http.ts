@@ -1,8 +1,8 @@
-import { createHmac, randomInt } from 'node:crypto';
+import { createHmac, randomBytes, randomInt } from 'node:crypto';
 import { cookies } from 'next/headers';
-import { HOUR, MINUTE, now } from './clock.ts';
+import { DAY, HOUR, MINUTE, now } from './clock.ts';
 import { db, type Db, type Q } from './db.ts';
-import { STAYS, whoIs, type Who } from './players.ts';
+import { STAYS, usedIn, whoIs, type Who } from './players.ts';
 import { Stop } from './stop.ts';
 
 const LIVE = process.env.NODE_ENV === 'production';
@@ -14,6 +14,14 @@ export const pass = {
   give: async (token: string) => { (await cookies()).set(PASS, token, how(STAYS / 1000)); },
   take: async () => { (await cookies()).set(PASS, '', how(0)); }
 };
+
+// A random number that stays in the browser after signing out. When two accounts are used in one browser, the owner can see it
+const MARK = LIVE ? '__Host-gp-mark' : 'gp-mark';
+export async function remember(q: Q, token: string) {
+  const jar = await cookies(), had = jar.get(MARK)?.value, mark = had && /^[\w-]{22}$/.test(had) ? had : randomBytes(16).toString('base64url');
+  jar.set(MARK, mark, how((400 * DAY) / 1000)); await usedIn(q, mark, token);
+}
+export const letIn = async (q: Q, token: string) => { await pass.give(token); await remember(q, token); };
 
 // Counts how often somebody does something, and says no when it is too much.
 export async function limit(q: Q, key: string, most: number, ms: number) {
@@ -28,6 +36,8 @@ export const origin = (req: Request) => {
   const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
   return !ip || ['::1', '127.0.0.1', '::ffff:127.0.0.1'].includes(ip) ? null : blur(ip + new Date().toDateString());
 };
+// Links and codes cannot be found by trying them all
+export const limitCodes = async (q: Q, req: Request) => { const from = origin(req); if (from) await limit(q, `code:${from}`, 240, 10 * MINUTE); };
 // Somebody trying one password after another gets slowed down: from one place, on one email, and on one email from everywhere
 export async function limitGuesses(q: Q, req: Request, what: string, email: unknown) {
   const who = blur(String(email ?? '').trim().toLowerCase().slice(0, 254)), from = origin(req);
@@ -53,6 +63,7 @@ export function on(need: 'anyone' | 'player' | 'owner', work: (a: Ask) => Promis
       if (changes && who) await limit(d.q, `does:${who.id}`, 90, MINUTE);
       let body: Record<string, unknown> = {};
       if (changes && req.headers.get('content-type')?.includes('application/json')) {
+        if (Number(req.headers.get('content-length')) > 40000) throw new Stop(413, 'big', 'That is too much to send.');
         const text = await req.text(); if (text.length > 10000) throw new Stop(413, 'big', 'That is too much to send.');
         try { const b = JSON.parse(text || '{}'); if (b && typeof b === 'object' && !Array.isArray(b)) body = b; } catch { throw new Stop(400, 'json', 'We could not read that.'); }
       }

@@ -4,7 +4,7 @@ import { SITES, readName, type Link } from '../lib/links.ts';
 import { fromCode } from '../lib/look.ts';
 import { DAY, now } from './clock.ts';
 import type { Q } from './db.ts';
-import { GAMES, START } from '../lib/data.ts';
+import { OTHER, START, gameName } from '../lib/data.ts';
 import { move, player as purse } from './money.ts';
 import { Stop } from './stop.ts';
 
@@ -33,10 +33,18 @@ export async function whoIs(q: Q, token: string | undefined): Promise<Who | null
 // Not a full filter, only enough to keep the obvious ones off the board. The owner sees everybody.
 const UGLY = ['fuck', 'shit', 'nigg', 'cunt', 'rapist', 'hitler', 'nazi', 'porn', 'bitch', 'faggot', 'whore', 'slut', 'penis', 'pussy', 'ashawo', 'olosho'], OURS = ['ghostpot', 'admin', 'referee', 'official', 'practice'];
 const flat = (n: string) => n.toLowerCase().replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a').replace(/5/g, 's').replace(/[^\p{L}]/gu, '');
-export function goodName(raw: unknown) {
+export function goodName(raw: unknown, what = 'ghost') {
   const n = tidy(String(raw ?? ''));
-  if (!NAME.test(n)) throw new Stop(400, 'name', 'Your ghost name needs 3 to 16 letters or numbers.');
-  if ([...UGLY, ...OURS].some(w => flat(n).includes(w))) throw new Stop(400, 'name', 'Please pick another ghost name.');
+  if (!NAME.test(n)) throw new Stop(400, 'name', `Your ${what} name needs 3 to 16 letters or numbers.`);
+  if ([...UGLY, ...OURS].some(w => flat(n).includes(w))) throw new Stop(400, 'name', `Please pick another ${what} name.`);
+  return n;
+}
+// The name of a game that is not on our list. null for one that is
+export function goodGame(game: number, raw: unknown) {
+  if (game !== OTHER) return null;
+  const n = tidy(String(raw ?? ''));
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} .:&'+!-]{1,29}$/u.test(n) || /\.\p{L}{2,}/u.test(n)) throw new Stop(400, 'game', 'Write the name of the game, with 2 to 30 letters or numbers.');
+  if (UGLY.some(w => flat(n).includes(w))) throw new Stop(400, 'game', 'We cannot show that name to other players.');
   return n;
 }
 export const goodLook = (raw: unknown) => { const s = String(raw ?? ''); if (!fromCode(s)) throw new Stop(400, 'look', 'That ghost has a part we do not know.'); return s; };
@@ -80,11 +88,16 @@ export function goodEmail(raw: unknown) {
   if (e.length > 254 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>".]{2,}$/.test(e)) throw new Stop(400, 'email', 'That email does not look right. Check it and try again.');
   return e;
 }
-const OBVIOUS = ['password', '12345678', '123456789', '1234567890', 'qwertyuiop', 'qwerty123', 'password1', 'password123', '11111111', '00000000', 'iloveyou', 'ghostpot', 'football'];
-export function goodPassword(raw: unknown, email = '') {
-  const p = String(raw ?? '');
+// the words people reach for first. Numbers and signs stuck to either end do not make them any harder to guess
+const OBVIOUS = new Set(`password passw passwor qwerty qwertyuiop qwert asdfgh asdfghjkl zxcvbnm abc abcd abcde abcdef abcdefg abcdefgh letmein welcome admin administrator login secret changeme iloveyou iloveu loveme lovely monkey dragon master
+  princess sunshine shadow superman batman spiderman pokemon minecraft fortnite gamer gaming player football efootball soccer freefire callofduty codmobile mortalkombat playstation ghost ghostpot chelsea arsenal manchester manutd liverpool barcelona
+  realmadrid ronaldo messi naija nigeria lagos abuja jesus jesuschrist jesusislord godisgood godislove blessing blessed favour emmanuel samuel michael daniel david victor joshua money family mother father baby babygirl`.split(/\s+/));
+export function goodPassword(raw: unknown, email = '', name = '') {
+  const p = String(raw ?? ''), low = p.toLowerCase(), word = low.replace(/^[^a-z]+|[^a-z]+$/g, '').replace(/@/g, 'a').replace(/0/g, 'o').replace(/\$/g, 's').replace(/[^a-z]/g, '');
   if (p.length < 8 || p.length > 200) throw new Stop(400, 'password', 'Your password needs at least 8 characters.');
-  if (OBVIOUS.includes(p.toLowerCase()) || p.toLowerCase() === email) throw new Stop(400, 'password', 'That password is too easy to guess. Try a longer one.');
+  const same = (s: string) => s.length > 3 && (low === s || (p.length < 14 && word === s.replace(/[^a-z]/g, '') && word.length > 3));
+  // a common word, one key held down, only numbers (a phone number, a birthday), your own name or your own email
+  if ((p.length < 14 && OBVIOUS.has(word)) || /^(.)\1+$/.test(p) || (p.length < 16 && /^[\d\s.+-]+$/.test(p)) || same(email) || same(email.split('@')[0]) || same(name.toLowerCase())) throw new Stop(400, 'password', 'That password is too easy to guess. Try a longer one.');
   return p;
 }
 // GhostPot sends no emails, so this code is the way back in for somebody who forgets their password.
@@ -97,28 +110,32 @@ async function attach(q: Q, id: string, email: string, password: string, recover
   if (!p) throw new Stop(409, 'known', 'That email already has an account. Sign in instead.');
 }
 export async function signUp(tx: Tx, f: Partial<Form>) {
-  allowed(f); const name = goodName(f.name), look = goodLook(f.look), email = goodEmail(f.email), recovery = newRecovery(), [pass, code] = await Promise.all([scramble(goodPassword(f.password, email)), scramble(plainCode(recovery))]);
+  allowed(f); const name = goodName(f.name), look = goodLook(f.look), email = goodEmail(f.email), recovery = newRecovery(), [pass, code] = await Promise.all([scramble(goodPassword(f.password, email, name)), scramble(plainCode(recovery))]);
   return tx(async q => { const id = await make(q, 'account', name, look); if (!id) throw taken(); await attach(q, id, email, pass, code); return { recovery, token: await signIn(q, id) }; });
 }
 // A guest becomes an account with the same ghost, coins and record
 export async function keepGhost(tx: Tx, me: Who, f: Partial<Form>) {
   if (me.kind !== 'guest') throw new Stop(400, 'keep', 'This ghost already has an account.');
-  const email = goodEmail(f.email), recovery = newRecovery(), [pass, code] = await Promise.all([scramble(goodPassword(f.password, email)), scramble(plainCode(recovery))]);
+  const email = goodEmail(f.email), recovery = newRecovery(), [pass, code] = await Promise.all([scramble(goodPassword(f.password, email, me.name)), scramble(plainCode(recovery))]);
   return tx(async q => { await attach(q, me.id, email, pass, code); await q("update players set kind = 'account' where id = $1", [me.id]); return { recovery }; });
 }
-const known = async (q: Q, email: string) => (await q<{ player_id: string; password: string | null; recovery: string | null; closed_at: Date | null }>('select e.player_id, e.password, e.recovery, p.closed_at from people e join players p on p.id = e.player_id where lower(e.email) = $1', [email]))[0];
-const shutOut = () => new Stop(403, 'shut', 'This account is closed.');
+const known = async (q: Q, email: string) => (await q<{ player_id: string; password: string | null; recovery: string | null; closed_at: Date | null; closed_until: Date | null }>('select e.player_id, e.password, e.recovery, p.closed_at, p.closed_until from people e join players p on p.id = e.player_id where lower(e.email) = $1', [email]))[0];
+const shutOut = (until: Date | null) => new Stop(403, 'shut', until ? `This account is suspended until ${until.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}.` : 'This account is banned.');
+// Suspended accounts whose time is up open again
+export const lift = (q: Q) => q('update players set closed_at = null, closed_until = null where closed_until <= $1', [now()]);
 export async function logIn(q: Q, f: Partial<Form>) {
+  await lift(q);
   const p = await known(q, goodEmail(f.email));
   if (!(await matches(String(f.password ?? '').slice(0, 200), p?.password))) throw new Stop(401, 'wrong', 'That email and password do not go together. Check both and try again.');
-  if (p.closed_at) throw shutOut();
+  if (p.closed_at) throw shutOut(p.closed_until);
   return signIn(q, p.player_id);
 }
 // Forgot the password: the recovery code lets them set a new one. It signs out everywhere else and gives a new code.
 export async function recover(tx: Tx, q: Q, f: { email?: unknown; code?: unknown; password?: unknown }) {
+  await lift(q);
   const email = goodEmail(f.email), p = await known(q, email), password = goodPassword(f.password, email);
   if (!(await matches(plainCode(f.code), p?.recovery))) throw new Stop(401, 'wrong', 'That email and recovery code do not go together. Check both and try again.');
-  if (p.closed_at) throw shutOut();
+  if (p.closed_at) throw shutOut(p.closed_until);
   const recovery = newRecovery(), [pass, code] = await Promise.all([scramble(password), scramble(plainCode(recovery))]);
   return tx(async t => {
     const [done] = await t('update people set password = $2, recovery = $3 where player_id = $1 and recovery = $4 returning player_id', [p.player_id, pass, code, p.recovery]);   // a code works once
@@ -126,6 +143,17 @@ export async function recover(tx: Tx, q: Q, f: { email?: unknown; code?: unknown
     await t('delete from sessions where player_id = $1', [p.player_id]); return { recovery, token: await signIn(t, p.player_id) };
   });
 }
+
+// A new password for somebody who is signed in. They type the old one first, and every other phone and computer is signed out
+export async function newPassword(tx: Tx, q: Q, me: Who, token: string, f: { old?: unknown; password?: unknown }) {
+  const [p] = await q<{ email: string; password: string | null }>('select email, password from people where player_id = $1', [me.id]);
+  if (!p) throw new Stop(403, 'guest', 'A guest has no password.');
+  if (!(await matches(String(f.old ?? '').slice(0, 200), p.password))) throw new Stop(401, 'wrong', 'That is not your password now. Check it and try again.');
+  const pass = await scramble(goodPassword(f.password, p.email.toLowerCase(), me.name));
+  await tx(async t => { await t('update people set password = $2 where player_id = $1', [me.id, pass]); await t('delete from sessions where player_id = $1 and token <> $2', [me.id, print(token)]); });
+}
+// This browser was used for this account. Guests are left out: anybody may try GhostPot first and make an account later
+export const usedIn = (q: Q, mark: string, token: string) => q("insert into browsers (mark, player_id, at) select $1, p.id, $3 from sessions s join players p on p.id = s.player_id where s.token = $2 and p.kind = 'account' on conflict (mark, player_id) do update set at = excluded.at", [print(mark), print(token), now()]);
 
 // ---- In-game names ----
 // How the player you are drawn against finds you in one game. Only that player sees it, and only while the match is on.
@@ -135,7 +163,7 @@ export async function tagFor(q: Q, me: string, game: number, raw?: unknown) {
     if (!/^[^\p{C}<>]{2,40}$/u.test(t) || /:\/\/|www\.|@\S+\.\S/i.test(t)) throw new Stop(400, 'tag', 'An in-game name has 2 to 40 letters or numbers, with no links or emails.');
     if (UGLY.some(w => flat(t).includes(w))) throw new Stop(400, 'tag', 'We cannot show that name to other players.');
     await q('insert into tags (player_id, game, tag, at) values ($1, $2, $3, $4) on conflict (player_id, game) do update set tag = excluded.tag, at = excluded.at', [me, game, t, now()]);
-  } else if (!(await q('select 1 from tags where player_id = $1 and game = $2', [me, game])).length) throw new Stop(400, 'tag', `Add your ${GAMES[game].name} name first, so the other player can find you.`);
+  } else if (!(await q('select 1 from tags where player_id = $1 and game = $2', [me, game])).length) throw new Stop(400, 'tag', `Add your ${game === OTHER ? 'in-game' : gameName(game)} name first, so the other player can find you.`);
 }
 export const tagsOf = async (q: Q, me: string) => Object.fromEntries((await q<{ game: number; tag: string }>('select game, tag from tags where player_id = $1', [me])).map(r => [r.game, r.tag])) as Record<number, string>;
 
@@ -166,10 +194,10 @@ export async function claimOwner(q: Q, me: Who, key: unknown) {
   if ((await q('select 1 from players where owner')).length) throw new Stop(409, 'taken', 'GhostPot already has an owner, so this key no longer works.');
   await q('update players set owner = true where id = $1', [me.id]);
 }
-// Closing an account signs it out everywhere and keeps it out. Opening it again undoes that
-export async function closeAccount(q: Q, me: Who, id: string, closed: boolean) {
+// Banning or suspending an account signs it out everywhere and keeps it out, for good or for this many days. Opening it again undoes that
+export async function closeAccount(q: Q, me: Who, id: string, closed: boolean, days = 0) {
   if (id === me.id) throw new Stop(400, 'self', 'You cannot close your own account.');
-  const [p] = await q("update players set closed_at = $2 where id = $1 and kind <> 'practice' returning id", [id, closed ? now() : null]);
+  const [p] = await q("update players set closed_at = $2, closed_until = $3 where id = $1 and kind <> 'practice' returning id", [id, closed ? now() : null, closed && days ? new Date(now().getTime() + days * DAY) : null]);
   if (!p) throw new Stop(404, 'gone', 'We cannot find that player.');
   if (closed) { await q('delete from sessions where player_id = $1', [id]); await q('update matches set stream_a = case when a = $1 then null else stream_a end, stream_b = case when b = $1 then null else stream_b end where a = $1 or b = $1', [id]); }
 }

@@ -87,9 +87,9 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .choose li:first-child::after { top: 0; }
 .choose.here li::before, .choose.here li:first-child::after { scale: 1 1; transform-origin: 0 50%; transition-duration: .9s; }
 .choose.here li:nth-child(2)::before { transition-delay: .08s; } .choose.here li:nth-child(3)::before { transition-delay: .16s; } .choose.here li:nth-child(4)::before { transition-delay: .24s; } .choose.here li:nth-child(5)::before { transition-delay: .32s; }
-.choose li button { display: block; width: 100%; padding: .2em 0 .15em; color: #ffffffb3; font-size: clamp(28px, min(3.2vw, 6.2svh), 66px); font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: 1; text-align: left; text-shadow: 0 1px 3px #100a1873; transition: color .25s; }
-.choose li button:is(:hover, :focus-visible, [aria-pressed=true]) { color: #fff; }
-.choose li button::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--red); transform-origin: 0 50%; scale: 0 1; transition: scale .5s var(--out); }
+.choose li :is(button, a) { display: block; width: 100%; padding: .2em 0 .15em; color: #ffffffb3; font-size: clamp(28px, min(3.2vw, 6.2svh), 66px); font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: 1; text-align: left; text-shadow: 0 1px 3px #100a1873; transition: color .25s; }
+.choose li :is(button, a):is(:hover, :focus-visible, [aria-pressed=true]) { color: #fff; }
+.choose li :is(button, a)::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; bottom: -1px; height: 3px; background: var(--red); transform-origin: 0 50%; scale: 0 1; transition: scale .5s var(--out); }
 .choose li button[aria-pressed=true]::after { scale: 1 1; }
 .choose .cut { white-space: nowrap; }
 .choose .rule { margin-top: 2svh; font-size: clamp(15px, 1.1vw, 18px); line-height: 1.4; }
@@ -184,7 +184,10 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .say h2 { grid-row: span 2; font-size: clamp(46px, 7.4vw, 124px); }
 .sides { display: flex; flex-wrap: wrap; gap: 8px; }
 .sides button { min-height: 52px; padding: 0 20px; font-weight: 700; border: 2px solid var(--eye); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); transition: background .2s, color .2s; }
-.sides [aria-pressed='true'] { background: var(--eye); color: var(--ink); }
+.sides { position: relative; }
+.sides button:is(.on, :hover) { background: var(--eye); color: var(--ink); }
+.toss { position: absolute; left: 30%; top: 0; pointer-events: none; }
+.toss .coin { width: 44px; height: 44px; margin: -22px; opacity: 0; }
 .pool { height: 14px; margin: 14px 0; background: #35e4ff; }
 .pool i { display: block; height: 100%; background: #ffb02e; border-right: 4px solid var(--ink); transition: width .6s cubic-bezier(.16, 1, .3, 1); }
 .back b { white-space: nowrap; }
@@ -285,7 +288,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 .town .meet { position: relative; background: #fff; }
 .town .meet:hover { background: var(--ink); color: #fff; }
 /* phones and tablets held upright */
-@media (max-width: 899px) and (min-height: 501px), (max-width: 479px) {
+@media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
   .yard h2 { font-size: 8.4vw; }
   /* the steps lie on their side: five bars, the winner's the longest, so every name reads straight */
   /* the bars take what is left under the words and the button, so the two never touch */
@@ -359,7 +362,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .intro p { max-width: 52ch; font-size: 15px; }
   .ask { margin-bottom: 5px; font-size: 13px; }
   .choose ul { margin-bottom: 9px; }
-  .choose li button { font-size: min(27px, 7.4svh); }
+  .choose li :is(button, a) { font-size: min(27px, 7.4svh); }
   .choose .cut { min-height: 38px; padding: 0 18px; font-size: 14.5px; }
   .choose .rule { margin-top: 5px; font-size: 12.5px; }
   .ascent { --b: 34svh; height: max(var(--screen), 330px); }
@@ -394,9 +397,9 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 }
 /* on a phone only a sliver of the neighbours shows, so their names would be cut */
 @media (max-width: 599px) and (min-height: 501px), (max-width: 479px) { .fighters.pinned .card figcaption { display: none; } }
-@media (min-width: 900px) and (max-height: 719px) { .fighters.pinned .card figcaption { display: none; } }
+@media (min-width: 600px) and (max-height: 719px) { .fighters.pinned .card figcaption { display: none; } }
 /* a wide, short window: the whole red card fits under the menu, masks and all */
-@media (min-width: 900px) and (min-height: 501px) and (max-height: 779px) {
+@media (min-width: 600px) and (min-height: 501px) and (max-height: 779px) {
   .name { font-size: min(20.9vw, (100svh - 290px) / 1.14); }
   .small { flex-wrap: nowrap; gap: 30px; margin-top: 26px; }
   .small ul { flex: none; gap: 0 18px; }
@@ -430,7 +433,7 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .choose { top: auto; bottom: calc(var(--low) + 2.6svh); align-content: end; }
   .ask { margin-bottom: 1.2svh; font-size: clamp(14px, 3.8vw, 20px); }
   .choose ul { width: calc(100vw - var(--pad) * 2); max-width: 520px; margin-bottom: 2.6svh; }
-  .choose li button { padding-block: .1em; font-size: min(8.8vw, 4.3svh); }
+  .choose li :is(button, a) { padding-block: .1em; font-size: min(8.8vw, 4.3svh); }
   .choose .cut { min-height: min(54px, 8svh); }
   .choose .rule { margin-top: 1.3svh; font-size: clamp(14px, 3.8vw, 19px); }
 }
@@ -442,7 +445,30 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
   .champ { top: var(--top); width: min(76vw, 38svh); }
   .choose { bottom: calc(var(--low) + 8px); }
   .ask { margin-bottom: 4px; }
-  .choose li button { font-size: 3.9svh; }
+  .choose li :is(button, a) { font-size: 3.9svh; }
   .choose .cut { min-height: 42px; }
   .choose .rule { margin-top: 6px; }
 }
+
+/* A tablet held upright keeps the computer's layout. The pot is so tall there that it would stand in front of its own words, so it sits lower */
+@media (max-aspect-ratio: 1 / 1) and (min-width: 600px) and (min-height: 501px) {
+  .s-pot .scene { --drop: 15svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
+  .s-pot { background: #dfa98c; }
+  .s-pot .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
+  .s-pot .words { top: calc(var(--top) + 4svh - var(--drop)); }
+  .s-pot .mask { width: 7%; top: 10%; }
+  .giver-l { left: 50%; }
+  .name { font-size: 19.6vw; }
+  .note { width: 44vw; font-size: 18px; }
+  .fighters.pinned .who { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .who b { font-size: 11vw; }
+  .fans .window::after { inset: 28% 0 0; }
+  /* the words and the button stand in the sky, above the pot */
+  .ascent { --s: 14.6vw; --b: 15vw; }
+  .ascent .scene { --drop: 24svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
+  .ascent .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
+  .ascent .words { top: calc(var(--top) + 4svh - var(--drop)); }
+  .told { top: calc(var(--top) + 4svh + 16vw); width: 46vw; font-size: 18px; }
+}
+/* narrow computer windows and tablets: the small print goes under the links */
+@media (min-width: 600px) and (max-width: 1099px) and (min-height: 501px) { .small { flex-wrap: wrap; gap: 6px 30px; } .small p { max-width: none; } }

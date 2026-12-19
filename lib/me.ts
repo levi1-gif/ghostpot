@@ -73,11 +73,13 @@ export function useRanks(game: number) {
 
 // ---- kept in this browser ----
 // what somebody picked on another page before coming to Play
-export type Pick = { game: number; day: number; how?: 'friend' | 'practice' };
+export type Pick = { game: number; day: number; title?: string; how?: 'friend' | 'practice' | 'team' };
 export const pick = kept<Pick>('gp-pick', () => sessionStorage);
 // a ghost made before signing in, waiting to be worn
 export const draft = kept<Look>('gp-look', () => sessionStorage);
 export const next = kept<string>('gp-next', () => sessionStorage);
+// another team's match link, opened by somebody whose team is not ready yet
+export const dare = kept<string>('gp-dare', () => sessionStorage);
 // the last result this browser has already shown, so it is not celebrated twice
 export const shown = kept<{ last?: string; again?: string }>('gp-shown', () => localStorage);
 // pages that ask you to sign in first

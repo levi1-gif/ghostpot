@@ -1,11 +1,9 @@
-import { LEAST, MOST, PROOF_FROM, amount, coins } from '../lib/data.ts';
+import { OTHER, PROOF_FROM } from '../lib/data.ts';
 import { HERE, keep, readLink } from '../lib/stream.ts';
-import { held } from './backs.ts';
 import { DAY, MINUTE, now } from './clock.ts';
-import { backable, free, isOn, newCode, note, refresh, refreshFriendly, type Match, type Said, type Side, type Table } from './cups.ts';
+import { free, isOn, newCode, note, refresh, refreshFriendly, type Match, type Said, type Side, type Table } from './cups.ts';
 import type { Q } from './db.ts';
-import { balance, move, player as purse } from './money.ts';
-import { tagFor, type Who } from './players.ts';
+import { goodGame, tagFor, type Who } from './players.ts';
 import { Stop } from './stop.ts';
 
 type Tx = <T>(w: (q: Q) => Promise<T>) => Promise<T>;
@@ -98,22 +96,6 @@ export async function show(tx: Tx, id: string, me: Who, to: string | null) {
 }
 export const takeDown = async (q: Q, id: string) => { await q('update matches set stream_a = null, stream_b = null where id = $1', [id]); await note(q, 'stream removed', null, id); };
 
-// ---- Backing a side ----
-// A fan puts coins behind one player, once, before the match begins. Nobody in the cup can, and neither can the owner, who is the referee.
-export const back = (q: Q, id: string, me: Who, side: unknown, raw: unknown) => on(q, id, async (m, t) => {
-  const n = Number(raw);
-  if (side !== 'a' && side !== 'b') throw new Stop(400, 'side', 'Pick one of the two players.');
-  if (!Number.isInteger(n) || n < LEAST || n > MOST) throw new Stop(400, 'coins', `You can put in ${amount(LEAST)} to ${coins(MOST)}.`);
-  if (!t.cup || t.cup.practice || !backable(m)) throw new Stop(409, 'closed', 'Backing has closed for this match.');
-  if (t.seats.has(me.id)) throw new Stop(403, 'playing', 'You are in this cup, so you cannot back anybody in it.');
-  if (me.owner) throw new Stop(403, 'referee', 'You are the referee, so you cannot back anybody.');
-  await q('select id from players where id = $1 for no key update', [me.id]);
-  if (await balance(q, purse(me.id)) < n) throw new Stop(402, 'broke', 'You do not have that many coins.');
-  const [b] = await q<{ id: string }>('insert into backs (match_id, player_id, side, coins, at) values ($1, $2, $3, $4, $5) on conflict (match_id, player_id) do nothing returning id', [id, me.id, side, n, now()]);
-  if (!b) throw new Stop(409, 'backed', 'You have already backed a side in this match.');
-  await move(q, `back:${b.id}`, 'back', t.cup.id, [[purse(me.id), -n], [held(id), n]]);
-});
-
 // ---- When to play ----
 const AHEAD = 14 * DAY, CUP_AHEAD = DAY;
 // A time somebody typed. Cups allow only a day, because everybody else is waiting for this match.
@@ -140,11 +122,11 @@ export const setTime = (q: Q, id: string, me: string, w: { at?: unknown; agree?:
 });
 
 // ---- Free matches between friends ----
-export async function challenge(q: Q, me: string, game: number, at?: unknown, tag?: unknown) {
-  const play = at ? goodTime(at, false) : null;
+export async function challenge(q: Q, me: string, game: number, at?: unknown, tag?: unknown, other?: unknown) {
+  const title = goodGame(game, other), play = at ? goodTime(at, false) : null;
   await free(q, me, !!play); await tagFor(q, me, game, tag);
   const invite = newCode(8);
-  await q("insert into matches (game, round, slot, a, code, invite, status, created_at, play_at) values ($1, 0, 0, $2, $3, $4, 'waiting', $5, $6)", [game, me, newCode(), invite, now(), play]);
+  await q("insert into matches (game, title, round, slot, a, code, invite, status, created_at, play_at) values ($1, $7, 0, 0, $2, $3, $4, 'waiting', $5, $6)", [game, me, newCode(), invite, now(), play, title]);
   return { invite };
 }
 
@@ -156,6 +138,7 @@ export async function accept(q: Q, invite: string, me: string, practice: boolean
   if (practice) {
     // nobody to play with: the one who made the invite can call in a practice ghost
     if (m.a !== me) throw gone();
+    if (m.game === OTHER) throw new Stop(400, 'practice', 'Practice ghosts only know the games on our list.');
     other = (await q<{ id: string }>("select id from players where kind = 'practice' order by random() limit 1"))[0].id;
   } else {
     if (m.a === me) throw new Stop(400, 'self', 'This is your own invite. Send it to a friend.');

@@ -81,11 +81,11 @@ export async function stopAir({ q, tx }: Db, id: string, me: Who) {
   await show(tx, id, me, null).catch(e => { if (!(e instanceof Stop)) throw e; });
   await hangUp(q, id, side);
 }
-// One seat in front of a match. Anybody may have one, except the two who are playing it: they would see what they are up against.
+// One seat in front of a match. Anybody may have one, except the people who are playing it: they would see what they are up against.
 export async function seatAt(q: Q, id: string, who: Who | null) {
   const [m] = canAir() ? await q<{ a: string; b: string }>(`select m.a, m.b from matches m where m.id = $1 and m.status = 'ready' and (${shown('a', 2)} = '${HERE}' or ${shown('b', 2)} = '${HERE}')`, [id, fresh()]) : [];
   if (!m) throw new Stop(404, 'over', 'This stream has ended.');
-  if (who && (m.a === who.id || m.b === who.id)) throw new Stop(403, 'playing', 'You are playing this match, so you cannot watch it here.');
+  if (who && (m.a === who.id || m.b === who.id || (await q('select 1 from lineups where match_id = $1 and player_id = $2', [id, who.id])).length)) throw new Stop(403, 'playing', 'You are playing this match, so you cannot watch it here.');
   return pass(`fan-${randomUUID()}`, roomOf(id), false);
 }
 // What a match really shows on one side: a stream on GhostPot only counts while its browser keeps answering. $n is the moment it must have answered after.

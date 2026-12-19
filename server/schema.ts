@@ -242,4 +242,76 @@ create table chat (
 );
 create index chat_match on chat (match_id, id);
 create index chat_at on chat (at);
+`, `
+-- A team is a few people with one captain. Everybody in it got in through its join link. The other link calls another team out.
+create table teams (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  game smallint not null,
+  title text,
+  captain uuid not null references players,
+  -- how many they want to face. Empty means as many as they are
+  against smallint check (against between 1 and 5),
+  join_code text not null unique,
+  dare_code text not null unique,
+  -- looking for a match: when the captain's page last said so, and since when
+  looking_at timestamptz,
+  looking_since timestamptz,
+  created_at timestamptz not null,
+  closed_at timestamptz
+);
+create unique index teams_name on teams (lower(name)) where closed_at is null;
+-- one team at a time for everybody
+create table members (
+  player_id uuid primary key references players,
+  team_id uuid not null references teams,
+  at timestamptz not null
+);
+create index members_team on members (team_id);
+-- In a match between teams, a and b are the two captains. Everybody who plays in it, captains too, is in lineups.
+-- what they play when it is not a game on our list
+alter table matches add column title text;
+alter table matches add column team_a uuid references teams;
+alter table matches add column team_b uuid references teams;
+create index matches_team_a on matches (team_a) where team_a is not null;
+create index matches_team_b on matches (team_b) where team_b is not null;
+create table lineups (
+  match_id uuid not null references matches,
+  player_id uuid not null references players,
+  side text not null check (side in ('a', 'b')),
+  primary key (match_id, player_id)
+);
+create index lineups_player on lineups (player_id);
+
+-- Gift coins from a viewer to a player. They sit in accounts of their own, gift:<id> to send and earned:<id> received, and never mix with the coins that pay for cups. match_id is the match they were watching, empty when it was sent from the player's page.
+create table gifts (
+  id bigint generated always as identity primary key,
+  match_id uuid references matches,
+  sender uuid not null references players,
+  receiver uuid not null references players,
+  coins int not null check (coins > 0),
+  at timestamptz not null,
+  check (sender <> receiver)
+);
+create index gifts_match on gifts (match_id, id);
+create index gifts_sender on gifts (sender, at);
+create index gifts_receiver on gifts (receiver);
+
+-- Nobody can put coins behind a side any more. Coins that were still waiting there go back to whoever put them in.
+insert into transfers (key, what, at) select 'unback:' || id, 'back refund', now() from backs where paid is null;
+insert into lines (transfer_id, account, amount)
+  select t.id, x.account, x.amount from backs b join transfers t on t.key = 'unback:' || b.id
+  cross join lateral (values ('match:' || b.match_id, -1000::bigint * b.coins), ('player:' || b.player_id, 1000::bigint * b.coins)) as x (account, amount) where b.paid is null;
+update backs set paid = coins where paid is null;
+`, `
+-- A closed account is banned. With a time here it is only suspended, and opens again by itself.
+alter table players add column closed_until timestamptz;
+-- Which browsers an account has been used in, so one person with several accounts can be seen. mark is the fingerprint of a random cookie, and says nothing about the phone or the person.
+create table browsers (
+  mark text not null,
+  player_id uuid not null references players,
+  at timestamptz not null,
+  primary key (mark, player_id)
+);
+create index browsers_player on browsers (player_id);
 `];

@@ -16,9 +16,15 @@ A real cup only has people in it. It starts when it is full, or at its time if a
 
 A practice cup is one person and 19 practice ghosts. It takes no coins, pays nothing and never touches the leaderboard, so there is nothing to farm.
 
-## Backing a side
+## Teams
 
-When a match between two people is drawn, fans have three minutes to put 10 to 500 coins behind one player, once. It closes when the match starts, or as soon as either player has answered. The winning side gets its coins back and shares what the other side put in, minus 10%. If only one side was backed, a player never answered or a coin toss decided it, everybody gets their coins back. Nobody can back a match in a cup they are in, and the owner, who settles disagreements, cannot back at all.
+A team is one captain and up to four more. In a match each captain stands for their side, so answering, changing the time and going live work the same as in a 1v1. Who played on which side is written down when the match starts, so leaving a team later does not change an old match. Team matches are free, and they do not count on the leaderboard.
+
+A captain's page says "still looking" every few seconds. Two teams are matched when they play the same game and each is the size the other asked for, and the one that has waited longest goes first. Taking somebody out changes the team's link, so they cannot walk back in with the old one.
+
+## Gifts
+
+Gift coins are for real money one day, so they are kept in accounts of their own. Nothing moves between them and the free coins that pay for cups. Nobody can send a gift to themselves, or to somebody in the same cup or match. Until a payment company is connected the server refuses every gift on the live site.
 
 ## Rushes
 
@@ -46,13 +52,16 @@ A cup match can move by up to a day and a friendly by up to two weeks. The old t
 
 - An account is an email and a password. The password and the recovery code are kept only as scrypt hashes. A wrong password and an unknown email get the same answer in about the same time.
 - GhostPot sends no emails. The recovery code, shown once, is the only way back into an account. Using it signs out every other browser.
-- Trying passwords, recovery codes or owner's keys one after another is stopped after a few goes.
+- Trying passwords, recovery codes, owner's keys or links one after another is stopped after a few goes.
+- Passwords people use everywhere are refused, and so are phone numbers, your ghost name and your email. Changing a password asks for the old one and signs out every other browser.
+- Each browser keeps a random number after signing out. When two accounts have been used in one browser, the owner sees it. It can still be two people who share a phone, so nothing is banned by itself.
+- The owner can suspend an account for some days or ban it. A suspended one opens again by itself.
 - Emails live in their own table. The only person who can see one is the owner, one at a time, and each time it is written down.
 - An in-game name is shown to the player you are matched with, until the match is over, and to nobody else.
 - Pictures and links sent as proof are deleted after a week.
 - The browser holds a random token in a cookie that scripts cannot read. The database holds only its hash.
 - Every request that changes something must come from the site itself, and nobody can send too many at once.
-- The browser is told to load scripts, styles and data only from GhostPot, and to let only YouTube and Twitch play inside a page. When live streaming is switched on, LiveKit's addresses are let in too.
+- No other site can put a GhostPot page inside its own. The browser is told to load scripts, styles and data only from GhostPot, and to let only YouTube and Twitch play inside a page. When live streaming is switched on, LiveKit's addresses are let in too.
 - What people write next to a match is deleted after a week. Links are refused, and the two players and the owner can remove any line.
 - Guests can do everything except stream and add links to their player page. They can keep their ghost later by adding an email and a password.
 
@@ -74,7 +83,7 @@ A player can paste a YouTube or Twitch link, or go live on GhostPot itself. The 
 | `GET /api/me`, `PUT /api/me/ghost` | Who you are, and your character |
 | `PUT /api/me/tag` | Your in-game name for one game |
 | `PUT /api/me/links` | Your TikTok, YouTube, Twitch and Instagram names, if you want to be known. Accounts only, and empty ones come off |
-| `POST /api/auth/up`, `/in`, `/out`, `/forgot` | Make an account, sign in, sign out, use a recovery code |
+| `POST /api/auth/up`, `/in`, `/out`, `/forgot`, `/password` | Make an account, sign in, sign out, use a recovery code, change a password |
 | `POST /api/auth/guest`, `/auth/keep` | Play as a guest, and turn a guest into an account |
 | `GET /api/cups` | Open cups and places left |
 | `POST /api/cups/:id/enter`, `/leave` | Join a cup, or leave it before it starts |
@@ -85,7 +94,10 @@ A player can paste a YouTube or Twitch link, or go live on GhostPot itself. The 
 | `POST`, `PUT`, `DELETE /api/matches/:id/live` | Go live on GhostPot itself, say "still here", and stop |
 | `POST /api/matches/:id/seat` | A pass to watch a match that is live here |
 | `GET`, `POST`, `DELETE /api/matches/:id/chat` | Read, write and remove lines next to a match |
-| `POST /api/matches/:id/back` | Put coins behind one side |
+| `GET`, `POST`, `PUT`, `DELETE /api/teams` | Your team: see it, make it, say how many you want to face, leave it |
+| `GET`, `POST /api/teams/door/:link` | What is behind a team's link, and going through it |
+| `POST /api/teams/look`, `/teams/rivals/:id` | Look for a match, or pick a team that is looking |
+| `POST /api/gifts`, `/api/matches/:id/gift` | Send a gift. Switched off on the live site |
 | `GET /api/watch`, `GET /api/ranks` | Live matches, and the leaderboard |
 | `GET /api/wallet`, `POST /api/wallet/topup` | Your coins, and more of them for free when you run out |
 | `POST /api/owner/claim` | Become the owner with the key, once |

@@ -65,6 +65,8 @@ section > header p { max-width: 34ch; }
 .bar.on-dark { color: #fff; }
 .bar.on-dark .ln { opacity: .26; }
 .bar > .ln { transition: opacity .3s; }
+/* the row of fighters runs off both sides of the screen, so the side lines step away and never cross a card */
+.bar.clear > :is(.s, .l, .e, .x, .b) { opacity: 0; }
 .ln.t { top: 0; } .ln.r { top: var(--row); } .ln.b { bottom: 0; right: var(--notch); } .ln.s { left: 0; } .ln.l { left: var(--side); } .ln.e { right: 0; bottom: var(--notch); left: auto; }
 .ln.x { right: 0; bottom: var(--notch); width: calc(var(--notch) * 1.414); height: 1px; transform: rotate(-45deg); transform-origin: 100% 50%; }
 .bar > :is(a, button) { display: flex; align-items: center; height: var(--row); pointer-events: auto; }
@@ -116,7 +118,7 @@ section > header p { max-width: 34ch; }
 /* opening: a fan of ghosts in front of the city */
 .hero { background: var(--first); color: #fff; }
 .hero .stage { position: relative; }
-.hero .opening { position: relative; display: grid; grid-template: auto 1fr / 1.25fr 1fr; gap: 0 6vw; min-height: max(var(--screen), 560px); padding: calc(var(--top) + 5.5svh) var(--pad) 0; overflow: hidden; }
+.hero .opening { position: relative; display: grid; grid-template: auto 1fr / 1.25fr 1fr; gap: 0 6vw; min-height: max(var(--screen), 500px); padding: calc(var(--top) + 5.5svh) var(--pad) calc(var(--edge) + 24px); overflow: hidden; }
 h1 { font-size: min(5.2vw, 9.6svh); }
 .opening > .lines { grid-area: 1 / 1 / 2 / 3; inset: -5.5svh calc(var(--edge) - var(--pad)) -3.4svh calc(var(--edge) + var(--side) - var(--pad)); }
 .lede { position: relative; justify-self: end; width: min(100%, 420px); padding-top: .5svh; }
@@ -125,7 +127,8 @@ h1 { font-size: min(5.2vw, 9.6svh); }
 .lede div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-top: 2.6svh; }
 .lede .cut { min-height: 54px; padding: 0 30px; font-size: 18px; }
 .lede .cut:hover { background: #fff; }
-.fan { --room: calc(100vw - var(--edge) * 2 - var(--side) - 48px); --w: min(37svh, 420px, max(var(--room) / 4.8, min(240px, var(--room) / 4))); grid-column: 1 / -1; position: relative; z-index: 2; align-self: center; justify-self: center; width: var(--w); height: calc(var(--w) * 1.25); }
+/* it stands clear of the frame's lines on every side, so none of them is ever drawn across a card */
+.fan { --room: calc(100vw - var(--edge) * 2 - var(--side) - 48px); --w: min(36svh, 420px, max(var(--room) / 4.8, min(240px, var(--room) / 4))); grid-column: 1 / -1; position: relative; z-index: 2; align-self: end; justify-self: center; width: var(--w); height: calc(var(--w) * 1.25); }
 .hand { position: absolute; inset: 0; }
 .fan .card { position: absolute; inset: 0; width: auto; aspect-ratio: auto; cursor: pointer; transform-origin: 50% 100%; will-change: transform; }
 .vista { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
@@ -143,7 +146,7 @@ h1 { font-size: min(5.2vw, 9.6svh); }
 .about h2 { font-size: clamp(32px, 3.9vw, 64px); }
 .about p { font-size: 18px; }
 .hero:not(.pinned) .about { display: none; }
-.hero.pinned .opening { height: var(--screen); min-height: 560px; }
+.hero.pinned .opening { height: var(--screen); min-height: 500px; }
 
 /* pick one of a few */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -164,7 +167,7 @@ h1 { font-size: min(5.2vw, 9.6svh); }
 /* no room for a ghost next to the names */
 @media (max-width: 699px) { .guide { display: none; } .menu[open] { grid-template: 1fr auto / 1fr; } }
 /* phones and tablets held upright */
-@media (max-width: 899px) and (min-height: 501px), (max-width: 479px) {
+@media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
   :root { --fold: 22px; --edge: 10px; --row: 46px; --side: 48px; --low: 26px; --low-at: 26px; --pad: 24px; }
   body { font-size: 16px; }
   .lines { left: var(--edge); }
@@ -178,7 +181,7 @@ h1 { font-size: min(5.2vw, 9.6svh); }
   .bar.off { transform: translateY(-80px); }
   .hero .opening { grid-template: auto 1fr auto / 1fr; gap: 0; padding: calc(var(--top) + 3.4svh) var(--pad) var(--low); }
   h1 { font-size: min(11.6vw, 6.6svh); }
-  .fan { --room: calc(100vw - var(--edge) * 2 - 48px); --w: min(27svh, max(var(--room) / 3.2, min(165px, var(--room) / 2.15))); grid-row: 2; }
+  .fan { align-self: center; --room: calc(100vw - var(--edge) * 2 - 48px); --w: min(27svh, max(var(--room) / 3.2, min(165px, var(--room) / 2.15))); grid-row: 2; }
   .lede { grid-row: 3; justify-self: stretch; width: auto; max-width: 560px; }
   .opening > .lines { grid-area: 1 / 1 / 2 / 2; inset: -3.4svh calc(var(--edge) - var(--pad)) -2.6svh; }
   .lede > .ln { display: none; }
@@ -196,11 +199,20 @@ h1 { font-size: min(5.2vw, 9.6svh); }
   .nums label { flex: 1; }
   .chips span { min-height: 44px; text-align: center; line-height: 1.1; padding: 0 clamp(3px, 1.7vw, 14px); font-size: clamp(12.5px, 3.7vw, 17px); font-stretch: 76%; }
 }
-/* tablets held upright have room for bigger words */
-@media (min-width: 600px) and (max-width: 899px) and (min-height: 501px) {
-  :root { --pad: 40px; }
-  h1 { font-size: min(9.4vw, 7svh); }
-  .lede p, .about p { font-size: 18px; }
+/* narrow computer windows and tablets: the two ways in stay side by side, so the fan keeps its size */
+@media (min-width: 600px) and (max-width: 1099px) and (min-height: 501px) {
+  .hero .opening { grid-template-columns: 1fr 1fr; gap: 0 5vw; }
+  .lede .cut { padding: 0 20px; font-size: 17px; }
+  .lede div { gap: 8px 16px; flex-wrap: nowrap; white-space: nowrap; }
+}
+/* a tablet held upright: the same layout with bigger words, because there is height to spare */
+@media (max-aspect-ratio: 1 / 1) and (min-width: 600px) and (min-height: 501px) {
+  h1 { font-size: 7vw; }
+  .hero h1 { font-size: 6.1vw; }
+  .lede p { font-size: 18px; }
+  .fan { --w: calc(var(--room) / 3.1); }
+  .about { width: 43vw; }
+  .about h2 { font-size: 5vw; }
 }
 /* a phone held sideways: the computer layout, made small */
 @media (max-height: 500px) and (min-width: 480px) {

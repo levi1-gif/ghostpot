@@ -1,20 +1,25 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, useGSAP, unfold, PIN } from '../lib/motion';
-import { LEAST, MOST, coins, winBack, type Finish } from '../lib/data';
+import { gsap, useGSAP, unfold, MOVE, PIN } from '../lib/motion';
+import { coins, type Finish } from '../lib/data';
 import { Mask } from './Eyes';
 import Scene, { Cuts, Lines } from './Scene';
 
-const SIDES = [{ name: 'The King', eye: '#ffb02e', pool: 6000 }, { name: 'The Brawler', eye: '#35e4ff', pool: 4000 }];
+const SIDES = [{ name: 'The King', eye: '#ffb02e', got: 350 }, { name: 'The Brawler', eye: '#35e4ff', got: 250 }];
 const ROWS = [{ n: 11, size: 7.4, y: 0, o: 0.45 }, { n: 8, size: 11, y: 9, o: 0.75 }, { n: 5, size: 18, y: 22, o: 1 }];
 const FIN: Finish[] = ['bone', 'hacker', 'striker', 'boss', 'wanderer', 'brawler', 'king'];
-const BET = 50;
-// A sample sum: what the other side put in, minus 10%, shared by the size of each winning side.
-const back = (side: number) => winBack(BET, SIDES[side].pool + BET, SIDES[1 - side].pool);
+const ONE = 50;   // one press of a button in this sample
 
 export default function Fans() {
-  const el = useRef<HTMLElement>(null), [side, setSide] = useState(0);
-  const total = SIDES[0].pool + SIDES[1].pool + BET, left = (SIDES[0].pool + (side === 0 ? BET : 0)) / total;
+  const el = useRef<HTMLElement>(null), [got, setGot] = useState(SIDES.map(s => s.got)), [last, setLast] = useState<number | null>(null);
+  const left = got[0] / (got[0] + got[1]);
+  // a press throws coins over the crowd, and the eyes of that player's fans light up
+  const give = (i: number) => {
+    setGot(g => g.map((n, j) => (j === i ? n + ONE : n))); setLast(i);
+    if (!matchMedia(MOVE).matches) return;
+    const q = gsap.utils.selector(el);
+    q('.toss .coin').forEach((c, n) => gsap.fromTo(c, { x: 0, y: 0, autoAlpha: 1, scale: 1 }, { x: gsap.utils.random(-130, 130), y: gsap.utils.random(-330, -190), autoAlpha: 0, scale: 0.6, duration: gsap.utils.random(0.8, 1.2), delay: n * 0.04, ease: 'power2.out', overwrite: true }));
+  };
 
   useGSAP(() => {
     const mm = gsap.matchMedia(), q = gsap.utils.selector(el);
@@ -41,14 +46,15 @@ export default function Fans() {
           })}</div>)}
         </div>
         <div className="say" data-ride="0.38">
-          <i className="ln h" /><h2>Fans can back a side</h2>
-          <p>Players stream their matches on the <a href="/watch">Watch page</a>, and anybody can watch for free. For three minutes after the draw, you can put {LEAST} to {MOST} free coins behind one player. If they win, you share what the other side put in, minus 10%.</p>
+          <i className="ln h" /><h2>Watch live and send gifts</h2>
+          <p>Players stream their matches on the <a href="/watch">Watch page</a>. Anybody can watch for free and talk next to the match. <b>Gifts are coming soon.</b> You will buy gift coins and send them to a player you like, and they can turn them into money.</p>
           <div>
-            <div className="sides" role="group" aria-label="Pick a side in this sample match">
-              {SIDES.map((s, i) => <button key={s.name} aria-pressed={side === i} onClick={() => setSide(i)} style={{ ['--eye' as string]: s.eye }}>Back {s.name}</button>)}
+            <div className="sides" role="group" aria-label="Try sending a pretend gift">
+              {SIDES.map((s, i) => <button key={s.name} type="button" className={last === i ? 'on' : ''} onClick={() => give(i)} style={{ ['--eye' as string]: s.eye }}>Gift {s.name}</button>)}
+              <span className="toss" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <i key={i} className="coin" />)}</span>
             </div>
             <div className="pool" aria-hidden="true"><i style={{ width: `${left * 100}%` }} /></div>
-            <p className="back" aria-live="polite">This match is only an example. Put {coins(BET)} behind {SIDES[side].name}, and a win gives you back <b>{coins(back(side))}</b>.</p>
+            <p className="back" aria-live="polite">{last === null ? 'Try it. These coins are pretend.' : <>{SIDES[last].name} has <b>{coins(got[last])}</b> now. These coins are pretend.</>}</p>
           </div>
         </div>
         <i className="dusk" />

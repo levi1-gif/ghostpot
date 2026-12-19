@@ -5,7 +5,7 @@ import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, land, MOVE } from '../lib
 // Must come before the sections, so they measure themselves inside it.
 export default function Smooth() {
   useGSAP(() => {
-    if (matchMedia('(hover: hover) and (min-width: 900px)').matches && matchMedia(MOVE).matches) ScrollSmoother.create({ wrapper: '#smooth-wrapper', content: '#smooth-content', smooth: 0.9, effects: false });
+    if (matchMedia('(hover: hover) and (min-width: 600px)').matches && matchMedia(MOVE).matches) ScrollSmoother.create({ wrapper: '#smooth-wrapper', content: '#smooth-content', smooth: 0.9, effects: false });
   });
   useGSAP((_, safe) => {
     let off = () => {};

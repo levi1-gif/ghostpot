@@ -9,6 +9,8 @@ const rules = [
 ];
 const headers = [
   { key: 'x-content-type-options', value: 'nosniff' },
+  { key: 'x-frame-options', value: 'DENY' },
+  { key: 'cross-origin-opener-policy', value: 'same-origin' },
   { key: 'referrer-policy', value: 'strict-origin-when-cross-origin' },
   { key: 'strict-transport-security', value: 'max-age=63072000; includeSubDomains' },
   { key: 'permissions-policy', value: `camera=(), microphone=(${AIR ? 'self' : ''}), geolocation=(), payment=()` },

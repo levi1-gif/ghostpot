@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { air, canShare, goOnAir, kit, offAir, speak } from '../lib/air';
 import { clock, forField, soon } from '../lib/me';
+import { amount } from '../lib/data';
 import { pageOf } from '../lib/stream';
 import type { MatchView } from '../lib/views';
 
@@ -31,8 +32,8 @@ export function Field({ m, busy, onAsk }: { m: MatchView; busy: boolean; onAsk: 
 }
 
 // How the other player finds you inside the game. Only they see it, and only while the match is on.
-export function Tag({ game, value, onValue }: { game: string; value: string; onValue: (v: string) => void }) {
-  return <label className="known"><span>Your {game} name or ID, and what you play on</span><input className="time" type="text" value={value} onChange={e => onValue(e.target.value)} placeholder="Like: Danfo10, PS5" maxLength={40} autoComplete="off" spellCheck={false} required /><small>Only the player you are matched with sees this, until the match is over. Use one without your real name.</small></label>;
+export function Tag({ game, value, team = false, onValue }: { game: string; value: string; team?: boolean; onValue: (v: string) => void }) {
+  return <label className="known"><span>Your {game} name or ID, and what you play on</span><input className="time" type="text" value={value} onChange={e => onValue(e.target.value)} placeholder="Like: Danfo10, PS5" maxLength={40} autoComplete="off" spellCheck={false} required /><small>{team ? 'Your team sees this, and so does the team you play, until the match is over.' : 'Only the player you are matched with sees this, until the match is over.'} Use one without your real name.</small></label>;
 }
 export function MyTag({ game, value, busy, onSave }: { game: string; value: string; busy: boolean; onSave: (v: string) => Promise<boolean> }) {
   const [open, setOpen] = useState(false), [v, setV] = useState('');
@@ -42,15 +43,15 @@ export function MyTag({ game, value, busy, onSave }: { game: string; value: stri
 
 // Showing your match on the Watch page. The video stays on your own channel.
 // The red line that stays on the Play screen while your own screen is being sent.
-export function OnAir({ busy, act }: { busy: boolean; act: (work: () => Promise<unknown>) => Promise<boolean> }) {
+export function OnAir({ busy, gifts = 0, act }: { busy: boolean; gifts?: number; act: (work: () => Promise<unknown>) => Promise<boolean> }) {
   const a = air.use(); if (!a) return null;
   if (!a.on) return <p className="asks onair" role="status"><span>Starting your stream.</span></p>;
-  return <p className="asks onair"><b className="live">Live</b><span role="status">{a.watching ? `${a.watching} watching` : 'Nobody is watching yet'}.</span> <button type="button" aria-pressed={a.voice} disabled={busy} onClick={() => act(() => speak(!a.voice))}>{a.voice ? 'Turn your microphone off' : 'Let them hear you'}</button> <button type="button" disabled={busy} onClick={() => act(offAir)}>Stop</button></p>;
+  return <p className="asks onair"><b className="live">Live</b><span role="status">{a.watching ? `${a.watching} watching` : 'Nobody is watching yet'}.{gifts ? ` They have sent you ${amount(gifts)} gift coins.` : ''}</span> <button type="button" aria-pressed={a.voice} disabled={busy} onClick={() => act(() => speak(!a.voice))}>{a.voice ? 'Turn your microphone off' : 'Let them hear you'}</button> <button type="button" disabled={busy} onClick={() => act(offAir)}>Stop</button></p>;
 }
 export function GoLive({ m, guest, busy, here, act, onLink }: { m: MatchView; guest: boolean; busy: boolean; here: boolean; act: (work: () => Promise<unknown>) => Promise<boolean>; onLink: (link: string | null) => Promise<boolean> }) {
   const [open, setOpen] = useState(false), [link, setLink] = useState(''), on = air.use(), share = here && canShare();
   if (m.them?.practice) return null;
-  if (on?.match === m.id) return <OnAir busy={busy} act={act} />;
+  if (on?.match === m.id) return <OnAir busy={busy} gifts={m.gifts} act={act} />;
   if (m.live && m.live.site !== 'ghostpot') return <p className="asks"><span>You are on the <a href="/watch">Watch page</a>, from <a href={pageOf(m.live)} target="_blank" rel="noreferrer">your {m.live.site === 'youtube' ? 'YouTube video' : 'Twitch channel'}</a>.</span> <button type="button" disabled={busy} onClick={() => onLink(null)}>Take it down</button></p>;
   if (!open) return <p className="asks"><span>{share ? 'Want people to watch?' : 'Streaming it?'}</span> <button type="button" onClick={() => { setOpen(true); if (share && !guest) kit().catch(() => {}); }}>{share ? 'Go live' : 'Show it on the Watch page'}</button></p>;
   if (guest) return <p className="asks"><span>You need an account to go live. Guests can watch.</span> <a href="/enter">Make an account</a></p>;

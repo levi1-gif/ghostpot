@@ -46,6 +46,7 @@ export default function Frame() {
       const [r, g, u] = hit ? getComputedStyle(hit).color.match(/[\d.]+/g)!.map(Number) : [0, 0, 0];
       el.classList.toggle('on-dark', r * 0.3 + g * 0.6 + u * 0.1 > 140);
       el.classList.toggle('past', !home && y > 40);
+      el.classList.toggle('clear', !!hit?.closest('.fighters .stage'));
       if (home || y < 40 || y < was - 6) el.classList.remove('off'); else if (y > was + 6) el.classList.add('off');
       was = y;
     };

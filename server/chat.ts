@@ -1,4 +1,4 @@
-import type { ChatView } from '../lib/views.ts';
+import type { ChatLine, ChatView } from '../lib/views.ts';
 import { answeredAfter, shown } from './air.ts';
 import { now } from './clock.ts';
 import type { Q } from './db.ts';
@@ -18,10 +18,14 @@ const theMatch = async (q: Q, id: string) => {
 };
 export async function linesOf(q: Q, id: string, who: Who | null): Promise<ChatView> {
   const m = await theMatch(q, id), keeps = !!who && (who.owner || who.id === m.a || who.id === m.b);
-  const rows = await q<{ id: string; text: string; name: string; look: string; side: 'a' | 'b' | null; mine: boolean }>(
-    `select c.id, c.text, p.name, p.look, case c.player_id when $2::uuid then 'a' when $3::uuid then 'b' end as side, coalesce(c.player_id = $4::uuid, false) as mine
+  const rows = await q<{ id: string; text: string; name: string; look: string; side: 'a' | 'b' | null; mine: boolean; at: Date }>(
+    `select c.id, c.text, c.at, p.name, p.look, coalesce((select l.side from lineups l where l.match_id = c.match_id and l.player_id = c.player_id), case c.player_id when $2::uuid then 'a' when $3::uuid then 'b' end) as side, coalesce(c.player_id = $4::uuid, false) as mine
      from chat c join players p on p.id = c.player_id where c.match_id = $1 and p.closed_at is null order by c.id desc limit ${SHOWS}`, [id, m.a, m.b, who?.id ?? null]);
-  return { open: m.on, lines: rows.reverse().map(r => ({ id: Number(r.id), name: r.name, look: r.look, text: r.text, side: r.side, remove: keeps || r.mine })) };
+  const gifts = await q<{ id: string; coins: number; name: string; look: string; to: string; at: Date }>(
+    `select g.id, g.coins, g.at, p.name, p.look, r.name as to from gifts g join players p on p.id = g.sender join players r on r.id = g.receiver where g.match_id = $1 and p.closed_at is null and r.closed_at is null order by g.id desc limit ${SHOWS}`, [id]);
+  const all: (ChatLine & { at: Date })[] = [...rows.map(r => ({ id: Number(r.id), name: r.name, look: r.look, text: r.text, side: r.side, remove: keeps || r.mine, gift: null, at: r.at })),
+    ...gifts.map(g => ({ id: Number(g.id), name: g.name, look: g.look, text: '', side: null, remove: false, gift: { coins: g.coins, to: g.to }, at: g.at }))];
+  return { open: m.on, lines: all.sort((x, y) => x.at.getTime() - y.at.getTime()).slice(-SHOWS).map(({ at: _, ...l }) => l) };
 }
 export async function say(q: Q, id: string, me: Who, raw: unknown) {
   if (me.kind !== 'account') throw new Stop(403, 'guest', 'Make an account to talk. Guests can read along.');

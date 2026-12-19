@@ -3,19 +3,20 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { ENTRY, FEE, PLACES, POT, PRIZE, PROOF_FROM, START, potOf, prizeOf } from '../lib/data.ts';
+import { ENTRY, FEE, OTHER, PLACES, POT, PRIZE, PROOF_FROM, START, TEAM, gameName, potOf, prizeOf } from '../lib/data.ts';
 import { linkTo, readName } from '../lib/links.ts';
 import { nameIn, pageFor } from '../lib/names.ts';
 import { readLink } from '../lib/stream.ts';
 import { DAY, HOUR, MINUTE, SECOND, jump, now } from '../server/clock.ts';
 import { LONGEST, QUIET, canAir, keepAir, seatAt, startAir, stopAir, tidyAir } from '../server/air.ts';
-import { shares } from '../server/backs.ts';
 import { LONGEST_LINE, linesOf, say, unsay } from '../server/chat.ts';
 import { FINAL, enter as join, leave, openCups, practise, refresh, skip, startOf, type Match } from '../server/cups.ts';
 import { db, shut, type Db, type Q } from '../server/db.ts';
-import { accept as take, back, challenge as call, claim, goLive, prove, quit, rule, setTime } from '../server/matches.ts';
+import { accept as take, challenge as call, claim, goLive, prove, quit, rule, setTime } from '../server/matches.ts';
+import { earned, giftPlayer, giftSide, testCoins, toSend } from '../server/gifts.ts';
 import { balance, cup as pot, move, player as purse, topUp } from '../server/money.ts';
-import { claimOwner, closeAccount, dropLinks, goodName, guest, keepGhost, logIn, recover, showLinks, signIn, signUp, tagFor, whoIs, type Who } from '../server/players.ts';
+import { claimOwner, closeAccount, dropLinks, goodName, goodPassword, guest, keepGhost, logIn, newPassword, recover, showLinks, signIn, signUp, tagFor, usedIn, whoIs, type Who } from '../server/players.ts';
+import { doorOf, goIn, leaveTeam, look, makeTeam, pickRival, removeFromTeam, setAgainst, teamsNow } from '../server/teams.ts';
 import { cupsNow, inviteOf, ownerRoom, playOf, playerPage, ranks, unmask, wallet, watch } from '../server/views.ts';
 
 let d: Db;
@@ -44,6 +45,7 @@ async function playOut(id: string, champ: string) {
     for (const m of all) { const a = m.b !== champ; await scores(m.id); await answer(m.id, m.a!, a ? 'won' : 'lost'); await answer(m.id, m.b!, a ? 'lost' : 'won'); }
   }
 }
+const shutFor = async (email: string) => (await d.q<{ closed_until: Date | null }>('select p.closed_until from players p join people e on e.player_id = p.id where lower(e.email) = $1', [email.toLowerCase()]))[0].closed_until;
 const no = (code: string) => (e: unknown) => (e as { code?: string }).code === code || assert.fail(`wanted ${code}, got ${(e as Error).message}`);
 const money = async (id: string) => balance(d.q, purse(id));
 const answer = (m: string, who: string, said: string, practice?: string) => d.tx(q => claim(q, m, who, said, practice));
@@ -290,6 +292,24 @@ test('the owner is whoever has the key, once, and can close an account', async (
   await d.tx(q => closeAccount(q, a, bad.id, false)); await logIn(d.q, f); await assert.rejects(d.tx(q => closeAccount(q, a, a.id, true)), no('self')); await d.q('update players set owner = false');
 });
 
+test('two accounts in one browser are shown to the owner, and to nobody else', async () => {
+  const a = await signUp(d.tx, form()), b = await signUp(d.tx, form()), c = await signUp(d.tx, form()), g = await ghost(), mark = 'x'.repeat(22), all = await Promise.all([a, b, c].map(x => whoIs(d.q, x.token)));
+  for (const t of [a.token, b.token, b.token, await signIn(d.q, g.id)]) await usedIn(d.q, mark, t); await usedIn(d.q, 'y'.repeat(22), c.token);
+  const seen = new Map((await ownerRoom(d.q)).people.map(p => [p.id, p.twins]));
+  assert.deepEqual(seen.get(all[0]!.id), [all[1]!.name]); assert.deepEqual(seen.get(all[1]!.id), [all[0]!.name]); assert.deepEqual(seen.get(all[2]!.id), []); assert.deepEqual(seen.get(g.id), [], 'a guest is not a second account');
+  assert.ok(!(await d.q('select 1 from browsers where mark = $1', [mark])).length, 'only a fingerprint of the number is kept');
+});
+
+test('passwords: the easy ones are refused, and changing it signs out everywhere else', async () => {
+  for (const p of ['Password2026!', 'P@ssw0rd99', 'ghostpot1', 'aaaaaaaaaa', '08012345678', '1234567890', 'Chelsea123', 'short', 'danfo.king12', 'nightowl77']) assert.throws(() => goodPassword(p, 'danfo.king@example.com', 'Night Owl'), no('password'), p);
+  for (const p of ['my dog eats plantain', 'Tr7!xkWq', 'lagosrainseason', 'kX9#mmvp2']) assert.equal(goodPassword(p, 'danfo.king@example.com', 'Night Owl'), p);
+  const f = form(), { token } = await signUp(d.tx, f), other = await logIn(d.q, f), me = (await whoIs(d.q, token))!, next = 'a brand new long one';
+  await assert.rejects(newPassword(d.tx, d.q, me, token, { old: 'not this one', password: next }), no('wrong')); await assert.rejects(newPassword(d.tx, d.q, me, token, { old: f.password, password: 'password1' }), no('password'));
+  await newPassword(d.tx, d.q, me, token, { old: f.password, password: next });
+  assert.ok(await whoIs(d.q, token), 'still in here'); assert.equal(await whoIs(d.q, other), null, 'out everywhere else');
+  await assert.rejects(logIn(d.q, f), no('wrong')); await logIn(d.q, { ...f, password: next });
+});
+
 test('two players swap in-game names, and only while they have a match', async () => {
   const [a, b, c] = await Promise.all([ghost(), ghost(), ghost()]), id = await cup(3, 2);
   await assert.rejects(d.tx(q => join(q, id, a.id)), no('tag')); for (const bad of ['x', 'https://evil.com', 'me@example.com', '<b>hi</b>', 'a'.repeat(41), 'fuck you']) await assert.rejects(d.tx(q => join(q, id, a.id, bad)), no('tag'), bad); assert.equal(await money(a.id), START);
@@ -392,31 +412,88 @@ test('talking next to a match: accounts write, everybody reads, and the players 
   jump(8 * DAY); await watch(d, null); assert.deepEqual(await texts(), [], 'gone after a week');
 });
 
-test('backing a side: what each one gets', () => {
-  const b = (side: 'a' | 'b', coins: number) => ({ side, coins });
-  assert.deepEqual(shares([b('a', 100), b('a', 300), b('b', 200)], 'a'), { back: false, pays: [145, 435, 0] });
-  assert.deepEqual(shares([b('a', 10), b('b', 500)], 'b'), { back: false, pays: [0, 509] });
-  assert.deepEqual(shares([b('a', 100), b('a', 50)], 'a'), { back: true, pays: [100, 50] }, 'nobody on the other side'); assert.deepEqual(shares([b('a', 100), b('a', 50)], 'b'), { back: true, pays: [100, 50] }); assert.deepEqual(shares([b('a', 100), b('b', 50)], null), { back: true, pays: [100, 50] });
-  for (let i = 0; i < 400; i++) { const l = Array.from({ length: 1 + (i % 9) }, (_, n) => b((i * 7 + n * 3) % 5 < 2 ? 'a' : 'b', 10 + ((i * 37 + n * 91) % 491))), put = l.reduce((n, x) => n + x.coins, 0); for (const w of ['a', 'b', null] as const) { const { pays } = shares(l, w); assert.ok(pays.reduce((n, x) => n + x, 0) <= put && pays.every((n, j) => Number.isInteger(n) && n >= 0 && (l[j].side !== w || n >= l[j].coins)), 'never more than was put in, and a winner never gets less than they put in'); } }
+test('gifts: their own coins, from a viewer to a player, and never into a cup', async () => {
+  const me = await account(), star = await account(), fan = await ghost(), give = (who: Who, to: string, n: unknown) => d.tx(q => giftPlayer(q, to, who, n)), left = () => balance(d.q, toSend(me.id));
+  await assert.rejects(give(me, star.name, 10), no('broke'), 'free coins buy no gifts'); await d.tx(q => testCoins(q, me.id)); assert.equal(await left(), 1000);
+  await give(me, star.name.toUpperCase(), 100); assert.equal(await left(), 900); assert.equal(await balance(d.q, earned(star.id)), 100); assert.deepEqual((await playerPage(d.q, star.name))!.gifts, { open: true, got: 100 }); assert.deepEqual((await wallet(d.q, star)).gifts, { send: 0, earned: 100, test: true });
+  assert.equal(await money(me.id), START); assert.equal(await money(star.id), START, 'cup coins never move'); await broke(star.id); const c0 = await cup(0); await assert.rejects(d.tx(q => enter(q, c0, star.id)), no('broke'), 'gifts do not pay for a cup');
+  await assert.rejects(give(fan, star.name, 10), no('guest')); await assert.rejects(give(me, fan.name, 10), no('theirs')); await assert.rejects(give(me, me.name, 10), no('self')); await assert.rejects(give(me, 'Nobody At All', 10), no('gone')); await assert.rejects(give(me, 'Quiet Storm', 10), no('gone'), 'a practice ghost is nobody');
+  for (const bad of [0, -100, 11, 1000, 10.5, '100', 'lots', null, undefined, [10]]) await assert.rejects(give(me, star.name, bad), no('coins'));
+  const rush = await Promise.allSettled([1, 2, 3].map(() => give(me, star.name, 500))); assert.equal(rush.filter(r => r.status === 'fulfilled').length, 1); assert.equal(await left(), 400);
+  // nobody pays somebody they are playing
+  const a = await account(), b = await account(), id = await group(3, 1, [a, b]); for (const p of [a, b]) await d.tx(q => testCoins(q, p.id)); await assert.rejects(give(a, b.name, 50), no('playing')); await playOut(id, a.id); await give(a, b.name, 50);
+  const { invite } = await d.tx(q => challenge(q, a.id, 0)); await d.tx(q => accept(q, invite, b.id, false)); await assert.rejects(give(b, a.name, 50), no('playing'));
+  // shut on the live site until people can pay
+  const env = process.env as Record<string, string>, was = env.NODE_ENV; env.NODE_ENV = 'production';
+  try { await assert.rejects(give(me, star.name, 10), no('off')); await assert.rejects(d.tx(q => testCoins(q, me.id)), no('off')); assert.equal((await wallet(d.q, me)).gifts, null); assert.equal((await watch(d, me)).gifts, false); assert.equal((await playerPage(d.q, star.name))!.gifts.open, false); } finally { if (was === undefined) delete env.NODE_ENV; else env.NODE_ENV = was; }
 });
 
-test('backing a side: who can, when, and how it is paid', async () => {
-  const people = await Promise.all(Array.from({ length: PLACES }, ghost)), fans = await Promise.all(Array.from({ length: 4 }, ghost)), [f, g, h, late] = fans, id = await cup(1, 0); for (const p of people) await d.tx(q => enter(q, id, p.id));
-  const [m, n, o, x] = await readyIn(id), put = (match: Match, who: Who, side: unknown, coins: unknown) => d.tx(q => back(q, match.id, who, side, coins));
-  const all = (await readyIn(id)).map(r => r.id), open = async () => (await watch(d, f)).backing.filter(b => all.includes(b.match)).length; assert.equal(await open(), 8);
-  await assert.rejects(put(m, people[0], 'a', 50), no('playing')); await assert.rejects(put(m, { ...f, owner: true }, 'a', 50), no('referee')); await assert.rejects(put(m, f, 'c', 50), no('side')); for (const bad of [9, 501, 10.5, -50, 'lots', null]) await assert.rejects(put(m, f, 'a', bad), no('coins'));
-  await put(m, f, 'a', 100); await assert.rejects(put(m, f, 'b', 100), no('backed')); await put(m, g, 'b', 200); await put(m, h, 'a', 300); const seen = (await watch(d, f)).backing.find(b => b.match === m.id)!; assert.deepEqual([seen.a.coins, seen.b.coins, seen.mine], [400, 200, 'a']); assert.ok(!JSON.stringify(await watch(d, null)).includes(g.name), 'nobody sees who backed whom');
-  await put(n, f, 'a', 50); await put(o, f, 'a', 50); await put(o, g, 'b', 50); await put(x, g, 'a', 50);
-  await answer(x.id, x.a!, 'lost'); await assert.rejects(put(x, f, 'b', 50), no('closed'));   // an answer closes it
-  jump(3 * MINUTE + SECOND); await assert.rejects(put(m, late, 'a', 50), no('closed')); assert.equal(await open(), 0);
-  await answer(m.id, m.a!, 'won'); await answer(m.id, m.b!, 'lost'); assert.equal(await money(f.id), START - 200 + 145); assert.equal(await money(h.id), START + 135); assert.equal(await money(g.id), START - 300);
-  await answer(n.id, n.a!, 'lost'); await answer(n.id, n.b!, 'won'); assert.equal(await money(f.id), START - 150 + 145, 'nobody was on the other side, so it comes back');
-  await answer(o.id, o.a!, 'won'); jump(21 * MINUTE); await d.tx(q => refresh(q, id)); assert.equal((await d.q('select how from matches where id = $1', [o.id]))[0].how, 'late'); assert.equal(await money(f.id), START - 100 + 145, 'a match nobody finished gives it back');
-  const mine = (await watch(d, f)).backed; assert.deepEqual(mine.map(b => b.paid).sort((a, b) => a! - b!), [50, 50, 145]); assert.equal((await d.q('select count(*)::int as n from backs where paid is null and match_id = any($1)', [[m.id, n.id, o.id]]))[0].n, 0);
-  for (const b of [m, n, o]) assert.equal(await balance(d.q, `match:${b.id}`), 0); assert.equal((await ownerRoom(d.q)).money.off, 0);
-  const poor = await ghost(), t2 = await group(0, 2, [await ghost(), await ghost()]), [z] = await readyIn(t2); await broke(poor.id); await assert.rejects(put(z, poor, 'a', 50), no('broke'));
-  const p = await ghost(); await solo(0, p); const [w] = await d.q<Match>('select * from matches where id = $1', [(await playOf(d, p)).match!.id]); await assert.rejects(put(w, f, 'a', 50), no('closed'));
-  const rush = await ghost(), got = await Promise.allSettled([1, 2, 3].map(() => put(z, rush, 'a', 500))); assert.equal(got.filter(r => r.status === 'fulfilled').length, 1); assert.equal(await money(rush.id), START - 500);
+test('gifts next to a live match: to one side, and everybody reads it', async () => {
+  const a = await account(), b = await account(), fan = await account(), { invite } = await d.tx(q => challenge(q, a.id, 1)); await d.tx(q => accept(q, invite, b.id, false));
+  const id = (await playOf(d, a)).match!.id, give = (who: Who, side: unknown, n: unknown) => d.tx(q => giftSide(q, id, who, side, n));
+  await d.tx(q => testCoins(q, fan.id)); await assert.rejects(give(fan, 'a', 50), no('closed')); await goLive(d.tx, id, a, 'https://www.twitch.tv/somebody');
+  await give(fan, 'b', 50); await say(d.q, id, fan, 'well played'); await give(fan, 'a', 100); await assert.rejects(give(fan, 'c', 50), no('side')); await assert.rejects(give(a, 'b', 50), no('playing'));
+  const l = (await linesOf(d.q, id, null)).lines; assert.deepEqual(l.map(x => x.gift?.coins ?? x.text), [50, 'well played', 100]); assert.deepEqual(l[0].gift, { coins: 50, to: b.name }); assert.equal(l[0].name, fan.name);
+  assert.equal((await playOf(d, a)).match!.gifts, 100); assert.equal((await playOf(d, b)).match!.gifts, 50); assert.equal(await balance(d.q, earned(b.id)), 50);
+  await answer(id, a.id, 'won'); await answer(id, b.id, 'lost'); await assert.rejects(give(fan, 'a', 50), no('closed'));
+});
+
+test('any other game: friends type its name', async () => {
+  const a = await ghost(), b = await ghost(), ask = (title: unknown, game = OTHER) => d.tx(q => call(q, a.id, game, undefined, TAG, title));
+  for (const bad of ['', 'x', undefined, 'play.com', 'fuck this', '<b>Chess</b>', 'a'.repeat(40)]) await assert.rejects(ask(bad), no('game'));
+  const { invite } = await ask('  Chess   .com '.replace(' .com', '')); assert.equal((await inviteOf(d.q, invite, b)).title, 'Chess'); await assert.rejects(d.tx(q => accept(q, invite, a.id, true)), no('practice'));
+  await d.tx(q => accept(q, invite, b.id, false)); const m = (await playOf(d, b)).match!; assert.deepEqual([m.game, m.title], [OTHER, 'Chess']); assert.equal(gameName(m.game, m.title), 'Chess');
+  await answer(m.id, a.id, 'won'); await answer(m.id, b.id, 'lost'); assert.equal((await playOf(d, a)).last!.end, 'won'); assert.equal((await playerPage(d.q, a.name))!.won, 0, 'only cups count');
+  const { invite: two } = await ask('ignored', 2); assert.equal((await inviteOf(d.q, two, b)).title, null);
+});
+
+const team = async (name: string, size: number, game = 3, title?: string) => {
+  const all = await Promise.all(Array.from({ length: size }, account)); await d.tx(q => makeTeam(q, all[0], { game, name, tag: TAG, title }));
+  const t = (await teamsNow(d.q, all[0])).team!; for (const p of all.slice(1)) await d.tx(q => goIn(q, t.join, p, TAG)); return all;
+};
+const teamOf = async (who: Who) => (await teamsNow(d.q, who)).team!;
+
+test('teams: one link brings everybody in', async () => {
+  const cap = await account(), [x, y] = [await ghost(), await account()]; await d.tx(q => makeTeam(q, cap, { game: 3, name: 'Night Tigers', tag: 'Cap#1' })); let t = await teamOf(cap);
+  await assert.rejects(d.tx(q => makeTeam(q, cap, { game: 3, name: 'Second Team', tag: TAG })), no('team')); await assert.rejects(d.tx(q => makeTeam(q, y, { game: 3, name: 'night tigers', tag: TAG })), no('name')); await assert.rejects(d.tx(q => makeTeam(q, y, { game: 3, name: 'No Tag', tag: '' })), no('tag')); await assert.rejects(d.tx(q => makeTeam(q, y, { game: 3, name: 'Nazi Team', tag: TAG })), no('name'));
+  const door = await doorOf(d.q, t.join, null); assert.deepEqual([door.kind, door.team, door.size, door.open, door.yours], ['join', 'Night Tigers', 1, true, null]); assert.ok(!JSON.stringify(door).includes('Cap#1'), 'in-game names stay inside the team');
+  await d.tx(q => goIn(q, t.join, x, 'X#1')); await d.tx(q => goIn(q, t.join, x, 'X#1')); await assert.rejects(d.tx(q => goIn(q, t.join, y, '')), no('tag')); t = await teamOf(x);
+  assert.deepEqual([t.size, t.captain, t.dare, t.mates.map(m => [m.name, m.captain, m.you])], [2, false, null, [[cap.name, true, false], [x.name, false, true]]]);
+  const full = await Promise.allSettled((await Promise.all(Array.from({ length: 6 }, account))).map(p => d.tx(q => goIn(q, t.join, p, TAG)))); assert.equal(full.filter(r => r.status === 'fulfilled').length, TEAM - 2); assert.equal((await teamOf(cap)).size, TEAM); assert.equal((await doorOf(d.q, t.join, y)).open, false);
+  await assert.rejects(d.tx(q => leaveTeam(q, x.id, cap.name)), no('captain')); await assert.rejects(d.tx(q => leaveTeam(q, cap.id, y.name)), no('gone')); await assert.rejects(d.tx(q => setAgainst(q, x.id, 2)), no('captain'));
+  await d.tx(q => leaveTeam(q, cap.id)); assert.ok((await teamOf(x)).captain, 'whoever was there longest takes over'); const outName = (await teamOf(x)).mates[1].name; const oldLink = (await teamOf(x)).join; await d.tx(q => leaveTeam(q, x.id, outName)); assert.equal((await teamOf(x)).size, TEAM - 2); await assert.rejects(doorOf(d.q, oldLink, null), no('gone'), 'the old team link stops working');
+  await assert.rejects(doorOf(d.q, 'NOPE12345', null), no('gone')); const solo1 = await account(); await d.tx(q => makeTeam(q, solo1, { game: 0, name: 'Just One', tag: TAG })); const j = (await teamOf(solo1)).join; await d.tx(q => leaveTeam(q, solo1.id)); await assert.rejects(doorOf(d.q, j, null), no('gone'), 'an empty team is closed'); await d.tx(q => makeTeam(q, solo1, { game: 0, name: 'Just One', tag: TAG }));
+});
+
+test('teams: 1v2 from a link, and the captains answer', async () => {
+  const one = await team('Lone Wolf', 1), two = await team('Two Of Us', 2), [a] = one, [b, mate] = two; const dare = (await teamOf(a)).dare!;
+  await assert.rejects(d.tx(q => goIn(q, dare, b, '')), no('size')); await d.tx(q => setAgainst(q, a.id, 2)); await assert.rejects(d.tx(q => setAgainst(q, a.id, 9)), no('size')); await assert.rejects(d.tx(q => goIn(q, dare, mate, '')), no('captain')); await assert.rejects(d.tx(q => goIn(q, dare, a, '')), no('self')); const alone = await account(); await assert.rejects(d.tx(q => goIn(q, dare, alone, '')), no('alone'));
+  const c = await cup(4, 1); await d.tx(q => enter(q, c, mate.id)); await assert.rejects(d.tx(q => goIn(q, dare, b, '')), no('busy')); await d.tx(q => leave(q, c, mate.id));
+  await d.tx(q => goIn(q, dare, b, '')); const m = (await playOf(d, mate)).match!, n = (await playOf(d, a)).match!; assert.equal(m.id, n.id); assert.deepEqual([m.teams!.mine.name, m.teams!.theirs.name, m.teams!.mine.mates.length, m.teams!.theirs.mates.length, m.teams!.captain, n.teams!.captain], ['Two Of Us', 'Lone Wolf', 2, 1, false, true]); assert.equal(m.them!.name, 'Lone Wolf'); assert.equal(m.teams!.theirs.mates[0].tag, TAG);
+  await assert.rejects(answer(m.id, mate.id, 'won'), no('gone')); await assert.rejects(d.tx(q => quit(q, m.id, mate.id)), no('gone')); await assert.rejects(d.tx(q => enter(q, c, mate.id)), no('busy')); await assert.rejects(d.tx(q => leaveTeam(q, b.id)), no('busy'));
+  await goLive(d.tx, m.id, b, 'https://www.twitch.tv/somebody'); const show = (await watch(d, null)).shows.find(s => s.match === m.id)!; assert.deepEqual([show.teams, show.a.name, show.b.name], [[2, 1], 'Two Of Us', 'Lone Wolf']); assert.ok(!JSON.stringify(show).includes(b.name));
+  await say(d.q, m.id, mate, 'we are live'); assert.equal((await linesOf(d.q, m.id, null)).lines[0].side, 'a'); const viewer = await account(); await d.tx(q => testCoins(q, viewer.id)); await d.tx(q => giftSide(q, m.id, viewer, 'a', 50)); assert.equal(await balance(d.q, earned(b.id)), 50, 'a gift to a team goes to its captain'); await assert.rejects(d.tx(q => giftSide(q, m.id, mate, 'b', 50)), no('playing'));
+  await answer(m.id, a.id, 'lost'); await answer(m.id, b.id, 'won'); const end = (await playOf(d, mate)).last!; assert.equal(end.end, 'won'); assert.equal(end.teams!.theirs.mates[0].tag, null, 'in-game names are gone when it is over'); assert.equal((await playOf(d, a)).last!.end, 'lost'); const t = await teamOf(b); assert.deepEqual([t.won, t.lost], [1, 0]);
+});
+
+test('teams: looking for each other, 2v2 and 4v4', async () => {
+  const four = await team('Four One', 4), other = await team('Four Two', 4), small = await team('Small Pair', 2), chess = await team('Chess Pair', 2, OTHER, 'Chess'), go = (w: Who, on = true) => d.tx(q => look(q, w.id, on)), on = async (w: Who) => (await playOf(d, w)).match;
+  await go(four[0]); await go(small[0]); await go(chess[0]); assert.ok((await teamOf(four[1])).looking); assert.equal(await on(small[0]), null, 'four is not two, and chess is not COD'); await assert.rejects(go(four[1]), no('captain'));
+  const seen = (await teamsNow(d.q, other[0])).rivals.map(r => [r.name, r.fits]); assert.deepEqual(seen, [['Four One', true], ['Small Pair', false]]); assert.equal((await teamsNow(d.q, await ghost())).rivals.length, 3);
+  await go(other[0]); for (const p of [...four, ...other]) { const m = (await on(p))!; assert.equal(m.teams!.mine.mates.length + m.teams!.theirs.mates.length, 8); } assert.ok(!(await teamOf(four[0])).looking);
+  await go(four[0]); const m = (await on(four[0]))!; await d.tx(q => quit(q, m.id, four[0].id)); assert.equal(await on(other[3]), null); await go(small[0], false); assert.equal((await teamsNow(d.q, other[0])).rivals.length, 0);
+  const pair = await team('Third Pair', 2); await go(small[0]); const [mineId] = await d.q<{ id: string }>("select id from teams where name = 'Small Pair'"); await assert.rejects(d.tx(q => pickRival(q, small[0].id, mineId.id)), no('taken')); const r = (await teamsNow(d.q, pair[0])).rivals.find(x => x.name === 'Small Pair')!; await d.tx(q => pickRival(q, pair[0].id, r.id)); assert.ok(await on(small[1]));
+  jump(76 * SECOND); const late = await team('Chess Two', 2, OTHER, 'CHESS'); assert.equal((await teamsNow(d.q, late[0])).rivals.length, 0, 'a captain who closed the page is not looking any more'); await go(late[0]); await go(chess[0]); const c = (await on(late[1]))!; assert.equal(c.game, OTHER); assert.equal(c.title!.toLowerCase(), 'chess');
+  // the owner closes a captain's account: the match stops, and the next one takes over
+  await d.tx(q => removeFromTeam(q, late[0].id)); assert.equal(await on(chess[0]), null); assert.ok((await teamOf(late[1])).captain);
+});
+
+test('a suspended account opens again by itself, and a banned one does not', async () => {
+  const boss = await account(), f = form(), { token } = await signUp(d.tx, f), p = (await whoIs(d.q, token))!;
+  await d.tx(q => closeAccount(q, boss, p.id, true, 7)); assert.equal(await whoIs(d.q, token), null, 'signed out at once');
+  await assert.rejects(logIn(d.q, f), (e: Error) => /^This account is suspended until \d+ \w+\.$/.test(e.message)); assert.ok(await shutFor(f.email));
+  jump(7 * DAY + MINUTE); assert.equal((await whoIs(d.q, await logIn(d.q, f)))!.id, p.id); assert.equal(await shutFor(f.email), null);
+  await d.tx(q => closeAccount(q, boss, p.id, true)); jump(60 * DAY); await assert.rejects(logIn(d.q, f), (e: Error) => e.message === 'This account is banned.');
 });
 
 test('Tonight is never in the past, and Friday and Saturday are the next ones', () => {
@@ -424,7 +501,7 @@ test('Tonight is never in the past, and Friday and Saturday are the next ones', 
 });
 
 test('after all of that, every coin is still accounted for', async () => {
-  const { money: m } = await ownerRoom(d.q); assert.equal(m.off, 0); assert.equal(m.made, m.fees + m.pots + m.players + m.bank);
+  const { money: m } = await ownerRoom(d.q); assert.equal(m.off, 0); assert.equal(m.made, m.fees + m.pots + m.players + m.gifts + m.bank);
   const [bad] = await d.q<{ n: number }>("select count(*)::int as n from (select account from lines where account <> 'mint' group by account having sum(amount) < 0) x"); assert.equal(bad.n, 0, 'nobody is below zero');
 });
 

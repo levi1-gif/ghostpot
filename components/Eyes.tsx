@@ -59,7 +59,7 @@ export function PaintedEyes({ mood = 'calm' }: { mood?: Mood }) {
 export function Mask({ finish, eye, mood, big = false, className = '', style }: { finish: Finish; eye: string; mood?: Mood; big?: boolean; className?: string; style?: React.CSSProperties }) {
   return (
     <div className={`mask ${className}`} style={{ ...style, ['--eye' as string]: eye }}>
-      <img {...face(`mask-${finish}`, big ? '(max-width: 899px) 20vw, 34vw' : undefined)} width={344} height={462} alt="" decoding="async" />
+      <img {...face(`mask-${finish}`, big ? '(max-width: 599px) 20vw, 34vw' : undefined)} width={344} height={462} alt="" decoding="async" />
       <svg viewBox="268 150 344 462" aria-hidden="true"><PaintedEyes mood={mood} /></svg>
     </div>
   );

@@ -1,10 +1,16 @@
 export const GAMES = [
-  { name: 'eFootball', rule: 'One match. Full-time score counts.' },
-  { name: 'EA FC', rule: 'One match. Full-time score counts.' },
-  { name: 'Mortal Kombat', rule: 'First to 2 rounds.' },
-  { name: 'COD Mobile', rule: '1v1 duel. First to 3 rounds.' },
-  { name: 'Free Fire', rule: '1v1 custom room. First to 4 rounds.' }
+  { name: 'eFootball', rule: 'One match. Full-time score counts.', team: 'One co-op match. Full-time score counts.' },
+  { name: 'EA FC', rule: 'One match. Full-time score counts.', team: 'One co-op match. Full-time score counts.' },
+  { name: 'Mortal Kombat', rule: 'First to 2 rounds.', team: 'Take turns, one fight each. Most wins takes it.' },
+  { name: 'COD Mobile', rule: '1v1 duel. First to 3 rounds.', team: 'Private room, team against team. Best of 3 maps.' },
+  { name: 'Free Fire', rule: '1v1 custom room. First to 4 rounds.', team: 'Custom room, team against team. First to 4 rounds.' }
 ];
+// Anything that is not on the list. Whoever starts the match types its name. Cups, practice ghosts and the leaderboard are only for the games above.
+export const OTHER = GAMES.length;
+export const gameName = (game: number, title?: string | null) => GAMES[game]?.name ?? title ?? 'Another game';
+export const ruleOf = (game: number, team = false) => (game === OTHER ? 'Agree how you win before you start.' : team ? GAMES[game].team : GAMES[game].rule);
+// the most people in one team. Any size can play any other size, like 2v2, 1v2 or 4v4
+export const TEAM = 5;
 // Where each game is played on the landing page, in the order of GAMES. Every game has its own painting, cut into layers.
 // at is the point of the painting to keep in view, flip turns it round, ground is the plain colour behind it, who the fighter standing in it (a place in FIGHTERS).
 export const ARENAS: { art: string; layers: string[]; at: string; flip?: boolean; ground: string; who: number }[] = [
@@ -24,10 +30,8 @@ export const potOf = (players: number) => ENTRY * players;
 export const prizeOf = (players: number) => Math.round(potOf(players) * (1 - FEE));
 export const POT = potOf(PLACES);   // a full cup
 export const PRIZE = prizeOf(PLACES);
-// what a fan can put behind one side of a match
-export const LEAST = 10, MOST = 500;
-// what a fan gets when their side wins: their own coins, and their share of the other side's, minus the fee. same: everything on their side, their own coins included
-export const winBack = (mine: number, same: number, other: number) => mine + Math.floor(((other - Math.round(other * FEE)) * mine) / same);
+// What a viewer can send a player. Gift coins are their own thing and never go into a cup, see server/gifts.ts. mask: how it looks, when it is not just coins
+export const GIFTS: { name: string; coins: number; mask?: Finish }[] = [{ name: 'A coin', coins: 10 }, { name: 'A handful', coins: 50 }, { name: 'Bone mask', coins: 100, mask: 'bone' }, { name: 'Gold mask', coins: 500, mask: 'king' }];
 // Coins are free. Nobody can buy them, and they cannot be turned into money
 export const START = 2000;   // what every new player gets, and gets again when they run out
 export const amount = (n: number) => Math.round(n).toLocaleString('en-US');

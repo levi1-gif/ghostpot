@@ -73,17 +73,17 @@ export default function Hero() {
       <div className="stage"><div className="opening" data-deep>
         <div className="vista"><Scene name="city" fx={0.56} alt="A city on the water at sunset, with a giant fallen mask in the lagoon" now /><i className="dim" /></div>
         <Lines h={[100]} />
-        <h1><span><i>Play 1v1.</i></span> <span><i>Stream it.</i></span> <span><i>Stay masked.</i></span></h1>
+        <h1><span><i>Compete.</i></span> <span><i>Stream it.</i></span> <span><i>Stay masked.</i></span></h1>
         <div className="lede"><i className="ln v" />
-          <p>Free gaming cups for {GAMES.slice(0, -1).map(g => g.name).join(', ')} and {GAMES.at(-1)!.name}. You play on your own phone or console, and people watch here.</p>
+          <p>Esports for everybody. Play {GAMES.map(g => g.name).join(', ')} or any game you like, 1v1 or with a team. Enter free cups, stream your matches here, and let people watch.</p>
           <div><a className="cut big" href="/play">Enter a cup</a><a className="plain" href="/watch">Watch a match</a></div>
         </div>
         <div className="fan" aria-hidden="true"><div className="hand">
           {DECK.map((l, i) => <div key={i} className={i === front ? 'card near' : 'card'} onClick={() => deal.current(i)}><div className="face" style={{ background: BACKS[l.back].css }}><Portrait look={l} /></div></div>)}
         </div></div>
         <div className="about"><Lines v={[56]} h={[0, 100]} />
-          <h2>Everyone sees the mask. Nobody sees your email.</h2>
-          <p>You play as a ghost. People see your ghost name, your mask and your record. Want to be known? Add your own links to your player page. Only the person who runs GhostPot can look up your email, and an account that cheats can be closed.</p>
+          <h2>Everyone sees the mask. Players never see your email.</h2>
+          <p>You play as a ghost. People see your ghost name, your mask and your record. Want to be known? Add your own links to your player page. Anyone with more than one account will be banned, and anyone who tries to cheat will be suspended for a period of time.</p>
         </div>
       </div></div>
     </section>
