@@ -79,4 +79,6 @@ export type OwnerView = {
   // real prizes somebody won. given: when you said you handed it over
   give: { id: string; event: string; gift: string; at: string; given: string | null; to: { id: string; name: string; look: string }[] }[];
   games: { name: string; builtin: boolean; hidden: boolean; rule: string; team: string }[]; prize: number; real: boolean;
+  // schools, companies and groups who asked us to run their cup. size and budget are places in HOST_SIZES and HOST_BUDGETS
+  hosts: { id: string; who: string; game: string; size: number; day: string | null; budget: number; name: string; reach: string; at: string; done: boolean }[];
 };

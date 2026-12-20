@@ -7,6 +7,7 @@ import { DAY, HOUR, SECOND, now } from './clock.ts';
 import { FINAL, cupOf, friendliesOf, isOn, kickoff, lateAt, openCups, placeOf, refresh, refreshFriendly, type Cup, type Match } from './cups.ts';
 import type { Db, Q } from './db.ts';
 import { giftPurse, giftsIn, giftsOpen } from './gifts.ts';
+import { hostsOf } from './hosts.ts';
 import { UNIT, balance, history, player as purse } from './money.ts';
 import { lift, linksOf, type Who } from './players.ts';
 import { shelf } from './shelf.ts';
@@ -207,7 +208,8 @@ export async function ownerRoom(q: Q): Promise<OwnerView> {
     fights: fights.map(f => ({ id: f.id, game: f.game, title: f.title, event: f.event, round: f.round, code: f.code, a: f.said_a, b: f.said_b, again: f.again, since: f.disputed_at.toISOString(), proofs: f.proofs ?? [] })),
     money: { made: m.made / UNIT, fees: m.fees / UNIT, cups: m.cups / UNIT, entries: m.entries / UNIT, players: m.players / UNIT, gifts: m.gifts / UNIT, bank: m.bank / UNIT, off: m.off / UNIT },
     people: people.map(p => ({ id: p.id, name: p.name, look: p.look, kind: p.kind, since: p.created_at.toISOString(), won: p.won, lost: p.lost, balance: p.held / UNIT, shut: p.closed_at && { until: p.closed_until?.toISOString() ?? null }, twins: p.twins ?? [], links: p.links ?? [] })),
-    live: live.map(l => ({ id: l.id, game: l.game, title: l.title, names: [l.an, l.bn], links: [l.stream_a, l.stream_b].map(unkeep).filter(x => x !== null) }))
+    live: live.map(l => ({ id: l.id, game: l.game, title: l.title, names: [l.an, l.bn], links: [l.stream_a, l.stream_b].map(unkeep).filter(x => x !== null) })),
+    hosts: await hostsOf(q)
   };
 }
 export async function unmask(q: Q, owner: string, id: string) {

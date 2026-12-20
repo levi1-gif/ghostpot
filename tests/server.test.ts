@@ -17,6 +17,7 @@ import { earned, giftPlayer, giftSide, testCoins, toSend } from '../server/gifts
 import { balance, move, player as purse } from '../server/money.ts';
 import { claimOwner, closeAccount, dropLinks, goodName, goodPassword, guest, keepGhost, logIn, newPassword, recover, showLinks, signIn, signUp, tagFor, usedIn, whoIs, type Who } from '../server/players.ts';
 import { doorOf, goIn, leaveTeam, look, makeTeam, pickRival, removeFromTeam, setAgainst, teamsNow } from '../server/teams.ts';
+import { askHost, doneHost, reachable } from '../server/hosts.ts';
 import { cupsNow, inviteOf, ownerRoom, playOf, playerPage, ranks, unmask, wallet, watch } from '../server/views.ts';
 
 let d: Db;
@@ -517,4 +518,24 @@ test('a rush: forty people, three places, one cup, all at once', async () => {
   const said = await Promise.allSettled(ready.flatMap(m => [answer(m.id, m.a!, 'won'), answer(m.id, m.b!, 'lost'), answer(m.id, m.a!, 'won')])); assert.equal(said.filter(r => r.status === 'fulfilled').length, ready.length * 2, 'one answer each');
   assert.equal((await d.q('select count(*)::int as n from matches where id = any($1) and winner = a', [ready.map(m => m.id)]))[0].n, ready.length);
   assert.equal((await ownerRoom(d.q)).money.off, 0);
+});
+
+test('a school asks GhostCup to run its cup, and only the owner sees it', async () => {
+  const good = { who: '  Unilag   Gaming Club ', game: 'eFootball', size: 1, day: '', budget: 0, name: 'Ada', reach: '+234 801 234 5678' };
+  await d.tx(q => askHost(q, good));
+  // what is wrong is said in words, and nothing is kept
+  const today = now().toISOString().slice(0, 10);   // the tests move the clock, so today is the server's today
+  for (const bad of [{ ...good, who: 'x' }, { ...good, game: '' }, { ...good, size: 9 }, { ...good, size: '' }, { ...good, budget: -1 }, { ...good, reach: 'call me' }, { ...good, name: '' }, { ...good, day: '2001-01-01' }, { ...good, day: 'soon' }])
+    await assert.rejects(d.tx(q => askHost(q, bad)), { code: 'host' });
+  await d.tx(q => askHost(q, { ...good, day: today, reach: 'events@school.edu.ng' }));
+  // a robot fills in the box nobody sees: it hears all went well, and nothing is kept
+  await d.tx(q => askHost(q, { ...good, who: 'Spam Bot', site: 'http://spam.example' }));
+  const mine = (await ownerRoom(d.q)).hosts;
+  assert.deepEqual(mine.map(h => h.who), ['Unilag Gaming Club', 'Unilag Gaming Club']);
+  assert.deepEqual(mine.map(h => h.day), [today, null]);
+  assert.ok(reachable('08012345678') && reachable('a@b.co') && !reachable('12345') && !reachable('hello there'));
+  // answered ones go to the bottom, and can come back
+  await d.tx(q => doneHost(q, mine[0].id, true));
+  const after = (await ownerRoom(d.q)).hosts; assert.deepEqual(after.map(h => [h.id, h.done]), [[mine[1].id, false], [mine[0].id, true]]);
+  await d.tx(q => doneHost(q, mine[0].id, false)); assert.ok(!(await ownerRoom(d.q)).hosts.some(h => h.done));
 });

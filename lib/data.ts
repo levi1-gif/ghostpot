@@ -83,13 +83,17 @@ export const PAGES: { name: string; href: string }[] = [
   { name: 'Watch', href: '/watch' },
   { name: 'Profile', href: '/profile' }
 ];
+// What a school, company or group picks when they ask GhostCup to run their cup. The place in the list is what is stored
+export const HOST_SIZES = ['Up to 20', '21 to 50', '51 to 100', 'More than 100'] as const;
+export const HOST_BUDGETS = ['₦100,000 to ₦250,000', '₦250,000 to ₦500,000', 'More than ₦500,000'] as const;
 export const MORE: { name: string; href: string }[] = [
   { name: 'Home', href: '/' },
   { name: 'Ranks', href: '/leaderboard' },
   { name: 'Skins', href: '/characters' },
   { name: 'Players', href: '/join' },
   { name: 'Rules', href: '/rules' },
-  { name: 'Terms', href: '/terms' }
+  { name: 'Terms', href: '/terms' },
+  { name: 'Run a cup', href: '/host' }
 ];
 
 // Which painted scene stands behind each page.
@@ -105,5 +109,6 @@ export const SCENE_OF: Record<string, { name: 'bowl' | 'arena' | 'city' | 'night
   '/terms': { name: 'bowl', fx: 0.66, alt: '' },
   '/characters': { name: 'city', fx: 0.6, alt: 'A giant fallen mask lying in a lagoon in the middle of a city at dusk' },
   '/leaderboard': { name: 'bowl', fx: 0.66, alt: 'A long stairway climbing to a giant burning cup above the clouds' },
-  '/rules': { name: 'arena', fx: 0.5, alt: 'A stone arena chained between cliffs above the clouds' }
+  '/rules': { name: 'arena', fx: 0.5, alt: 'A stone arena chained between cliffs above the clouds' },
+  '/host': { name: 'arena', fx: 0.5, alt: 'A stone arena chained between cliffs above the clouds' }
 };

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { FIGHTERS, ROUNDS, SCENE_OF, coins, gameName } from '../lib/data';
+import { FIGHTERS, HOST_BUDGETS, HOST_SIZES, ROUNDS, SCENE_OF, coins, gameName } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, begin, clock, me, next, said } from '../lib/me';
 import { SITES, linkTo } from '../lib/links';
@@ -31,6 +31,22 @@ export default function Owner() {
   );
 }
 
+// Schools, companies and groups who filled in the Run a cup page, newest first. Answered ones sink to the bottom.
+function Asked({ v, busy, act }: { v: OwnerView; busy: boolean; act: (work: () => Promise<unknown>) => Promise<boolean> }) {
+  const open = v.hosts.filter(h => !h.done).length;
+  return (
+    <section className="sheet"><h2>{open ? `${open} asking you to run a cup` : 'Nobody asking you to run a cup'}</h2>
+      {v.hosts.length ? <ul className="asked">{v.hosts.map(h => <li key={h.id} className={h.done ? 'done' : undefined}>
+        <b>{h.who}</b>
+        <span>{h.game}, {HOST_SIZES[h.size]?.toLowerCase()} players, {h.day ? new Date(`${h.day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : 'day not set'}</span>
+        <span>Budget {HOST_BUDGETS[h.budget]}</span>
+        <span>{h.name}: <a className="plain" href={h.reach.includes('@') ? `mailto:${h.reach}` : `tel:${h.reach.replace(/[^\d+]/g, '')}`}>{h.reach}</a></span>
+        <span className="does"><span>Asked {clock(h.at)}</span><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/hosts/${h.id}`, { done: !h.done }, 'PUT'))}>{h.done ? 'Not answered yet' : 'Mark answered'}</button></span>
+      </li>)}</ul> : <p>When a school, company or group fills in the Run a cup page, it waits here with their phone or email.</p>}
+    </section>
+  );
+}
+
 function Room() {
   const [v, setV] = useState<OwnerView | null>(null), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [real, setReal] = useState<Record<string, string>>({});
   const load = useCallback(() => api<OwnerView>('owner').then(setV, e => setWrong(said(e))), []);
@@ -43,6 +59,7 @@ function Room() {
     <div className="desk">
       {wrong && <p className="wrong said" role="alert">{wrong}</p>}
       <Give v={v} busy={busy} act={act} real={real} onEmail={email} />
+      <Asked v={v} busy={busy} act={act} />
       <Events v={v} busy={busy} act={act} />
       <Check />
       <section className="sheet"><h2>{v.fights.length ? `${v.fights.length} to settle` : 'Nothing to settle'}</h2>

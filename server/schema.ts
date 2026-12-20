@@ -389,4 +389,20 @@ insert into tickets (code, cup_id, player_id, at)
 `, `
 -- What one place in an event costs, in coins people have won. 0 is free, and the evening cups always are.
 alter table cups add column fee int not null default 0 check (fee >= 0);
+`, `
+-- Schools, companies and game groups who want GhostCup to run a cup for them. Only the owner sees these.
+-- size and budget are places in HOST_SIZES and HOST_BUDGETS. done_at: when the owner marked it answered
+create table hosts (
+  id uuid primary key default gen_random_uuid(),
+  who text not null,
+  game text not null,
+  size smallint not null,
+  day date,
+  budget smallint not null,
+  name text not null,
+  reach text not null,
+  at timestamptz not null,
+  done_at timestamptz
+);
+create index hosts_at on hosts (at desc);
 `];

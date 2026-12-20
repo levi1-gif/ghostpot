@@ -1509,3 +1509,26 @@ a.tie-side:focus-visible { outline-offset: -4px; }
   .turn { width: 42px; height: 72px; }
   .bench .sheet, .bench .sheet:not(:has(.all-parts)) { width: 100%; }
 }
+/* run your cup: a school, company or group asks us to run theirs. The same door as signing up, with one question a screen */
+.host { --ground: #251d2c; justify-content: center; background: var(--ground); }
+.host .back::after { inset: 0; background: linear-gradient(transparent 90%, var(--ground)), linear-gradient(90deg, #251d2ccc, #251d2c40 55%, #251d2c00 75%); }
+@media (min-width: 600px) and (min-height: 501px) { .host > .back { position: fixed; } }
+.pitch { max-width: 46ch; font-size: 16px; line-height: 1.45; font-weight: 550; text-shadow: 0 1px 4px #0e0b11; }
+.host .sheet { gap: 14px; }
+.host .sheet .acts .tip { margin: 0 0 0 auto; }
+.trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.asked { display: grid; }
+.asked li { display: grid; gap: 3px; padding: 14px 0; border-top: 1px solid #0e0b1126; }
+.asked li.done { opacity: .55; }
+.asked .does { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; font-size: 14px; }
+@media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
+  .host .back::after { background: linear-gradient(transparent 80%, var(--ground)), linear-gradient(#251d2c00 30%, #251d2ccc); }
+  .pitch { font-size: 15px; }
+  /* the choices sit in tidy rows: games three to a row, sizes two, budgets one */
+  .host .sheet .chips { flex-wrap: wrap; }
+  .host .sheet .chips label { flex: 1 1 calc(50% - 2px); }
+  .host .sheet .chips.which label { flex-basis: calc(33.4% - 3px); }
+  .host .sheet .chips.one label { flex-basis: 100%; }
+}
+/* a short phone: the questions start right under the title, so Next never sits on the bottom line */
+@media (max-width: 599px) and (min-height: 501px) and (max-height: 680px) { .host .gate { padding-top: calc(var(--top) + 3.5svh + min(10.4vw, 7.4svh) + 5svh); } }
