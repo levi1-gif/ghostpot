@@ -90,11 +90,16 @@ export default function Watch() {
         <div className="caption" aria-live="polite">
           {show ? <><h2><Named p={show.a} team={!!show.teams} /> <span>against</span> <Named p={show.b} team={!!show.teams} /></h2><p>{show.live && <b className="live">Live</b>}{what(show)}, {showing(show)}{show.winner ? `. ${show[show.winner].name} won` : ''}.</p></>
             : known && <><h2>Nobody is live right now</h2><p>This is the trailer. When a player streams their match, it plays on this screen. The next cups start {tonight[0] ? startsAt(tonight[0]) : 'this evening'}.</p></>}
+          {known && <p className="stream-it"><a className={show ? 'cut dark' : 'cut'} href="#stream">Stream your own game</a></p>}
         </div>
         {show && <Talk key={show.match} match={show.match} who={who} gifts={now!.gifts && show.live ? [{ key: 'a', name: show.a.name }, { key: 'b', name: show.b.name }] : []} />}
       </section>
 
       {known && <>
+        <section className="bay how" id="stream"><h2>Stream your game here</h2>
+          <ol><li className="pop"><b>1</b><p><strong>Start a match.</strong> On the Play screen, enter a cup or invite a friend. Any game works. You need an account to stream.</p></li><li className="pop"><b>2</b><p><strong>Press Go live in the match.</strong> {now?.air ? 'On a computer, share the window your game is in. On a phone or console, go live on YouTube or Twitch and paste the link.' : 'Go live on YouTube or Twitch from your phone or console, and paste the link.'} Use a channel without your real name if you want to keep your mask on.</p></li><li className="pop"><b>3</b><p><strong>People watch you here.</strong> Your game plays on this page until the match is over, and people can talk next to it. A YouTube video stays for a week.</p></li></ol>
+          <p className="start-one"><a className="cut big" href="/play" onClick={() => pick.set({ game: pick.get()?.game ?? 0, day: 0, how: 'friend' })}>Start a match to stream</a></p></section>
+
         {rest.length > 0 && <section className="bay"><h2>Also on</h2><ul className="reel">{rest.map(s => <li key={s.id} className="pop"><button type="button" onClick={() => put(s.id)} style={{ ['--eye' as string]: EYES[face(s[s.from].look).eye].c }}>
           <span className="pairing" aria-hidden="true">{[s.a, s.b].map((p, i) => { const l = face(p.look); return <Mask key={i} className={i ? '' : 'flip'} finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} />; })}</span>
           <b>{s.a.name} <span>against</span> {s.b.name}</b><span className="rec">{what(s)}</span><em className={s.live ? 'live' : ''}>{s.live ? 'Live' : 'Again'}</em></button></li>)}</ul></section>}
@@ -107,9 +112,6 @@ export default function Watch() {
           <ul>{champions.map((c, i) => { const g = <Ghost look={face(c.look)} name={c.name} sub={`${c.event ?? `${gameName(c.game, c.title)} cup`}, ${clock(c.at).replace(/ at .*/, '')}`} lit={!i} mood="happy" />; return <li key={i} className="pop">{c.team ? g : <a href={pageFor(c.name)}>{g}</a>}</li>; })}
             {champions.length < 5 && <li className="pop empty"><a href="/play"><Ghost look={who?.look ?? ownLook(0)} name="You, next" sub={`Win a cup ${dayIn(0)}`} mood="calm" /></a></li>}
             {Array.from({ length: Math.max(0, 4 - champions.length) }, (_, i) => <li key={`seat ${i}`} className="pop seat"><Ghost name="Nobody yet" sub="This place is open" /></li>)}</ul></section>
-
-        <section className="bay how"><h2>Put your match up here</h2>
-          <ol><li className="pop"><b>1</b><p>{now?.air ? 'Make an account. On a computer you can go live right here. On a phone or console, go live on YouTube or Twitch, with a channel without your real name if you want to keep your mask on.' : 'Make an account, then go live on YouTube or Twitch from your phone or console. Use a channel without your real name if you want to keep your mask on.'}</p></li><li className="pop"><b>2</b><p>{now?.air ? 'Open your match on the Play screen and press Go live. Share your screen, or paste the link.' : 'Open your match on the Play screen and paste the link.'}</p></li><li className="pop"><b>3</b><p>It shows here until the match is over, and people can talk next to it. A YouTube video stays for a week, so people can watch it again.</p></li></ol></section>
       </>}
     </main>
   );

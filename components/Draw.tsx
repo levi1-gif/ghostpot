@@ -57,7 +57,7 @@ export default function Draw({ first }: { first: DrawView }) {
 
   const side = (m: DrawMatch, k: 'a' | 'b') => {
     const s = m[k], lost = m.state === 'over' && m.won !== k, won = m.state === 'over' && m.won === k, from = !s ? names(before(m, k)) : '', l = s && !s.practice ? face(s) : null;
-    const body = <>{l ? <Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} mood={won ? 'happy' : lost ? 'lost' : m.state === 'on' ? 'angry' : 'calm'} className={k === 'a' ? 'flip' : ''} /> : <i className="nobody" />}<b>{empty(s) ? 'Empty place' : s ? s.name : from || 'Not known yet'}</b>{s?.you ? <small>{c.size > 1 ? 'Your team' : 'You'}</small> : null}</>;
+    const body = <>{l ? <Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} mood={won ? 'happy' : lost ? 'lost' : m.state === 'on' ? 'angry' : 'calm'} className={k === 'a' ? 'flip' : ''} /> : <i className="no-face" />}<b>{empty(s) ? 'Empty place' : s ? s.name : from || 'Not known yet'}</b>{s?.you ? <small>{c.size > 1 ? 'Your team' : 'You'}</small> : null}</>;
     const cls = `tie-side s-${k}${lost ? ' lost' : ''}${won ? ' won' : ''}`;
     return s?.page ? <a className={cls} href={pageFor(s.name)}>{body}</a> : <div className={cls}>{body}</div>;
   };

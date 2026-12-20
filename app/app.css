@@ -940,6 +940,20 @@ h2[tabindex]:focus { outline: 0; }
 }
 /* sending your own screen, on the Play screen */
 .onair .live { margin: 0 10px 0 0; }
+/* streaming has to be easy to find: a block of its own in the match, and a button under the big screen */
+.go-live { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 22px; margin-top: 18px; padding: 15px 18px; background: #f1ecf3; border-left: 4px solid var(--red); }
+.go-live p { flex: 1 1 15em; display: grid; gap: 3px; }
+.go-live b { font-size: 17.5px; font-weight: 800; line-height: 1.2; }
+.go-live span { font-size: 15px; line-height: 1.35; }
+.go-live .cut, .stream-it .cut { gap: 10px; white-space: nowrap; }
+:is(.go-live, .stream-it) .cut::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+.stream-it .cut:not(.dark)::before { background: var(--ink); }
+.caption .stream-it { margin-top: 18px; }
+.can-stream { grid-column: 1 / -1; max-width: none; font-size: 15px; }
+.can-stream a { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.how strong { display: block; margin-bottom: 4px; font-size: 1.18em; }
+.start-one { max-width: none; margin-top: 44px; }
+.watch .how { padding-bottom: 0; scroll-margin-top: 0; }
 .tray > .onair { flex: 1 0 100%; padding: 12px 18px; background: #fff; color: var(--ink); }
 .share { display: grid; justify-items: start; gap: 12px; margin-bottom: 18px; }
 .share p { max-width: 62ch; }
@@ -1135,10 +1149,10 @@ h2[tabindex]:focus { outline: 0; }
 .tie-side.s-b { padding: 24px 16px 14px 26px; }
 a.tie-side:is(:hover, :focus-visible) { background: #ffffff1a; }
 a.tie-side:focus-visible { outline-offset: -4px; }
-.tie-side .mask, .nobody { width: 62px; }
-.nobody { height: 76px; border: 2px dashed #ffffff8c; border-radius: 46% 46% 50% 50% / 38% 38% 62% 62%; }
+.tie-side .mask, .no-face { width: 62px; }
+.no-face { height: 76px; border: 2px dashed #ffffff8c; border-radius: 46% 46% 50% 50% / 38% 38% 62% 62%; }
 .tie-side b { font-size: clamp(19px, 1.8vw, 26px); font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: 1; overflow-wrap: anywhere; text-wrap: balance; }
-.tie-side:has(.nobody) b { font-size: 17.5px; text-transform: none; font-stretch: 78%; font-weight: 750; }
+.tie-side:has(.no-face) b { font-size: 17.5px; text-transform: none; font-stretch: 78%; font-weight: 750; }
 .tie-side small { font-size: 14px; font-weight: 650; }
 .tie-side.lost { opacity: .52; }
 .tie-vs { position: absolute; left: 50%; top: calc(50% + 4px); translate: -50% -50%; font-size: 34px; font-weight: 900; font-stretch: 62%; font-style: normal; line-height: 1; }
@@ -1148,8 +1162,8 @@ a.tie-side:focus-visible { outline-offset: -4px; }
 .tie.own { background: #fff; color: var(--ink); }
 .tie.own .tie-two { margin: 4px 4px 0; color: #fff; clip-path: polygon(0 0, calc(46% - 3px) 0, calc(46% + 10px) 12px, 100% 12px, 100% 100%, 0 100%); }
 .onward { max-width: none; font-size: 16px; font-weight: 650; text-shadow: 0 1px 14px #17142c; }
-.brace:only-child .tie-side .mask, .brace:only-child .nobody { width: 92px; }
-.brace:only-child .nobody { height: 112px; }
+.brace:only-child .tie-side .mask, .brace:only-child .no-face { width: 92px; }
+.brace:only-child .no-face { height: 112px; }
 .brace:only-child .tie-side b { font-size: clamp(22px, 2.6vw, 36px); }
 .final .tie-side { min-height: min(46svh, 380px); padding-block: 40px 24px; gap: 12px; }
 .final .brace .tie-side .mask { width: min(21vw, 22svh); }
@@ -1199,8 +1213,8 @@ a.tie-side:focus-visible { outline-offset: -4px; }
   .brace::before { width: 8px; }
   .tie-side, .tie-side.s-b { min-height: 134px; padding: 22px 10px 12px; }
   .final .tie-side { min-height: 250px; }
-  .brace:only-child .tie-side .mask, .brace:only-child .nobody { width: 70px; }
-  .brace:only-child .nobody { height: 86px; }
+  .brace:only-child .tie-side .mask, .brace:only-child .no-face { width: 70px; }
+  .brace:only-child .no-face { height: 86px; }
   .final .brace .tie-side .mask { width: 28vw; }
   .final .brace .tie-side b { font-size: 27px; }
   .check .cut { width: 100%; }
@@ -1229,6 +1243,8 @@ a.tie-side:focus-visible { outline-offset: -4px; }
 .make fieldset:disabled { opacity: .55; }
 .make fieldset:disabled span, .make input:disabled + span { cursor: not-allowed; }
 .make .chips input:disabled + span { opacity: .5; }
+.make .other { max-width: 420px; margin-top: 14px; }
+.make .hint { margin-top: 8px; font-size: 15px; line-height: 1.4; }
 .make .price { display: grid; gap: 12px; }
 .make .price p { max-width: 60ch; font-size: 15px; line-height: 1.4; }
 .make .price .field { max-width: 320px; }

@@ -58,7 +58,7 @@ Next.js 16, React 19, TypeScript and GSAP, with Postgres behind it. Live video g
 | `components` | Each screen and its animation |
 | `server` | The rules: cups, matches, coins, players |
 | `lib` | What the pages and the server share |
-| `tests` | 61 tests. They play whole cups and events against a real database, and one keeps page styles apart |
+| `tests` | 63 tests. They play whole cups and events against a real database, and one keeps page styles apart |
 
 The parts I would point to first are in [docs/how-it-works.md](docs/how-it-works.md): a coin record that cannot be edited, what happens when forty people rush for three places, and how a cup moves on with no background worker.
 

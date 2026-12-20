@@ -6,9 +6,9 @@ import { DAY, HOUR, SECOND, jump, now } from '../server/clock.ts';
 import { cupOf, enter, leave, openCups, practise, refresh, type Match } from '../server/cups.ts';
 import { db, shut, type Db } from '../server/db.ts';
 import { addGame, callOff, changeEvent, dropFromCups, enterCup, given, hideGame, makeEvent, setPrizes } from '../server/events.ts';
-import { challenge, claim, prove, rule } from '../server/matches.ts';
+import { accept, challenge, claim, prove, rule } from '../server/matches.ts';
 import { balance, move, player as purse } from '../server/money.ts';
-import { guest, signIn, signUp, whoIs, type Who } from '../server/players.ts';
+import { guest, signIn, signUp, tagFor, whoIs, type Who } from '../server/players.ts';
 import { shelf } from '../server/shelf.ts';
 import { goIn, leaveTeam, makeTeam, removeFromTeam, teamsNow } from '../server/teams.ts';
 import { checkTicket, ticketsOf } from '../server/tickets.ts';
@@ -53,7 +53,7 @@ const pay = (id: string, w: Who, saw: unknown) => d.tx(q => enterCup(q, id, w, '
 const used = () => balance(d.q, 'entries');
 
 test('every field of an event is checked', async () => {
-  for (const [f, code] of [[{ name: 'x' }, 'name'], [{ name: '<b>Cup</b>' }, 'name'], [{ name: ['a cup', 'b'] }, 'name'], [{ game: 9 }, 'game'], [{ game: -1 }, 'game'], [{ game: OTHER, title: 'Chess' }, 'game'], [{ size: 6 }, 'size'], [{ size: 0 }, 'size'], [{ places: 20 }, 'places'], [{ places: 5 }, 'places'], [{ least: 1 }, 'least'], [{ least: 9 }, 'least'],
+  for (const [f, code] of [[{ name: 'x' }, 'name'], [{ name: '<b>Cup</b>' }, 'name'], [{ name: ['a cup', 'b'] }, 'name'], [{ game: 9 }, 'game'], [{ game: -1 }, 'game'], [{ size: 6 }, 'size'], [{ size: 0 }, 'size'], [{ places: 20 }, 'places'], [{ places: 5 }, 'places'], [{ least: 1 }, 'least'], [{ least: 9 }, 'least'],
     [{ prize: -5 }, 'prize'], [{ prize: 1.5 }, 'prize'], [{ prize: 2e6 }, 'prize'], [{ prize: 0 }, 'prize'], [{ prize: '' }, 'prize'], [{ fee: -1 }, 'fee'], [{ fee: 1.5 }, 'fee'], [{ fee: '' }, 'fee'], [{ fee: null }, 'fee'], [{ fee: 2e7 }, 'fee'], [{ at: 'soon' }, 'at'], [{ at: now().toISOString() }, 'at'], [{ at: new Date(now().getTime() + 200 * DAY).toISOString() }, 'at'], [{ about: 'x'.repeat(401) }, 'about'], [{ kind: 'cash', gift: '₦20,000' }, 'real']] as const) await assert.rejects(make(f), no(code), JSON.stringify(f));
   assert.equal((await cupsNow(d, null)).events.length, 0);
 });
@@ -147,7 +147,7 @@ test('the owner adds a game and takes one off', async () => {
   await d.tx(q => addGame(q, { name: 'Chess', rule: 'One 10 minute game.' })); await d.tx(q => addGame(q, { name: 'CHESS', rule: 'Best of 3.' })); assert.deepEqual((await shelf(d.q)).added, [{ name: 'Chess', rule: 'Best of 3.', team: '' }]);
   const id = await make({ game: OTHER, title: 'chess', name: 'Board Night' }), all = await many(2); for (const w of all) await go(id, w); await begin(id); await playOut(id, all[0].id);
   assert.equal((await cupsNow(d, null)).events.find(e => e.id === id)!.title, 'Chess'); assert.equal(await money(all[0]), 5000); const page = (await playerPage(d.q, all[0].name))!; assert.equal(page.others[0].title, 'Chess'); assert.equal((await wallet(d.q, all[0])).lines[0].title, 'Chess');
-  await d.tx(q => hideGame(q, { name: 'Chess', hidden: true })); assert.deepEqual((await shelf(d.q)).added, []); await assert.rejects(make({ game: OTHER, title: 'Chess' }), no('game')); await assert.rejects(d.tx(q => hideGame(q, { name: 'Nothing', hidden: true })), no('gone'));
+  await d.tx(q => hideGame(q, { name: 'Chess', hidden: true })); assert.deepEqual((await shelf(d.q)).added, []); const typed = await make({ game: OTHER, title: 'Chess', name: 'Typed again' }); assert.equal((await cupsNow(d, null)).events.find(e => e.id === typed)!.title, 'Chess', 'off the list, but the owner can still type it'); await d.tx(q => callOff(q, typed)); await assert.rejects(d.tx(q => hideGame(q, { name: 'Nothing', hidden: true })), no('gone'));
   // one of ours
   const w = await ghost(), was = (await cupsNow(d, null)).cups.filter(c => c.game === 2); assert.equal(was.length, 3); const inside = await ghost(); await d.tx(q => enter(q, was[1].id, inside.id, 'x x'));
   await d.tx(q => hideGame(q, { name: 'Mortal Kombat', hidden: true })); assert.deepEqual((await shelf(d.q)).hidden, [2]); const left = (await cupsNow(d, null)).cups; assert.deepEqual(left.filter(c => c.game === 2).map(c => c.id), [was[1].id], 'only the one somebody is in'); assert.equal(left.length, 13);
@@ -245,4 +245,23 @@ test('in a team event the captain pays once, and nobody else in the team pays', 
   assert.deepEqual([await money(cap), await money(mate), await money(cap2)], [0, 5000, 100]); assert.equal((await playOf(d, mate)).cup!.fee, 900);
   await assert.rejects(d.tx(q => leave(q, id, mate2.id)), no('captain')); await d.tx(q => leave(q, id, cap2.id)); assert.equal(await money(cap2), 1000); assert.equal(await money(mate2), 0);
   await pay(id, cap2, 900); await begin(id); await playOut(id, cap.id); assert.deepEqual([await money(cap), await money(mate), await money(cap2)], [2000, 7000, 100]);
+});
+
+test('an old result does not stand in front of what they went into after it', async () => {
+  const [a, b] = await many(2); for (const w of [a, b]) await d.tx(q => tagFor(q, w.id, 0, 'Tag'));
+  const duel = async () => { const c = await d.tx(q => challenge(q, a.id, 0, null, 'Tag')); await d.tx(q => accept(q, c.invite, b.id, false, 'Tag')); return (await playOf(d, a)).match!; };
+  const m = await duel(); await say({ id: m.id } as Match, a.id, 'won'); await say({ id: m.id } as Match, b.id, 'lost'); assert.equal((await playOf(d, a)).last!.id, m.id, 'the result shows while nothing else is on');
+  jump(5 * SECOND); const n = await duel(), now_ = await playOf(d, a); assert.equal(now_.match!.id, n.id); assert.equal(now_.last, null, 'a new friend match comes first');
+  await say({ id: n.id } as Match, a.id, 'lost'); await say({ id: n.id } as Match, b.id, 'won'); jump(5 * SECOND);
+  const id = await make({ name: 'After that', places: 4 }); await go(id, a); const p = await playOf(d, a); assert.equal(p.last, null, 'the new ticket comes first'); assert.equal(p.cup!.event, 'After that'); assert.ok(p.ticket);
+  jump(5 * SECOND); await d.tx(q => callOff(q, id));
+});
+
+test('the owner can type any game for an event, and one we know by that name is that one', async () => {
+  const read = async (id: string) => (await d.q<{ game: number; title: string | null }>('select game, title from cups where id = $1', [id]))[0];
+  assert.deepEqual(await read(await make({ name: 'Blood one', game: OTHER, title: '  Blood   Strike ' })), { game: OTHER, title: 'Blood Strike' });
+  assert.deepEqual(await read(await make({ name: 'Known one', game: OTHER, title: 'free fire' })), { game: 4, title: null });
+  for (const title of ['', 'x', '<b>x</b>', 'visit site.com', 'a'.repeat(31)]) await assert.rejects(make({ name: 'Bad one', game: OTHER, title }), no('game'), title);
+  const id = (await cupsNow(d, null)).events.find(e => e.event === 'Blood one')!.id, all = await many(2); for (const w of all) await go(id, w); await begin(id); await playOut(id, all[0].id); assert.equal((await state(id)).winner, all[0].id, 'a typed game is played like any other');
+  assert.equal((await playerPage(d.q, all[0].name))!.others[0].title, 'Blood Strike');
 });

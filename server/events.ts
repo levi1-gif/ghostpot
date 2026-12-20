@@ -20,8 +20,9 @@ const number = (raw: unknown, from: number, to: number, code: string, say: strin
 // Reads the form of an event. Every field is looked at again here, whatever the page already checked
 async function read(q: Q, f: Record<string, unknown>) {
   const s = await shelf(q), name = words(f.name, 3, 40, 'name', 'Give the event a name of 3 to 40 letters.'), about = words(f.about, 0, 400, 'about', 'Keep the note under 400 letters.');
-  const game = number(f.game, 0, OTHER, 'game', 'Pick a game.'); let title = goodGame(game, f.title);
-  if (title) { const own = s.added.find(a => a.name.toLowerCase() === title!.toLowerCase()); if (!own) throw new Stop(400, 'game', 'Add that game to the site first.'); title = own.name; }
+  let game = number(f.game, 0, OTHER, 'game', 'Pick a game.'), title = goodGame(game, f.title);
+  // any other game can be typed. One we already have by that name is that one, however it was written
+  if (title) { const same = (n: string) => n.toLowerCase() === title!.toLowerCase(), ours = GAMES.findIndex(g => same(g.name)); if (ours >= 0) { game = ours; title = null; } else title = s.added.find(a => same(a.name))?.name ?? title; }
   const size = number(f.size, 1, TEAM, 'size', `A team has 1 to ${TEAM} players.`), places = number(f.places, 2, 32, 'places', 'Pick how many can enter.');
   if (!FIELDS.includes(places)) throw new Stop(400, 'places', `An event has ${FIELDS.join(', ')} places.`);
   const least = number(f.least, 2, places, 'least', `At least 2 must come, and not more than the ${places} places.`), prize = number(f.prize, 0, 1000000, 'prize', 'The prize is a whole number of coins, up to 1,000,000.');

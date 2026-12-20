@@ -208,6 +208,7 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
             : <fieldset><legend>{taken} of {PLACES} places taken</legend><div className="chips nums">{DAYS.map((x, i) => <label key={x}><input type="radio" name="day" checked={day === i} onChange={() => setDay(i)} /><span>{x}</span></label>)}</div></fieldset>}
           {how !== 'practice' && <Tag game={g.name} team={team} value={tag} onValue={setTyped} />}
           <button className="cut" type="submit" disabled={busy}>{how === 'practice' ? 'Start practising' : team ? 'Make the team' : friend ? 'Make the invite' : 'Enter for free'}</button>
+          {how !== 'practice' && <p className="can-stream">You can stream this match. <b>Go live</b> comes up as soon as it starts, and it plays on the <a href="/watch">Watch page</a>.</p>}
           {wrong && <p className="wrong" role="alert">{wrong}</p>}
         </form>}
 
