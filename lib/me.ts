@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
 import { fromCode, ownLook, type Look } from './look.ts';
-import type { CupView, MeView, RanksView, Start, WaitingRow } from './views.ts';
+import { PRIZE } from './data.ts';
+import type { CupView, EventView, MeView, RanksView, Shelf, Start, WaitingRow } from './views.ts';
 
 // The server said no, in words a player can read.
 export class No extends Error { code: string; constructor(message: string, code: string) { super(message); this.code = code; } }
@@ -41,7 +42,7 @@ function remote<T>(load: () => Promise<T>) {
 
 // ---- who is here ----
 export type Me = Omit<MeView, 'look'> & { look: Look };
-type Begin = { me: Me | null; home: boolean };
+type Begin = { me: Me | null; home: boolean; shelf?: Shelf };
 const read = (m: MeView | null): Me | null => m && { ...m, look: fromCode(m.look) ?? ownLook(0) };
 export const begin = remote<Begin>(async () => { const s = await api<Start>('me'); return { ...s, me: read(s.me) }; });
 export const me = {
@@ -52,8 +53,12 @@ export const me = {
   refresh: begin.refresh
 };
 
+// which games are on the site and what a cup pays. Until the server has answered, what it is out of the box
+const PLAIN: Shelf = { hidden: [], added: [], prize: PRIZE, real: false };
+export const useShelf = () => begin.use()?.shelf ?? PLAIN;
+
 // ---- the cups, the same list on every page ----
-export const cups = remote<{ cups: CupView[]; waiting: WaitingRow[] }>(() => api('cups'));
+export const cups = remote<{ cups: CupView[]; waiting: WaitingRow[]; events: EventView[] }>(() => api('cups'));
 export function useCups() {
   const c = cups.use();
   useEffect(() => { if (cups.get() !== undefined && cups.age() > 8000) cups.refresh(); }, []);

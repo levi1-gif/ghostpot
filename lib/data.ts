@@ -8,7 +8,11 @@ export const GAMES = [
 // Anything that is not on the list. Whoever starts the match types its name. Cups, practice ghosts and the leaderboard are only for the games above.
 export const OTHER = GAMES.length;
 export const gameName = (game: number, title?: string | null) => GAMES[game]?.name ?? title ?? 'Another game';
-export const ruleOf = (game: number, team = false) => (game === OTHER ? 'Agree how you win before you start.' : team ? GAMES[game].team : GAMES[game].rule);
+// added: the games the owner put on the site, which come with a rule of their own
+export const ruleOf = (game: number, team = false, title?: string | null, added: { name: string; rule: string; team: string }[] = []) => {
+  if (game !== OTHER) return team ? GAMES[game].team : GAMES[game].rule;
+  const own = added.find(a => a.name.toLowerCase() === (title ?? '').toLowerCase()); return (own && (team ? own.team || own.rule : own.rule)) || 'Agree how you win before you start.';
+};
 // the most people in one team. Any size can play any other size, like 2v2, 1v2 or 4v4
 export const TEAM = 5;
 // Where each game is played on the landing page, in the order of GAMES. Every game has its own painting, cut into layers.
@@ -23,7 +27,10 @@ export const ARENAS: { art: string; layers: string[]; at: string; flip?: boolean
 // A cup: up to 20 players enter for free, they knock each other out in 1v1 matches, and the last one standing gets the prize.
 // GhostCup puts the prize up itself. It is set before anybody enters and stays the same however many come, so nobody ever plays for what the others paid.
 export const PLACES = 20;
-export const PRIZE = 10000;
+export const PRIZE = 10000;   // until the owner sets another one in their room
+// An event is a cup the owner sets up: how many players or teams can enter, and how many on each side
+export const FIELDS = [4, 8, 16, 32];
+export const sides = (size: number) => `${size}v${size}`;
 // What a viewer can send a player. Gift coins are their own thing and never go into a cup, see server/gifts.ts. mask: how it looks, when it is not just coins
 export const GIFTS: { name: string; coins: number; mask?: Finish }[] = [{ name: 'A coin', coins: 10 }, { name: 'A handful', coins: 50 }, { name: 'Bone mask', coins: 100, mask: 'bone' }, { name: 'Gold mask', coins: 500, mask: 'king' }];
 // Coins are what you win. Nobody can buy them, and they cannot be turned into money

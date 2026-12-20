@@ -4,6 +4,7 @@ import { DAY, MINUTE, now } from './clock.ts';
 import { free, isOn, newCode, note, refresh, refreshFriendly, type Match, type Said, type Side, type Table } from './cups.ts';
 import type { Q } from './db.ts';
 import { goodGame, tagFor, type Who } from './players.ts';
+import { onShelf } from './shelf.ts';
 import { Stop } from './stop.ts';
 
 type Tx = <T>(w: (q: Q) => Promise<T>) => Promise<T>;
@@ -60,9 +61,9 @@ export const prove = (q: Q, id: string, me: string, kind: unknown, p: Proof) => 
 });
 
 // The referee is the owner for now. They never judge a cup they are playing in.
-export const rule = (q: Q, id: string, by: string, pick: unknown) => on(q, id, (m, t) => {
+export const rule = (q: Q, id: string, by: string, pick: unknown) => on(q, id, async (m, t) => {
   if (pick !== 'a' && pick !== 'b' && pick !== 'again') throw new Stop(400, 'pick', 'Pick player 1, player 2 or a replay.');
-  if (t.seats.has(by)) throw new Stop(403, 'playing', 'You are in this cup, so somebody else has to decide.');
+  if (t.seats.has(by) || (await q('select 1 from squads where cup_id = $1 and player_id = $2', [m.cup_id, by])).length) throw new Stop(403, 'playing', 'You are in this cup, so somebody else has to decide.');
   if (m.status !== 'disputed') throw new Stop(409, 'closed', 'This match is already settled.');
   if (pick === 'again') t.replay(m, 'referee'); else t.decide(m, m[pick], 'referee');
 });
@@ -124,7 +125,7 @@ export const setTime = (q: Q, id: string, me: string, w: { at?: unknown; agree?:
 // ---- Free matches between friends ----
 export async function challenge(q: Q, me: string, game: number, at?: unknown, tag?: unknown, other?: unknown) {
   const title = goodGame(game, other), play = at ? goodTime(at, false) : null;
-  await free(q, me, !!play); await tagFor(q, me, game, tag);
+  await onShelf(q, game); await free(q, me, !!play); await tagFor(q, me, game, tag);
   const invite = newCode(8);
   await q("insert into matches (game, title, round, slot, a, code, invite, status, created_at, play_at) values ($1, $7, 0, 0, $2, $3, $4, 'waiting', $5, $6)", [game, me, newCode(), invite, now(), play, title]);
   return { invite };

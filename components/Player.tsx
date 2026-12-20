@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
 import { wide } from '../lib/art';
-import { ARENAS, FIGHTERS, GAMES, ROUNDS, SCENE_OF, amount, dayIn, gameName } from '../lib/data';
+import { ARENAS, FIGHTERS, GAMES, ROUNDS, SCENE_OF, amount, dayIn, gameName, sides } from '../lib/data';
 import { SITES, linkTo, type Link, type Site } from '../lib/links';
 import { BACKS, EYES, fromCode, ownLook } from '../lib/look';
-import { api, me, next, pick, said } from '../lib/me';
+import { api, me, next, pick, said, useShelf } from '../lib/me';
 import { pageFor } from '../lib/names';
 import type { PlayerView, Tally } from '../lib/views';
 import { Mask } from './Eyes';
@@ -31,7 +31,7 @@ const ENDS = { won: 'Won', drawn: 'Draw', lost: 'Lost' } as const;
 // One player, for anybody to open: the ghost standing tall, what they have won, and where to find them if they want to be known.
 export default function Player({ v }: { v: PlayerView }) {
   const el = useRef<HTMLElement>(null), who = me.use(), mine = who?.name === v.name, look = (mine && who?.look) || fromCode(v.look) || ownLook(0), art = BACKS[look.back].art as keyof typeof SCENES | undefined, { name: scene, fx, alt } = SCENE_OF[SCENES[art ?? 'night']];
-  const [links, setLinks] = useState<Link[]>(v.links), [copied, setCopied] = useState(false), [giving, setGiving] = useState(false), lines = inLines(v.name), their = mine ? 'Your' : 'Their';
+  const [links, setLinks] = useState<Link[]>(v.links), [copied, setCopied] = useState(false), [giving, setGiving] = useState(false), lines = inLines(v.name), their = mine ? 'Your' : 'Their', { hidden } = useShelf(), lanes = GAMES.map((g, i) => ({ ...g, i })).filter(g => !hidden.includes(g.i) || played(v.games[g.i]) > 0);
 
   useGSAP(() => {
     if (!matchMedia(MOVE).matches) return;
@@ -55,7 +55,7 @@ export default function Player({ v }: { v: PlayerView }) {
       <div className="figure" aria-hidden="true"><Portrait look={look} big /></div>
 
       <section className="dossier" aria-label="Record">
-        {v.live ? <a className="cut big" href="/watch">Watch live</a> : v.in && <p className="place-in">In the {GAMES[v.in.game].name} cup, {dayIn(v.in.day)}. <a href="/play" onClick={() => pick.set({ game: v.in!.game, day: v.in!.day })}>{mine ? 'See your cup' : 'Enter it too'}</a></p>}
+        {v.live ? <a className="cut big" href="/watch">Watch live</a> : v.in && <p className="place-in">In {v.in.event ?? `the ${GAMES[v.in.game].name} cup, ${dayIn(v.in.day)}`}. <a href={v.in.event && !mine ? `/join?event=${v.in.id}` : '/play'} onClick={() => { if (!v.in!.event) pick.set({ game: v.in!.game, day: v.in!.day }); }}>{mine ? 'See your cup' : 'Enter it too'}</a></p>}
         <dl className="tally"><i />{sums.map(([n, x]) => <div key={n}><dt>{n}</dt><dd>{x}</dd></div>)}</dl>
         <dl className="facts">{facts.map(([n, x]) => <div key={n}><dt>{n}</dt><dd>{x}</dd></div>)}</dl>
         <div className="acts"><button className="cut" type="button" onClick={share}>{copied ? 'Link copied' : 'Share profile'}</button>{mine ? <><a className="plain" href="/characters">Change ghost</a><a className="plain" href="/enter">{v.guest ? 'Keep this ghost' : 'Account'}</a></> : v.gifts.open && (who?.kind === 'account' ? <button className="plain" type="button" onClick={() => setGiving(true)}>Send a gift</button> : <a className="plain" href="/enter" onClick={() => next.set(pageFor(v.name))}>Send a gift</a>)}</div>
@@ -68,8 +68,10 @@ export default function Player({ v }: { v: PlayerView }) {
         <p className="fine">{mine ? 'Everybody can see these.' : 'The player added these. GhostCup does not check whose they are.'}</p></section>}
       {mine && <section className="bay unmask"><h2>{links.length ? 'Change your links' : 'Want to be known?'}</h2>{who!.kind === 'guest' ? <div className="sheet pop"><p>Add your TikTok, YouTube, Twitch or Instagram here and people can follow you. Guests cannot do this yet, so make an account and keep this ghost first.</p><div className="acts"><a className="cut" href="/enter">Make an account</a></div></div> : <Known links={links} onSaved={setLinks} />}</section>}
 
+      {v.cups.length > 0 && <section className="bay"><h2>{v.cups.length === 1 ? 'One cup won' : `${v.cups.length} cups won`}</h2><ul className="others">{v.cups.slice(0, 10).map((c, i) => <li key={i} className="pop"><b>{c.event ?? `${gameName(c.game, c.title)} cup`}</b><strong>{day(c.at, { month: 'short' })}</strong><span>{gameName(c.game, c.title)}, {c.size > 1 ? `${sides(c.size)}, with a team` : 'alone'}</span></li>)}</ul></section>}
+
       <section className="bay"><h2>{their} games</h2>
-        <ul className="lanes">{GAMES.map((g, i) => { const r = v.games[i], n = played(r), a = ARENAS[i]; return <li key={g.name} className="pop" style={{ ['--at' as string]: a.at, background: a.ground }}>
+        <ul className="lanes" style={{ ['--n' as string]: lanes.length }}>{lanes.map(g => { const i = g.i, r = v.games[i], n = played(r), a = ARENAS[i]; return <li key={g.name} className="pop" style={{ ['--at' as string]: a.at, background: a.ground }}>
           <span className="pane" aria-hidden="true">{a.layers.map(l => <img key={l} {...wide(`${a.art}-${l}`)} sizes="(max-width: 599px) 100vw, 60vw" width={1344} height={756} alt="" loading="lazy" decoding="async" />)}</span>
           <b>{g.name}</b><span className="rec">{n ? <><strong>{n} played</strong> {record(r)}</> : 'Not played yet'}</span>{n > 0 && <i className="bar" style={{ width: `${(r.won / n) * 100}%` }} />}</li>; })}</ul>
         {v.others.length > 0 && <ul className="others">{v.others.map(o => <li key={o.title} className="pop"><b>{o.title}</b><strong>{played(o)} played</strong><span>{record(o)}</span></li>)}</ul>}

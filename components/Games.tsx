@@ -1,17 +1,19 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, unfold, MOVE } from '../lib/motion';
 import { wide } from '../lib/art';
 import { ARENAS, GAMES, OTHER } from '../lib/data';
 import { ownLook } from '../lib/look';
-import { pick } from '../lib/me';
+import { pick, useShelf } from '../lib/me';
 import Portrait from './Portrait';
 import { Cuts, Lines } from './Scene';
 
 // Plain colour and a few words first. As you scroll, a painting rises as a tilted folder and grows until it fills the screen.
 // Then one list of names: choose another, and its world takes the place of this one.
 export default function Games() {
-  const el = useRef<HTMLElement>(null), last = useRef(0), [on, setOn] = useState(0), [here, setHere] = useState(true);
+  const el = useRef<HTMLElement>(null), last = useRef(0), [on, setOn] = useState(0), [here, setHere] = useState(true), { hidden, added } = useShelf();
+  // a game the owner took off the site is not on the list
+  useEffect(() => { if (hidden.includes(on)) setOn(Math.max(0, GAMES.findIndex((_, i) => !hidden.includes(i)))); }, [hidden, on]);
   useGSAP(() => {
     gsap.matchMedia().add(MOVE, () => {
       const all = el.current!.querySelector<HTMLElement>('.worlds')!, t = gsap.timeline({
@@ -58,7 +60,7 @@ export default function Games() {
         </div>
         <div className={here ? 'choose here' : 'choose'}>
           <p className="ask">Pick your game</p>
-          <ul>{GAMES.map((g, i) => <li key={g.name}><button type="button" aria-pressed={i === on} onClick={() => setOn(i)}>{g.name}</button></li>)}<li className="any"><a href="/play" onClick={() => pick.set({ game: OTHER, day: 0, how: 'friend' })}>Other game</a></li></ul>
+          <ul>{GAMES.map((g, i) => !hidden.includes(i) && <li key={g.name}><button type="button" aria-pressed={i === on} onClick={() => setOn(i)}>{g.name}</button></li>)}{added.slice(0, hidden.length + 1).map(a => <li key={a.name} className="any"><a href="/play" onClick={() => pick.set({ game: OTHER, title: a.name, day: 0, how: 'friend' })}>{a.name}</a></li>)}<li className="any"><a href="/play" onClick={() => pick.set({ game: OTHER, day: 0, how: 'friend' })}>Other game</a></li></ul>
           <a className="cut big" href="/play" onClick={() => pick.set({ game: on, day: 0 })}>Play {game.name}</a>
           <p className="rule" aria-live="polite">{game.rule}</p>
         </div>

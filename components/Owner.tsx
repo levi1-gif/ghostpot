@@ -1,11 +1,12 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { FIGHTERS, GAMES, ROUNDS, SCENE_OF, coins, gameName } from '../lib/data';
+import { FIGHTERS, ROUNDS, SCENE_OF, coins, gameName } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, begin, clock, me, next, said } from '../lib/me';
 import { SITES, linkTo } from '../lib/links';
 import { pageOf } from '../lib/stream';
 import type { OwnerView, Said } from '../lib/views';
+import { Events, Give, Prizes, Shelf } from './Desk';
 import { Mask } from './Eyes';
 import Scene from './Scene';
 
@@ -34,21 +35,26 @@ function Room() {
   const [v, setV] = useState<OwnerView | null>(null), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [real, setReal] = useState<Record<string, string>>({});
   const load = useCallback(() => api<OwnerView>('owner').then(setV, e => setWrong(said(e))), []);
   useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 10000); return () => clearInterval(t); }, [load]);
-  const act = async (work: () => Promise<unknown>) => { setBusy(true); setWrong(''); try { await work(); await load(); } catch (e) { setWrong(said(e)); } finally { setBusy(false); } };
+  const act = async (work: () => Promise<unknown>) => { setBusy(true); setWrong(''); try { await work(); await load(); return true; } catch (e) { setWrong(said(e)); return false; } finally { setBusy(false); } };
+  const email = (id: string) => act(async () => { const r = await api<{ email: string }>(`owner/people/${id}`, {}); setReal(o => ({ ...o, [id]: r.email })); });
   if (!v) return <div className="sheet door"><p>{wrong || 'Opening.'}</p></div>;
   const m = v.money, sums: [string, number][] = [['Given out', m.made], ['Players hold', m.players], ...(m.cups ? [['Waiting in cups', m.cups] as [string, number]] : []), ...(m.fees ? [['Kept before cups were free', m.fees] as [string, number]] : []), ...(m.gifts ? [['Gift coins', m.gifts] as [string, number]] : []), ...(m.bank ? [['Cashed out before', m.bank] as [string, number]] : [])];
   return (
     <div className="desk">
-      {wrong && <p className="wrong" role="alert">{wrong}</p>}
+      {wrong && <p className="wrong said" role="alert">{wrong}</p>}
+      <Give v={v} busy={busy} act={act} real={real} onEmail={email} />
+      <Events v={v} busy={busy} act={act} />
       <section className="sheet"><h2>{v.fights.length ? `${v.fights.length} to settle` : 'Nothing to settle'}</h2>
         {v.fights.length ? <ul className="fights">{v.fights.map(f => <li key={f.id}>
-          <p><b>{GAMES[f.game].name}, {ROUNDS[f.round].toLowerCase()}</b> Code <span className="code">{f.code}</span> Waiting since {clock(f.since).replace(/^today at /, '')}{f.again ? `, replay ${f.again}` : ''}</p>
+          <p><b>{f.event ? `${f.event}, ` : ''}{gameName(f.game, f.title)}, {ROUNDS[f.round].toLowerCase()}</b> Code <span className="code">{f.code}</span> Waiting since {clock(f.since).replace(/^today at /, '')}{f.again ? `, replay ${f.again}` : ''}</p>
           <div className="both">{(['a', 'b'] as const).map((s, i) => <div key={s}><h3>Player {i + 1}</h3><p>{SAYS[f[s] as Said] ?? 'has not answered'}</p>
             {f.proofs.filter(p => p.side === s).map(p => p.link ? <a key={p.id} className="plain" href={p.link} target="_blank" rel="noreferrer nofollow">Open the recording ({new URL(p.link).hostname})</a> : <a key={p.id} className="snap" href={`/api/owner/proofs/${p.id}`} target="_blank" rel="noreferrer"><img src={`/api/owner/proofs/${p.id}`} alt={p.kind === 'score' ? 'The score screen they sent' : 'The recording picture they sent'} /></a>)}
             {!f.proofs.some(p => p.side === s) && <p className="tip">No proof yet.</p>}</div>)}</div>
           <div className="acts"><button className="cut" type="button" disabled={busy} onClick={() => act(() => api(`owner/matches/${f.id}/ruling`, { pick: 'a' }))}>Player 1 won</button><button className="cut" type="button" disabled={busy} onClick={() => act(() => api(`owner/matches/${f.id}/ruling`, { pick: 'b' }))}>Player 2 won</button><button className="cut dark" type="button" disabled={busy} onClick={() => act(() => api(`owner/matches/${f.id}/ruling`, { pick: 'again' }))}>Play it again</button></div>
-        </li>)}</ul> : <p>When two real players disagree, both of their recordings wait here for you. If you take longer than 30 minutes, the server decides from who sent one.</p>}
+        </li>)}</ul> : <p>When two real players disagree, both of their recordings wait here for you. If you take longer than 30 minutes, the server decides from who sent one. An event with a real prize always waits for you.</p>}
       </section>
+      <Shelf v={v} busy={busy} act={act} />
+      <Prizes v={v} busy={busy} act={act} />
 
       <section className="sheet"><h2>Coins</h2><dl className="sums">{sums.map(([n, x]) => <div key={n}><dt>{n}</dt><dd>{coins(Math.abs(x))}</dd></div>)}</dl><p className={m.off ? 'wrong' : 'right'}>{m.off ? `The record is off by ${coins(m.off)}. Something is wrong.` : 'Every coin is accounted for.'}</p></section>
 
@@ -56,7 +62,7 @@ function Room() {
 
       <section className="sheet"><h2>{v.people.length} {v.people.length === 1 ? 'person' : 'people'}</h2><p>You can look up the email behind a mask. Each time you do, it is written down. A suspended account opens again by itself when its time is up. A banned one stays shut. When two accounts have been used in one browser, it says so under both. They can still be two people who share a phone, so look before you ban.</p>
         <ul className="people">{v.people.map(p => { const l = fromCode(p.look) ?? ownLook(0); return <li key={p.id}><Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} /><b>{p.name}</b><span>{p.won} won, {p.lost} lost</span><span>{coins(p.balance)}</span>
-          <span className="does">{p.kind === 'guest' ? <span>Guest</span> : real[p.id] ? <span className="real">{real[p.id]}</span> : <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { const r = await api<{ email: string }>(`owner/people/${p.id}`, {}); setReal(o => ({ ...o, [p.id]: r.email })); })}>Show the email</button>}
+          <span className="does">{p.kind === 'guest' ? <span>Guest</span> : real[p.id] ? <span className="real">{real[p.id]}</span> : <button className="plain" type="button" disabled={busy} onClick={() => email(p.id)}>Show the email</button>}
             <button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}`, p.shut ? { closed: false } : { days: 7 }, 'PUT'))}>{p.shut ? 'Open again' : 'Suspend 7 days'}</button>
             {p.shut ? <span>{p.shut.until ? `Suspended until ${new Date(p.shut.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : 'Banned'}</span> : <><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}`, { days: 30 }, 'PUT'))}>Suspend 30 days</button><button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`owner/people/${p.id}`, { closed: true }, 'PUT'))}>Ban</button></>}
             {p.twins.length > 0 && <span className="twins">Same browser as {p.twins.join(', ')}</span>}

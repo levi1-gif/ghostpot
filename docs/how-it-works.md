@@ -14,6 +14,10 @@ A cup is free to enter. Its prize is written down when the cup is made, so it is
 
 A real cup only has people in it. It starts when it is full, or at its time if at least two people are in. Somebody drawn against an empty place goes straight through, and that does not count on the leaderboard. Somebody who turns up alone is told so, and the cup moves to its next evening.
 
+An event is a cup the owner makes, with a name, a time and a prize of its own. It holds 4, 8, 16 or 32 players or teams, and it only starts at its time. If fewer come than it needs, it is called off. In a team event the captain takes one place for everybody, and the people in the team at that moment are written down, so nobody can be swapped in later. Once somebody is in, the game and the team size cannot change and the prize can only go up.
+
+An event can also have a prize that is not coins. That is switched off until the owner turns it on, because the site pays nobody: the owner hands the prize over and marks it. Only accounts can enter those, never the owner, and no match in them is ever settled by chance.
+
 A practice cup is one person and 19 practice ghosts. It takes no coins, pays nothing and never touches the leaderboard, so there is nothing to farm.
 
 ## Teams
@@ -102,5 +106,8 @@ A player can paste a YouTube or Twitch link, or go live on GhostCup itself. The 
 | `GET /api/wallet` | Your coins, and every time they moved |
 | `POST /api/owner/claim` | Become the owner with the key, once |
 | `GET /api/owner` and the calls under it | Owner only |
+| `POST /api/owner/events`, `PUT`, `DELETE /api/owner/events/:id` | Make an event, change it, call it off |
+| `POST`, `PUT /api/owner/games` | Add a game, hide one or show it again |
+| `PUT /api/owner/prizes` | What an evening cup pays, and whether real prizes are on |
 
 Every player also has a page at `/player/Their-Name`. It is drawn on the server from `playerPage` in `server/views.ts`, and holds only their ghost, how many matches they played, won, drew and lost in each game, their last ten, the cup they are waiting in and the links they added themselves. Practice ghosts and closed accounts have no page. Links are kept as a name on one of the four sites and the address is built in `lib/links.ts`, so nobody can put any other address on the site.

@@ -1,16 +1,17 @@
 import { TEAM, gameName } from '../lib/data.ts';
 import type { DoorView, TeamRow, TeamView, TeamsView } from '../lib/views.ts';
 import { MINUTE, SECOND, now } from './clock.ts';
-import { newCode, note } from './cups.ts';
+import { canTake, newCode, note, placeOf, sit } from './cups.ts';
 import type { Q } from './db.ts';
 import { goodGame, goodName, tagFor, type Who } from './players.ts';
+import { onShelf } from './shelf.ts';
 import { Stop } from './stop.ts';
 
 // Teams. A team is up to TEAM people with one captain, and it plays free matches against other teams of any size, like 2v2, 1v2 or 4v4.
 // In a match each captain stands for their side, so everything a match already does (the answer, the time, going live) works the same. The people behind them are in "lineups".
 type Team = { id: string; name: string; game: number; title: string | null; captain: string; against: number | null; join_code: string; dare_code: string; looking_at: Date | null; looking_since: Date | null; size: number };
 const SIZE = '(select count(*)::int from members where team_id = t.id)', ROW = `t.id, t.name, t.game, t.title, t.captain, t.against, t.join_code, t.dare_code, t.looking_at, t.looking_since, ${SIZE} as size`;
-const WON = "(select count(*)::int from matches m where m.status = 'decided' and ((m.team_a = t.id and m.winner = m.a) or (m.team_b = t.id and m.winner = m.b))) as won, (select count(*)::int from matches m where m.status = 'decided' and m.winner is not null and ((m.team_a = t.id and m.winner = m.b) or (m.team_b = t.id and m.winner = m.a))) as lost";
+const WON = "(select count(*)::int from matches m where m.status = 'decided' and m.how <> 'walkover' and ((m.team_a = t.id and m.winner = m.a) or (m.team_b = t.id and m.winner = m.b))) as won, (select count(*)::int from matches m where m.status = 'decided' and m.winner is not null and m.how <> 'walkover' and ((m.team_a = t.id and m.winner = m.b) or (m.team_b = t.id and m.winner = m.a))) as lost";
 // a captain who closes the page stops looking by themself
 export const LOOKS = 75 * SECOND;
 const still = () => new Date(now().getTime() - LOOKS);
@@ -33,11 +34,12 @@ async function captained(q: Q, me: string) {
   if (t.captain !== me) throw new Stop(403, 'captain', 'Only your captain can do that.');
   return t;
 }
-const matchOn = async (q: Q, id: string) => (await q<{ id: string; play_at: Date | null }>("select id, play_at from matches where status = 'ready' and (team_a = $1 or team_b = $1)", [id]))[0] ?? null;
+const matchOn = async (q: Q, id: string) => (await q<{ id: string; play_at: Date | null }>("select id, play_at from matches where cup_id is null and status = 'ready' and (team_a = $1 or team_b = $1)", [id]))[0] ?? null;
 
 // ---- Making one, and getting in ----
 export async function makeTeam(q: Q, me: Who, w: { game: number; title?: unknown; name?: unknown; tag?: unknown }) {
   if (await mine(q, me.id)) throw new Stop(409, 'team', 'You are already in a team. Leave it first.');
+  await onShelf(q, w.game);
   const name = goodName(w.name, 'team'), title = goodGame(w.game, w.title); await tagFor(q, me.id, w.game, w.tag);
   const [t] = await q<{ id: string }>('insert into teams (name, game, captain, join_code, dare_code, created_at, title) values ($1, $2, $3, $4, $5, $6, $7) on conflict (lower(name)) where closed_at is null do nothing returning id', [name, w.game, me.id, newCode(9), newCode(9), now(), title]);
   if (!t) throw new Stop(409, 'name', 'Another team has that name. Pick another one.');
@@ -89,6 +91,7 @@ export async function leaveTeam(q: Q, me: string, out?: unknown) {
     who = p.id;
     await q('update teams set join_code = $2 where id = $1', [t.id, newCode(9)]);   // the old link dies with them, or they would walk straight back in
   }
+  if ((await q(`select 1 ${placeOf('$1')} and c.size > 1`, [who])).length) throw new Stop(409, 'event', who === me ? 'Your team is in an event. Finish it first, or your captain takes the team out.' : 'They are in an event with your team. Finish it first, or take the team out.');
   const on = await matchOn(q, t.id);
   if (on && who === t.captain) throw new Stop(409, 'busy', 'Finish your match or cancel it first.');
   if (on) await q('delete from lineups where match_id = $1 and player_id = $2', [on.id, who]);
@@ -133,7 +136,7 @@ async function busy(q: Q, team: string) {
   // one thing at a time for everybody in it, always in the same order
   const all = await q<{ id: string }>('select p.id from players p join members x on x.player_id = p.id where x.team_id = $1 order by p.id for no key update of p', [team]);
   const [p] = await q<{ id: string; name: string }>(`select p.id, p.name from players p where p.id = any($1::uuid[]) and (
-    exists (select 1 from seats s join cups c on c.id = s.cup_id where s.player_id = p.id and (c.status = 'open' or (c.status = 'playing' and s.lost_in is null)))
+    exists (select 1 ${placeOf('p.id')})
     or exists (select 1 from matches m where m.cup_id is null and m.status in ('waiting', 'ready') and (m.play_at is null or m.play_at <= $2) and (m.a = p.id or m.b = p.id or exists (select 1 from lineups l where l.match_id = m.id and l.player_id = p.id)))) order by p.id limit 1`, [all.map(x => x.id), new Date(now().getTime() + 10 * MINUTE)]);
   return p ?? null;
 }
@@ -154,6 +157,16 @@ async function begin(q: Q, a: Team, b: Team) {
   await q("insert into lineups (match_id, player_id, side) select $1, player_id, case when team_id = $2 then 'a' else 'b' end from members where team_id = any($3::uuid[])", [m.id, a.id, [a.id, b.id]]);
   await q('update teams set looking_at = null, looking_since = null where id = any($1::uuid[])', [[a.id, b.id]]);
   await note(q, 'teams', null, m.id, `${a.id} ${b.id}`);
+}
+
+// The whole team takes one place in an event. From then on it is these people, whoever joins or leaves the team later
+export async function enterTeam(q: Q, id: string, me: string) {
+  const mates = (await q<{ player_id: string }>('select player_id from members where team_id = (select team_id from members where player_id = $1)', [me])).map(p => p.player_id), c = await canTake(q, id, [me, ...mates]), t = await captained(q, me);
+  if (!sameGame(t, c as unknown as Team)) throw new Stop(400, 'game', `This event is ${gameName(c.game, c.title)}, and your team plays ${gameName(t.game, t.title)}.`);
+  if (t.size !== c.size) throw new Stop(400, 'size', `This event is ${c.size}v${c.size}. Your team has ${t.size === 1 ? '1 player' : `${t.size} players`}.`);
+  await ready(q, t); await sit(q, c, me, t.id);
+  await q('insert into squads (cup_id, player_id, captain) select $1, player_id, $2 from members where team_id = $3', [c.id, me, t.id]);
+  await q('update teams set looking_at = null, looking_since = null where id = $1', [t.id]);
 }
 
 // ---- What a player sees ----

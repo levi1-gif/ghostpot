@@ -28,7 +28,7 @@ async function gift(q: Q, me: Who, to: { id: string; kind: string }, n: unknown,
   if (to.kind !== 'account') throw new Stop(409, 'theirs', 'This player has no account yet, so they cannot get gifts.');
   await q('select id from players where id = $1 for no key update', [me.id]);   // one thing at a time, even from two open tabs
   // nobody pays an opponent to lose
-  if ((await q(`select 1 from seats x join seats y on y.cup_id = x.cup_id join cups c on c.id = x.cup_id where x.player_id = $1 and y.player_id = $2 and c.status <> 'won'
+  if ((await q(`select 1 from (select cup_id, player_id from seats union select cup_id, player_id from squads) x join (select cup_id, player_id from seats union select cup_id, player_id from squads) y on y.cup_id = x.cup_id join cups c on c.id = x.cup_id where x.player_id = $1 and y.player_id = $2 and c.status in ('open', 'playing')
     union all select 1 from matches m where m.status in ('ready', 'disputed') and (select count(distinct p) from (select m.a as p union all select m.b union all select player_id from lineups where match_id = m.id) s where p in ($1, $2)) = 2`, [me.id, to.id])).length) throw new Stop(403, 'playing', 'You are in the same cup or match as this player. You can send a gift when it is over.');
   if (await balance(q, toSend(me.id)) < (n as number)) throw new Stop(402, 'broke', 'You do not have enough gift coins.');
   const [g] = await q<{ id: string }>('insert into gifts (match_id, sender, receiver, coins, at) values ($1, $2, $3, $4, $5) returning id', [match, me.id, to.id, n, now()]);

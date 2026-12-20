@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
 import { FIGHTERS, GAMES, SCENE_OF } from '../lib/data';
 import { EYES, fromCode } from '../lib/look';
-import { me, useRanks } from '../lib/me';
+import { me, useRanks, useShelf } from '../lib/me';
 import { pageFor } from '../lib/names';
 import { Mask } from './Eyes';
 import Ghost from './Ghost';
@@ -11,7 +11,7 @@ import Scene from './Scene';
 
 // The leaderboard: the top three stand on their steps in front of the great burning cup, everybody else climbs below them.
 export default function Ranks() {
-  const el = useRef<HTMLElement>(null), who = me.use(), [game, setGame] = useState(-1), [near, setNear] = useState(-1), { name, fx, alt } = SCENE_OF['/leaderboard'];
+  const el = useRef<HTMLElement>(null), who = me.use(), [game, setGame] = useState(-1), { hidden } = useShelf(), [near, setNear] = useState(-1), { name, fx, alt } = SCENE_OF['/leaderboard'];
   // places nobody has earned yet are shown as open
   const live = useRanks(game), known = live !== undefined, list = live?.top ?? [], first = (known ? [0, 1, 2] : []).map(p => list[p] ?? null), rest = list.slice(3), open = known ? Math.max(0, 7 - Math.max(3, list.length)) : 0;
   const most = list[0]?.won || 1, mine = live?.me, record = (r: { won: number; lost: number }) => `${r.won} won, ${r.lost} lost`;
@@ -30,7 +30,7 @@ export default function Ranks() {
     <main ref={el} className="app ranks">
       <div className="back"><Scene name={name} fx={fx} alt={alt} now words={<h1 aria-label="Leaderboard"><span><i>Leader</i></span><span><i>board</i></span></h1>} /></div>
       <div className="summit">
-        <div className="chips picks" role="group" aria-label="Show one game">{['All games', ...GAMES.map(g => g.name)].map((n, i) => <label key={n}><input type="radio" name="only" checked={game === i - 1} onChange={() => setGame(i - 1)} /><span>{n}</span></label>)}</div>
+        <div className="chips picks" role="group" aria-label="Show one game">{['All games', ...GAMES.map(g => g.name)].map((n, i) => !hidden.includes(i - 1) && <label key={n}><input type="radio" name="only" checked={game === i - 1} onChange={() => setGame(i - 1)} /><span>{n}</span></label>)}</div>
         <ol className="podium" key={game}>
           {first.map((r, p) => <li key={p} className={`p${p}`}>{r ? <a href={pageFor(r.name)}><Ghost look={fromCode(r.look)} name={r.name} sub={record(r)} lit={p === 0} mood={p === 0 ? 'happy' : 'angry'} /></a> : <Ghost name="Open" sub="Nobody stands here yet" />}<div className="step"><b>{r?.place ?? p + 1}</b></div></li>)}
         </ol>

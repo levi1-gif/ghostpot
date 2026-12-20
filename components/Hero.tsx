@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { gsap, ScrollTrigger, useGSAP, opened, MOVE, SMALL, WIDE } from '../lib/motion';
 import { DECK } from '../lib/deck';
 import { GAMES } from '../lib/data';
+import { useShelf } from '../lib/me';
 import { BACKS } from '../lib/look';
 import Portrait from './Portrait';
 import Scene, { Lines } from './Scene';
@@ -16,7 +17,7 @@ const along = (list: number[], d: number) => { const i = Math.min(Math.floor(d),
 // A fan of ghosts in front of the city, dealing themselves round. As you scroll, the fan closes into the one in the middle
 // and you move into the city.
 export default function Hero() {
-  const el = useRef<HTMLElement>(null), deal = useRef<(to: number) => void>(() => {}), [front, setFront] = useState(0);
+  const el = useRef<HTMLElement>(null), deal = useRef<(to: number) => void>(() => {}), [front, setFront] = useState(0), { hidden } = useShelf();
 
   useGSAP(() => {
     const q = gsap.utils.selector(el), cards = q('.fan .card') as HTMLElement[], s = { at: 0, open: 1 };
@@ -75,7 +76,7 @@ export default function Hero() {
         <Lines h={[100]} />
         <h1><span><i>Compete.</i></span> <span><i>Stream it.</i></span> <span><i>Stay masked.</i></span></h1>
         <div className="lede"><i className="ln v" />
-          <p>Esports for everybody. Play {GAMES.map(g => g.name).join(', ')} or any game you like, 1v1 or with a team. Enter free cups, stream your matches here, and let people watch.</p>
+          <p>Esports for everybody. Play {GAMES.filter((_, i) => !hidden.includes(i)).map(g => g.name).join(', ')} or any game you like, 1v1 or with a team. Enter free cups, stream your matches here, and let people watch.</p>
           <div><a className="cut big" href="/play">Enter a cup</a><a className="plain" href="/watch">Watch a match</a></div>
         </div>
         <div className="fan" aria-hidden="true"><div className="hand">

@@ -2,7 +2,8 @@
 import { useRef, useState } from 'react';
 import { gsap, useGSAP, arrive, PIN } from '../lib/motion';
 import { tall, wide } from '../lib/art';
-import { PLACES, PRIZE, amount, coins } from '../lib/data';
+import { PLACES, amount, coins } from '../lib/data';
+import { useShelf } from '../lib/me';
 import { Mask } from './Eyes';
 import Scene, { Cuts, Lines } from './Scene';
 
@@ -12,7 +13,7 @@ const Note = ({ children }: { children: React.ReactNode }) => <p className="note
 // One cup told as a trip through the world: the King and the Brawler enter, the prize falls into the great cup, they play, the last one standing takes it.
 // Every step is a painted scene, and the camera only ever moves forward through them.
 export default function Match() {
-  const el = useRef<HTMLElement>(null), [fight, setFight] = useState(false);
+  const el = useRef<HTMLElement>(null), [fight, setFight] = useState(false), { prize } = useShelf(), pays = useRef(prize); pays.current = prize;   // the prize the owner has set
 
   useGSAP(() => {
     const mm = gsap.matchMedia(), q = gsap.utils.selector(el);
@@ -72,9 +73,9 @@ export default function Match() {
       words('.s-win', 3.66); note('.s-win', 3.9);
       tl.to({}, { duration: 0.5 }, 4.4);
       const sum = q('.sum')[0], won = q('.won b')[0];
-      tl.eventCallback('onUpdate', () => { const t = tl.time(); setFight(t > 2.85); show(sum, ramp(t, 1.36, PRIZE / 2) + ramp(t, 1.62, PRIZE / 2)); show(won, ramp(t, 3.6, PRIZE)); });
+      tl.eventCallback('onUpdate', () => { const t = tl.time(); setFight(t > 2.85); show(sum, ramp(t, 1.36, pays.current / 2) + ramp(t, 1.62, pays.current / 2)); show(won, ramp(t, 3.6, pays.current)); });
       gsap.to(q('.breathe'), { opacity: 0.6, duration: 0.9, repeat: -1, yoyo: true, ease: 'sine.inOut', scrollTrigger: { trigger: stage, start: 'top bottom', end: '+=560%', toggleActions: 'play pause resume pause' } });
-      return () => { el.current?.classList.remove('pinned'); q('.sum')[0].textContent = amount(PRIZE); q('.won b')[0].textContent = amount(PRIZE); };
+      return () => { el.current?.classList.remove('pinned'); q('.sum')[0].textContent = amount(pays.current); q('.won b')[0].textContent = amount(pays.current); };
     });
   }, { scope: el });
 
@@ -94,12 +95,12 @@ export default function Match() {
         <div className="shot s-bowl">
           <Scene name="bowl" fx={0.66} alt="A giant burning cup standing on mountains above the clouds" words={<h3><span><i>See the</i></span> <span><i>prize</i></span></h3>}>
             <div className="breathe"><i className="fire" /></div>
-            <b className="sum" aria-hidden="true">{amount(PRIZE)}</b>
+            <b className="sum" aria-hidden="true">{amount(prize)}</b>
             <Mask className="flip giver-l" finish="king" eye={GOLD} /><Mask className="giver-r" finish="brawler" eye={CYAN} />
             {COINS.map(i => <i key={i} className="coin drop-l" />)}{COINS.map(i => <i key={i} className="coin drop-r" />)}
           </Scene>
           <i className="veil" />
-          <Note>Every cup has one prize, {coins(PRIZE)}, set before anybody enters. It stays the same however many people play. Coins are not money.</Note>
+          <Note>Every cup has one prize, {coins(prize)}, set before anybody enters. It stays the same however many people play. Coins are not money.</Note>
         </div>
         <div className="shot s-arena">
           <Scene name="arena" fx={0.5} alt="Two fighters facing each other in a stone arena chained between cliffs" words={<h3><span><i>Play your</i></span> <span><i>game</i></span></h3>}>
@@ -111,7 +112,7 @@ export default function Match() {
           <i className="shade" />
           <div className="foe r"><img {...tall('brawler-cut')} width={1024} height={1134} alt="" loading="lazy" /></div>
           <div className="rain" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} className="coin" style={{ left: `${(i * 37 + 6) % 97}%`, scale: String(0.8 + ((i * 7) % 5) * 0.28) }} />)}</div>
-          <div className="over" data-ride="0.38"><div className="prize"><p className="won" aria-hidden="true"><b>{amount(PRIZE)}</b><small>coins</small></p><h3><span><i>Winner takes</i></span> <span><i>the cup</i></span></h3></div>
+          <div className="over" data-ride="0.38"><div className="prize"><p className="won" aria-hidden="true"><b>{amount(prize)}</b><small>coins</small></p><h3><span><i>Winner takes</i></span> <span><i>the cup</i></span></h3></div>
           <Note>The last player standing gets the whole prize. If two players disagree about a score, a referee checks the recordings.</Note></div>
         </div>
         <i className="flash" aria-hidden="true" />

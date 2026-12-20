@@ -16,5 +16,5 @@ export async function move(q: Q, key: string, what: string, cupId: string | null
 
 export const balance = async (q: Q, account: string) => (await q<{ n: number }>('select coalesce(sum(amount), 0)::bigint as n from lines where account = $1', [account]))[0].n / UNIT;
 
-export const history = (q: Q, account: string) => q<{ what: string; coins: number; game: number | null; at: Date }>(
-  `select t.what, l.amount / ${UNIT} as coins, c.game, t.at from lines l join transfers t on t.id = l.transfer_id left join cups c on c.id = t.cup_id where l.account = $1 order by l.id desc limit 30`, [account]);
+export const history = (q: Q, account: string) => q<{ what: string; coins: number; game: number | null; title: string | null; event: string | null; at: Date }>(
+  `select t.what, l.amount / ${UNIT} as coins, c.game, c.title, c.event, t.at from lines l join transfers t on t.id = l.transfer_id left join cups c on c.id = t.cup_id where l.account = $1 order by l.id desc limit 30`, [account]);

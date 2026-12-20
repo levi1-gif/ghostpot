@@ -25,7 +25,7 @@ Open http://localhost:3000. There is nothing else to set up: a small Postgres ru
 
 - Press **Play**, go in as a guest, and pick **Practice ghosts**. There is no game to play against them, so just say how it ended. Set the ghost to disagree and you will see how a disagreement is settled.
 - A real cup needs at least two people. Open the site in two browsers and enter the same cup with both. It starts at the time it shows, or as soon as it is full.
-- Open `/owner` to see the owner's page: disagreements to settle, the coin record, and who is behind each mask.
+- Open `/owner` to see the owner's page: make events, choose the games and the prizes, settle disagreements, see the coin record, and find out who is behind each mask.
 
 To put it online, follow [docs/going-online.md](docs/going-online.md).
 
@@ -33,6 +33,8 @@ To put it online, follow [docs/going-online.md](docs/going-online.md).
 
 - **Accounts** with an email and a password, or a guest ghost that can be turned into an account later.
 - **Cups.** The server draws the bracket, runs up to five rounds and gives the winner the whole prize. A cup starts with two people or more. If only one came, it moves to its next evening.
+- **Events.** The owner makes a cup with its own name, game, time, size and prize, for single players or for teams of up to five. Too few people, and it is called off and everybody is told.
+- **Games.** The owner can hide one of the five games, or add another one for events, friend matches and teams.
 - **Who won.** Both players answer without seeing the other's answer. From the quarter-finals on, each also needs a score screen. If the answers differ, recordings go to the owner. Nobody can win by getting friends to vote.
 - **Free matches with a friend**, from an invite link.
 - **Teams.** A captain sends one link that brings up to five people in. Then they look for another team, or send it a link. The sizes do not have to match, so 1v2 works too.
@@ -54,7 +56,7 @@ Next.js 16, React 19, TypeScript and GSAP, with Postgres behind it. Live video g
 | `components` | Each screen and its animation |
 | `server` | The rules: cups, matches, coins, players |
 | `lib` | What the pages and the server share |
-| `tests` | 41 tests that play whole cups against a real database, and one that keeps page styles apart |
+| `tests` | 53 tests. They play whole cups and events against a real database, and one keeps page styles apart |
 
 The parts I would point to first are in [docs/how-it-works.md](docs/how-it-works.md): a coin record that cannot be edited, what happens when forty people rush for three places, and how a cup moves on with no background worker.
 

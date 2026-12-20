@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { calm, roll } from '../lib/cinema';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
-import { FIGHTERS, GAMES, PLACES, ROUNDS, SCENE_OF, TRAILER, TRAILER_LOOP, dayIn, gameName } from '../lib/data';
+import { FIGHTERS, GAMES, PLACES, ROUNDS, SCENE_OF, TRAILER, TRAILER_LOOP, dayIn, gameName, sides } from '../lib/data';
 import { BACKS, EYES, fromCode, ownLook } from '../lib/look';
 import { api, clock, me, pick, startsAt } from '../lib/me';
 import { pageFor } from '../lib/names';
@@ -11,6 +11,7 @@ import type { Face, Show, WatchView } from '../lib/views';
 import { Mask } from './Eyes';
 import Ghost from './Ghost';
 import Live from './Live';
+import { whenOf } from './Nights';
 import Portrait from './Portrait';
 import Scene from './Scene';
 import Talk from './Talk';
@@ -46,7 +47,7 @@ export default function Watch() {
 
   const shows = now?.shows ?? [], show = shows.find(s => s.id === picked) ?? shows[0] ?? null, rest = shows.filter(s => s !== show), known = now !== undefined;
   const a = show ? face(show.a.look) : ownLook(5), b = show ? face(show.b.look) : ownLook(2), playing = !!show && on === show.id;
-  const tonight = (now?.cups ?? []).filter(c => c.day === 0), champions = now?.champions ?? [];
+  const tonight = (now?.cups ?? []).filter(c => c.day === 0), champions = now?.champions ?? [], events = (now?.events ?? []).filter(e => e.status === 'open' || e.status === 'playing').slice(0, 5);
   // Twitch does not play in a window this small, so a phone goes to the channel itself
   const away = !!show && show.stream.site === 'twitch' && small;
   const put = (id: string) => { setPicked(id); setOn(id); scrollTo({ top: 0, behavior: matchMedia(MOVE).matches ? 'smooth' : 'instant' }); };
@@ -98,10 +99,12 @@ export default function Watch() {
           <span className="pairing" aria-hidden="true">{[s.a, s.b].map((p, i) => { const l = face(p.look); return <Mask key={i} className={i ? '' : 'flip'} finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} />; })}</span>
           <b>{s.a.name} <span>against</span> {s.b.name}</b><span className="rec">{what(s)}</span><em className={s.live ? 'live' : ''}>{s.live ? 'Live' : 'Again'}</em></button></li>)}</ul></section>}
 
+        {events.length > 0 && <section className="bay tonight"><h2>Events</h2><ul>{events.map(e => <li key={e.id} className="pop"><a href={`/join?event=${e.id}`}><b>{e.event}</b><span>{gameName(e.game, e.title)}, {sides(e.size)}</span><span>{whenOf(e)}</span></a></li>)}</ul></section>}
+
         <section className="bay tonight"><h2>On tonight</h2><ul>{tonight.map(c => <li key={c.id} className="pop"><a href="/play" onClick={() => pick.set({ game: c.game, day: 0 })}><b>{GAMES[c.game].name}</b><span>{c.taken} of {PLACES} in</span><span>{startsAt(c)}</span></a></li>)}</ul></section>
 
         <section className="bay winners"><h2>Last winners</h2>
-          <ul>{champions.map((c, i) => <li key={i} className="pop"><a href={pageFor(c.name)}><Ghost look={face(c.look)} name={c.name} sub={`${GAMES[c.game].name} cup, ${clock(c.at).replace(/ at .*/, '')}`} lit={!i} mood="happy" /></a></li>)}
+          <ul>{champions.map((c, i) => { const g = <Ghost look={face(c.look)} name={c.name} sub={`${c.event ?? `${gameName(c.game, c.title)} cup`}, ${clock(c.at).replace(/ at .*/, '')}`} lit={!i} mood="happy" />; return <li key={i} className="pop">{c.team ? g : <a href={pageFor(c.name)}>{g}</a>}</li>; })}
             {champions.length < 5 && <li className="pop empty"><a href="/play"><Ghost look={who?.look ?? ownLook(0)} name="You, next" sub={`Win a cup ${dayIn(0)}`} mood="calm" /></a></li>}
             {Array.from({ length: Math.max(0, 4 - champions.length) }, (_, i) => <li key={`seat ${i}`} className="pop seat"><Ghost name="Nobody yet" sub="This place is open" /></li>)}</ul></section>
 

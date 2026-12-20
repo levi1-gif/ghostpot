@@ -325,4 +325,50 @@ insert into lines (transfer_id, account, amount) select n.id, l.account, -l.amou
 -- The name changed. This is how a stream on the site itself is written down.
 update matches set stream_a = 'ghostcup:here' where stream_a = 'ghostpot:here';
 update matches set stream_b = 'ghostcup:here' where stream_b = 'ghostpot:here';
+`, `
+-- Events: cups the owner sets up, with a name, a day, a size and a prize of their own. event is that name, and it is empty for the evening cups.
+-- prize is what each winner gets in coins. gift is a real prize in words, like a shirt, which the owner hands over: given_at is when they did.
+alter table cups drop constraint cups_status_check;
+alter table cups add constraint cups_status_check check (status in ('open', 'playing', 'won', 'off'));
+alter table cups add column event text;
+alter table cups add column title text;
+alter table cups add column places smallint not null default 20 check (places between 2 and 32);
+alter table cups add column size smallint not null default 1 check (size between 1 and 5);
+alter table cups add column least smallint not null default 2 check (least >= 2);
+alter table cups add column about text;
+alter table cups add column gift_kind text check (gift_kind in ('cash', 'merch', 'gadget'));
+alter table cups add column gift text;
+alter table cups add column given_at timestamptz;
+alter table cups add column made_by uuid references players;
+drop index cups_open;
+create unique index cups_open on cups (game, day) where status = 'open' and event is null;
+create index cups_events on cups (starts_at) where event is not null;
+-- In a team event the captain has the seat, and everybody who plays with them is in squads, captains too.
+alter table seats add column team_id uuid references teams;
+create table squads (
+  cup_id uuid not null references cups,
+  player_id uuid not null references players,
+  captain uuid not null references players,
+  primary key (cup_id, player_id)
+);
+create index squads_player on squads (player_id);
+drop index events_who;
+create index events_who on events (detail) where what in ('entered', 'alone', 'called off');
+-- Games the owner added, and games on our own list they took off the site. builtin is the place on that list.
+create table shelf (
+  name text primary key,
+  builtin smallint unique,
+  rule text,
+  team_rule text,
+  hidden boolean not null default false,
+  at timestamptz not null
+);
+create unique index shelf_name on shelf (lower(name));
+-- One row. prize: what an evening cup pays. real_prizes: may an event have a prize that is not coins
+create table settings (
+  one boolean primary key default true check (one),
+  prize int not null default 10000 check (prize between 1 and 1000000),
+  real_prizes boolean not null default false
+);
+insert into settings (one) values (true);
 `];
