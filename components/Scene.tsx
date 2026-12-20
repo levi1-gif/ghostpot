@@ -23,5 +23,7 @@ export const Lines = ({ v = [], h = [], className = '' }: { v?: number[]; h?: nu
   </div>
 );
 
-// The folder's corners, in the colour behind the painting. See unfold in lib/motion.ts.
-export const Cuts = () => <div className="cuts" aria-hidden="true"><i /><i /><i /></div>;
+// What turns a painting into a card: a dark shade it comes out of and a pale one it leaves into, a step down at the top, a step up at the bottom, a notch in the side and a round
+// corner, all in the colour behind it. See unfold in lib/motion.ts.
+const STEP = <svg viewBox="0 0 190 100" aria-hidden="true"><path d="M0 0C42 0 60 8 76 26L114 72C130 92 148 100 190 100V0Z" /></svg>;
+export const Cuts = () => <div className="cuts" aria-hidden="true"><b /><i>{STEP}</i><i>{STEP}</i><i><svg viewBox="0 0 50 100"><path d="M0 0H50C50 24 46 36 34 48L13 68C3 78 0 86 0 100Z" /></svg></i><i /><b /></div>;

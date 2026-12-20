@@ -43,8 +43,8 @@ export default function Frame() {
     const el = bar.current!; let last = 0, was = scrollY;
     const see = (t: number) => {
       if (t - last < 0.14 || document.hidden) return; last = t;
-      const b = el.querySelector('.more')!.getBoundingClientRect(), y = scrollY;
-      const hit = document.elementsFromPoint(b.left + b.width / 2, Math.max(b.top, 8) + b.height / 2).find(e => !el.contains(e) && !e.closest('#loader, .menu'));
+      const m = el.querySelector('.more')!.getBoundingClientRect(), y = scrollY;
+      const hit = document.elementsFromPoint(m.left + m.width / 2, Math.max(m.top, 8) + m.height / 2).find(e => !el.contains(e) && !e.closest('#loader, .menu'));
       const [r, g, u] = hit ? getComputedStyle(hit).color.match(/[\d.]+/g)!.map(Number) : [0, 0, 0];
       el.classList.toggle('on-dark', r * 0.3 + g * 0.6 + u * 0.1 > 140);
       el.classList.toggle('past', !home && y > 40); el.classList.toggle('down', y > 40);
@@ -52,9 +52,11 @@ export default function Frame() {
       // on the landing page the name steps aside while words slide under it
       if (home) {
         const n = el.querySelector('.home')!.getBoundingClientRect();
-        el.classList.toggle('under', [0.2, 0.8].some(x => [0.4, 1.05].some(v => document.elementsFromPoint(n.left + n.width * x, n.top + n.height * v).some(e => !el.contains(e) && !e.closest('#loader, .menu') && e.closest('h2, h3, p, .name, .slate, .prize-box .cut')))));
+        // or while a card passes there whose colour is not the one under the menu button
+        const at = document.elementsFromPoint(n.left + n.width * 0.6, n.top + n.height / 2).find(e => !el.contains(e) && !e.closest('#loader, .menu')), [a, b, c] = at ? getComputedStyle(at).color.match(/[\d.]+/g)!.map(Number) : [r, g, u];
+        el.classList.toggle('under', (a * 0.3 + b * 0.6 + c * 0.1 > 140) !== el.classList.contains('on-dark') || [0.2, 0.8].some(x => [0.4, 1.05].some(v => document.elementsFromPoint(n.left + n.width * x, n.top + n.height * v).some(e => !el.contains(e) && !e.closest('#loader, .menu') && e.closest('h2, h3, p, .name, .slate, .prize-box .cut')))));
       }
-      if (home || y < 40 || y < was - 6) el.classList.remove('off'); else if (y > was + 6) el.classList.add('off');
+      if ((home && innerWidth >= 600) || y < 40 || y < was - 6) el.classList.remove('off'); else if (y > was + 6) el.classList.add('off');
       was = y;
     };
     gsap.ticker.add(see);

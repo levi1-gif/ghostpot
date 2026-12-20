@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { gsap, ScrollSmoother, useGSAP, unfold, trip, MOVE } from '../lib/motion';
 import { SCENE_OF } from '../lib/data';
 import { LOCKED, me, next } from '../lib/me';
-import Scene, { Cuts } from './Scene';
+import Scene from './Scene';
 
 // Moving between pages: the next page's scene opens out of the spot you pressed, as a folder, its layers settling
 // at different speeds, while the page you are leaving sinks back. The new page is waiting underneath.
@@ -38,6 +38,8 @@ export default function Travel() {
     if (old) gsap.to(old, { scale: 0.88, yPercent: -3, duration: 0.8, ease: 'power3.inOut' });
     gsap.timeline().call(() => router.push(to), [], 0.82)
       .add(unfold(box, { small: 0.06, lean: -8, ease: 'power3.inOut' }).duration(0.75), 0)
+      // its folded corners open out flat just before it fills the screen
+      .fromTo(box, { '--n': '64px' }, { '--n': '0px', duration: 0.25, ease: 'power2.in' }, 0.5)
       // opened from the keyboard there is no spot, so it opens from the middle
       .fromTo(box, { x: x ? x - innerWidth / 2 : 0, y: y ? y - innerHeight / 2 : 0 }, { x: 0, y: 0, duration: 0.75, ease: 'power3.inOut' }, 0)
       .fromTo(q('.cam'), { scale: 1.4 }, { scale: 1, duration: 0.95, ease: 'power3.out' }, 0.05).fromTo(q('.fg'), { scale: 2.2 }, { scale: 1, duration: 0.95, ease: 'power3.out' }, 0.05);
@@ -53,5 +55,5 @@ export default function Travel() {
 
   if (!to) return null;
   const scene = SCENE_OF[page] ?? SCENE_OF[page.startsWith('/player/') ? '/join' : '/'];
-  return <div ref={el} className={`travel ${scene.name}-ground`} aria-hidden="true"><Scene name={scene.name} fx={scene.fx} alt="" now /><Cuts /></div>;
+  return <div ref={el} className={`travel ${scene.name}-ground`} aria-hidden="true"><Scene name={scene.name} fx={scene.fx} alt="" now /></div>;
 }

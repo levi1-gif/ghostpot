@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { gsap, useGSAP, unfold, MOVE } from '../lib/motion';
+import { gsap, useGSAP, card, lag, unfold, MOVE } from '../lib/motion';
 import { wide } from '../lib/art';
 import { ARENAS, GAMES, OTHER } from '../lib/data';
 import { ownLook } from '../lib/look';
@@ -16,30 +16,32 @@ export default function Games() {
   useEffect(() => { if (hidden.includes(on)) setOn(Math.max(0, GAMES.findIndex((_, i) => !hidden.includes(i)))); }, [hidden, on]);
   useGSAP(() => {
     gsap.matchMedia().add(MOVE, () => {
-      const all = el.current!.querySelector<HTMLElement>('.worlds')!, t = gsap.timeline({
-        defaults: { ease: 'none' }, onUpdate: () => setHere(t.progress() > 0.66),
-        scrollTrigger: { id: 'games', trigger: '.yard', start: 'top top', end: '+=160%', pin: true, scrub: 0.5, invalidateOnRefresh: true }
+      const { small, lean } = card(), all = el.current!.querySelector<HTMLElement>('.worlds')!, t = gsap.timeline({
+        defaults: { ease: 'none' }, onUpdate: () => setHere(t.progress() > 0.6),
+        scrollTrigger: { id: 'games', trigger: '.yard', start: 'top top', end: '+=130%', pin: true, scrub: lag(), invalidateOnRefresh: true }
       });
       el.current!.classList.add('pinned'); setHere(false);
       gsap.from('.intro h2 i', { yPercent: 115, duration: 0.9, stagger: 0.09, ease: 'expo.out', scrollTrigger: { trigger: el.current, start: 'top 45%' } });
       gsap.from('.intro p', { y: 30, autoAlpha: 0, duration: 0.8, delay: 0.3, ease: 'power3.out', scrollTrigger: { trigger: el.current, start: 'top 45%' } });
-      t.fromTo(all, { y: () => innerHeight * 0.74 }, { y: 0, duration: 0.5, ease: 'power1.out' }, 0.08).to('.intro', { y: () => -innerHeight * 0.5, autoAlpha: 0, duration: 0.42 }, 0.08)
-        .add(unfold(all, { small: 0.56, lean: -5, ease: 'power2.inOut' }).duration(0.38), 0.34).to({}, { duration: 0.4 });
+      t.fromTo(all, { y: () => innerHeight * 0.95 }, { y: 0, duration: 0.62 }, 0.05).to('.intro', { y: () => -innerHeight * 0.5, autoAlpha: 0, duration: 0.42 }, 0.08)
+        .add(unfold(all, { small, lean: -lean }).duration(0.62), 0.05).to({}, { duration: 0.33 });
       return () => { el.current?.classList.remove('pinned'); setHere(true); };
     });
   }, { scope: el });
+  // the section before this one stands on this colour as it leaves
+  useEffect(() => { document.documentElement.style.setProperty('--pick', ARENAS[on].ground); }, [on]);
   // choosing a world: this one folds up and flies off, the next one comes up behind it and opens
   useGSAP(() => {
     const from = last.current; last.current = on;
     if (from === on || !matchMedia(MOVE).matches) return;
-    const [a, b] = [from, on].map(i => el.current!.querySelectorAll<HTMLElement>('.world')[i]), h = innerHeight;
+    const [a, b] = [from, on].map(i => el.current!.querySelectorAll<HTMLElement>('.world')[i]), h = innerHeight, { small, lean } = card();
     b.querySelectorAll('img').forEach(i => i.decode().catch(() => {}));   // ready before it comes into sight
     gsap.set([a, b], { visibility: 'visible' }); gsap.set(b, { y: h * 1.1 });
     const t = gsap.timeline({ onInterrupt: end, onComplete: end });
-    t.add(unfold(a, { small: 0.56, lean: -5, shut: true }).duration(0.5), 0).to(a, { y: -h * 1.1, duration: 0.6, ease: 'power2.in' }, 0.16)
-      .to(b, { y: 0, duration: 0.75, ease: 'power3.out' }, 0.42).add(unfold(b, { small: 0.56, lean: -5, ease: 'power2.inOut' }).duration(0.6), 0.74)
+    t.add(unfold(a, { small, lean, shut: true }).duration(0.5), 0).to(a, { y: -h * 1.1, duration: 0.6, ease: 'power2.in' }, 0.16)
+      .to(b, { y: 0, duration: 0.75, ease: 'power3.out' }, 0.42).add(unfold(b, { small, lean: -lean, ease: 'power2.inOut' }).duration(0.6), 0.74)
       .from(b.querySelector('.champ'), { xPercent: 26, duration: 1, ease: 'power3.out' }, 0.62);
-    function end() { gsap.set([a, b, ...el.current!.querySelectorAll('.world > .cuts, .world > .cuts > i')], { clearProps: 'all' }); }
+    function end() { gsap.set([a, b, ...el.current!.querySelectorAll('.world > .cuts, .world > .cuts > *')], { clearProps: 'all' }); }
     return end;
   }, { dependencies: [on], scope: el, revertOnUpdate: true });
 
@@ -58,12 +60,13 @@ export default function Games() {
           ))}
           <Cuts />
         </div>
-        <div className={here ? 'choose here' : 'choose'}>
+        <div className={here ? 'choose here' : 'choose'} data-fade>
           <p className="ask">Pick your game</p>
           <ul>{GAMES.map((g, i) => !hidden.includes(i) && <li key={g.name}><button type="button" aria-pressed={i === on} onClick={() => setOn(i)}>{g.name}</button></li>)}{added.slice(0, hidden.length + 1).map(a => <li key={a.name} className="any"><a href="/play" onClick={() => pick.set({ game: OTHER, title: a.name, day: 0, how: 'friend' })}>{a.name}</a></li>)}<li className="any"><a href="/play" onClick={() => pick.set({ game: OTHER, day: 0, how: 'friend' })}>Other game</a></li></ul>
           <a className="cut big" href="/play" onClick={() => pick.set({ game: on, day: 0 })}>Play {game.name}</a>
           <p className="rule" aria-live="polite">{game.rule}</p>
         </div>
+        <Cuts />
       </div></div>
     </section>
   );

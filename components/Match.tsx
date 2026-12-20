@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, useGSAP, arrive, PIN } from '../lib/motion';
+import { gsap, useGSAP, lag, arrive, PIN } from '../lib/motion';
 import { tall, wide } from '../lib/art';
 import { PLACES, amount, coins } from '../lib/data';
 import { useShelf } from '../lib/me';
@@ -25,7 +25,7 @@ export default function Match() {
       // the numbers follow the story's own clock, so they are right whichever way and however fast you scroll
       const ramp = (t: number, at: number, by: number) => by * gsap.utils.clamp(0, 1, (t - at) / 0.2);
       const show = (node: HTMLElement, v: number) => { const text = amount(Math.round(v / 100) * 100); if (node.textContent !== text) node.textContent = text; };
-      const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, scrollTrigger: { trigger: stage, start: 'top top', end: '+=470%', pin: true, scrub: 0.5, invalidateOnRefresh: true } });
+      const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, scrollTrigger: { trigger: stage, start: 'top top', end: '+=470%', pin: true, scrub: lag(), invalidateOnRefresh: true } });
       const words = (shot: string, at: number) => { tl.fromTo(q(`${shot} h3 i`), { yPercent: 130 }, { yPercent: 0, duration: 0.4, stagger: 0.08, ease: 'power3.out' }, at); };
       const note = (shot: string, at: number) => { tl.fromTo(q(`${shot} .note`), { y: 60, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.2, ease: 'power3.out' }, at); };
       const bye = (shot: string, at: number) => { tl.to(q(`${shot} .note`), { y: 60, autoAlpha: 0, duration: 0.12, immediateRender: false }, at); };
@@ -52,9 +52,9 @@ export default function Match() {
       // 3. through the fire and out over the arena
       bye('.s-bowl', 1.94);
       tl.to(q('.bowl .cam'), { scale: 5, duration: 0.42, ease: 'power3.in' }, 1.94).to(q('.bowl .fg'), { scale: 3.4, yPercent: 60, duration: 0.3, ease: 'power2.in' }, 1.94)
-        .fromTo(q('.flash'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.14, ease: 'none' }, 2.2)
+        .fromTo(q('.flash'), { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.1, ease: 'none' }, 2.26)
         .set(arena, { autoAlpha: 1 }, 2.36).set(bowl, { autoAlpha: 0 }, 2.36)
-        .to(q('.flash'), { autoAlpha: 0, duration: 0.26, ease: 'none' }, 2.37)
+        .to(q('.flash'), { autoAlpha: 0, duration: 0.14, ease: 'none' }, 2.37)
         .fromTo(q('.s-arena .cam'), { scale: 1.8 }, { scale: 1, duration: 0.6, ease: 'power3.out' }, 2.34)
         .fromTo(q('.s-arena .fg'), { scale: 2.4 }, { scale: 1, duration: 0.8, ease: 'power3.out' }, 2.34);
       words('.s-arena', 2.5); note('.s-arena', 2.7);
@@ -109,10 +109,10 @@ export default function Match() {
           <Note>You get the other player&rsquo;s in-game name, play on your own phone or console, and record it. Win and you go through. Lose and you are out.</Note>
         </div>
         <div className="shot s-win">
-          <i className="shade" />
+          <i className="shade" data-fade />
           <div className="foe r"><img {...tall('brawler-cut')} width={1024} height={1134} alt="" loading="lazy" /></div>
           <div className="rain" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} className="coin" style={{ left: `${(i * 37 + 6) % 97}%`, scale: String(0.8 + ((i * 7) % 5) * 0.28) }} />)}</div>
-          <div className="over" data-ride="0.38"><div className="prize"><p className="won" aria-hidden="true"><b>{amount(prize)}</b><small>coins</small></p><h3><span><i>Winner takes</i></span> <span><i>the cup</i></span></h3></div>
+          <div className="over" data-fade><div className="prize"><p className="won" aria-hidden="true"><b>{amount(prize)}</b><small>coins</small></p><h3><span><i>Winner takes</i></span> <span><i>the cup</i></span></h3></div>
           <Note>The last player standing gets the whole prize. If two players disagree about a score, a referee checks the recordings.</Note></div>
         </div>
         <i className="flash" aria-hidden="true" />

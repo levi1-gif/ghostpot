@@ -19,7 +19,7 @@ export default function Board() {
       arrive(hold.querySelector<HTMLElement>('.ascent')!, hold);
       // stays put long enough to read the five names
       gsap.timeline({ scrollTrigger: { trigger: hold, start: 'top top', end: '+=60%', pin: true } });
-      const t = gsap.timeline({ scrollTrigger: { trigger: hold, start: 'top 35%' } });
+      const t = gsap.timeline({ scrollTrigger: { trigger: hold, start: 'top 55%' } });
       t.from('.ascent .words i', { yPercent: 120, duration: 0.8, stagger: 0.08, ease: 'expo.out' }, 0).from('.told > *', { y: 40, autoAlpha: 0, duration: 0.7, stagger: 0.07, ease: 'power3.out' }, 0.15);
       [4, 3, 2, 1, 0].forEach((p, i) => t.from(`.k${p} .riser`, { [small ? 'xPercent' : 'yPercent']: small ? -104 : 105, duration: 0.55, ease: 'power3.out' }, 0.1 + i * 0.11).from(`.k${p} .bust`, { yPercent: 110, duration: 0.6, ease: 'back.out(1.5)' }, 0.3 + i * 0.11));
     });
@@ -29,7 +29,7 @@ export default function Board() {
       <Lines v={[25, 50, 75]} h={[18, 34]} />
       <div className="stage"><div data-deep className="ascent">
         <Scene name={name} fx={fx} alt={alt} words={<h2><span><i>Top</i></span> <span><i>ghosts</i></span></h2>} />
-        <div className="told" data-ride="0.3"><p>{live.length ? 'Win and you climb. Everyone can see your record, but only behind your mask.' : 'Win a cup match and you climb. The places below are still open.'}</p><a className="cut" href="/leaderboard">See every game</a></div>
+        <div className="told" data-fade><p>{live.length ? 'Win and you climb. Everyone can see your record, but only behind your mask.' : 'Win a cup match and you climb. The places below are still open.'}</p><a className="cut" href="/leaderboard">See every game</a></div>
         <ol className="stairs">
           {best.map((r, p) => {
             const look = r ? fromCode(r.look)! : ownLook([5, 0, 2, 3, 1][p]);

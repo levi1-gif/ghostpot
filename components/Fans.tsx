@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, useGSAP, unfold, MOVE, PIN } from '../lib/motion';
+import { gsap, ScrollTrigger, useGSAP, lag, arrive, MOVE, PIN } from '../lib/motion';
 import { coins, type Finish } from '../lib/data';
 import { Mask } from './Eyes';
 import Scene, { Cuts, Lines } from './Scene';
@@ -25,10 +25,14 @@ export default function Fans() {
     const mm = gsap.matchMedia(), q = gsap.utils.selector(el);
     mm.add(PIN, () => {
       const stage = q('.stage')[0];
-      gsap.timeline({ scrollTrigger: { trigger: stage, start: 'top top', end: '+=135%', pin: true, scrub: 0.5, invalidateOnRefresh: true } })
-        .add(unfold(q('.window')[0], { small: 0.5, lean: 5, ease: 'power2.inOut' }), 0)
-        .from(q('.stands'), { scale: 1.3, duration: 1.2, ease: 'power2.out' }, 0).from(q('.crowd'), { scale: 1.7, yPercent: 30, duration: 1, ease: 'power2.out' }, 0)
-        .from(q('.say > *'), { y: 50, autoAlpha: 0, stagger: 0.08, duration: 0.4 }, 0.65).to({}, { duration: 0.5 });
+      arrive(q('.window')[0] as HTMLElement, stage as HTMLElement);
+      gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: stage, start: 'top bottom', end: 'top top', scrub: lag() } })
+        .from(q('.stands'), { scale: 1.3 }, 0).from(q('.crowd'), { scale: 1.45, yPercent: 24 }, 0);
+      // the painting comes up clear, and goes dark behind the words as they come in
+      gsap.timeline({ scrollTrigger: { trigger: stage, start: 'top 42%', toggleActions: 'play none none reverse' } })
+        .fromTo(q('.window'), { '--shade': 0 }, { '--shade': 1, duration: 0.5, ease: 'none' }, 0).from(q('.say'), { autoAlpha: 0, duration: 0.4, ease: 'none' }, 0)
+        .from(q('.say > *'), { y: 50, stagger: 0.08, duration: 0.7, ease: 'power3.out' }, 0);
+      ScrollTrigger.create({ trigger: stage, start: 'top top', end: '+=55%', pin: true });
       gsap.to(q('.tier'), { y: i => -6 - i * 5, rotation: i => (i % 2 ? 0.6 : -0.6), duration: i => 1.5 - i * 0.2, repeat: -1, yoyo: true, ease: 'sine.inOut', stagger: 0.3, scrollTrigger: { trigger: stage, start: 'top bottom', end: '+=250%', toggleActions: 'play pause resume pause' } });
     });
   }, { scope: el });
@@ -45,7 +49,7 @@ export default function Fans() {
             return <Mask key={i} finish={FIN[(seat * 5) % 7]} eye={SIDES[on].eye} style={{ width: `${r.size}%`, left: `${(at * 100 - r.size / 2 + (j % 2 ? 2 : -1)).toFixed(2)}%`, top: `${r.y + (i % 2) * 2}%` }} />;
           })}</div>)}
         </div>
-        <div className="say" data-ride="0.38">
+        <div className="say" data-fade>
           <i className="ln h" /><h2>Watch live and send gifts</h2>
           <p>Players stream their matches on the <a href="/watch">Watch page</a>. Anybody can watch for free and talk next to the match. <b>Gifts are coming soon.</b> You will buy gift coins and send them to a player you like, and they can turn them into money.</p>
           <div>
@@ -57,7 +61,6 @@ export default function Fans() {
             <p className="back" aria-live="polite">{last === null ? 'Try it. These coins are pretend.' : <>{SIDES[last].name} has <b>{coins(got[last])}</b> now. These coins are pretend.</>}</p>
           </div>
         </div>
-        <i className="dusk" />
         <Cuts />
       </div></div>
     </section>

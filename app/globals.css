@@ -172,7 +172,7 @@ h1 { font-size: min(5.2vw, 9.6svh); }
 /* the smallest phones: the word alone */
 @media (max-width: 349px) { .bar .you { padding: 0 10px !important; } .bar .you .mask { display: none; } }
 /* no room for a ghost next to the names */
-@media (max-width: 699px) { .guide { display: none; } .menu[open] { grid-template: 1fr auto / 1fr; } }
+@media (max-width: 699px), (max-width: 859px) and (min-height: 501px) { .guide { display: none; } .menu[open] { grid-template: 1fr auto / 1fr; } }
 /* phones and tablets held upright */
 @media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
   :root { --fold: 22px; --edge: 10px; --row: 46px; --side: 48px; --low: 26px; --low-at: 26px; --pad: 24px; }

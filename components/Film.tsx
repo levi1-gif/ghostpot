@@ -1,9 +1,9 @@
 'use client';
 import { useRef } from 'react';
-import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, MOVE } from '../lib/motion';
+import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, lag, room, MOVE } from '../lib/motion';
 import { calm, roll } from '../lib/cinema';
 import { TRAILER, TRAILER_LOOP } from '../lib/data';
-import { Lines } from './Scene';
+import { Cuts, Lines } from './Scene';
 
 const LEAN = -3;
 
@@ -17,7 +17,7 @@ export default function Film() {
     const q = gsap.utils.selector(el), hold = q('.reel-hold')[0];
     ScrollTrigger.create({ trigger: hold, start: 'top bottom', end: 'bottom top', onToggle: s => { if (s.isActive && !calm() && !hall.current?.open) small.current?.play().catch(() => {}); else small.current?.pause(); } });
     gsap.matchMedia().add(MOVE, () => {
-      gsap.fromTo(q('.reel-box'), { scale: 0.78, rotation: -9, y: () => innerHeight * 0.12 }, { scale: 1, rotation: LEAN, y: 0, ease: 'none', scrollTrigger: { trigger: hold, start: 'top bottom', end: 'top 38%', scrub: 0.4, invalidateOnRefresh: true } });
+      gsap.fromTo(q('.reel-box'), { scale: 0.72, rotation: LEAN - 8, rotationX: -22, rotationY: 14, transformPerspective: room }, { scale: 1, rotation: LEAN, rotationX: 0, rotationY: 0, transformPerspective: room, ease: 'none', scrollTrigger: { trigger: hold, start: 'top bottom', end: 'top 30%', scrub: lag(), invalidateOnRefresh: true } });
       gsap.from(q('h2 i'), { yPercent: 115, duration: 0.9, stagger: 0.09, ease: 'expo.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
       gsap.from(q('header p'), { y: 30, autoAlpha: 0, duration: 0.8, delay: 0.3, ease: 'power3.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
     });
@@ -43,13 +43,14 @@ export default function Film() {
   const shut = () => { still(false); big.current?.pause(); if (!calm()) small.current?.play().catch(() => {}); };
 
   return (
-    <section ref={el} id="trailer" className="film">
+    <section ref={el} id="trailer" className="film"><div className="slab" data-deep>
       <Lines v={[68, 90]} />
       <header><h2><span><i>Watch</i></span> <span><i>the</i></span> <span><i>trailer</i></span></h2><p>Twenty ghosts go in, and one is left standing. It shows what a full cup is like.</p></header>
       <div className="reel-hold"><div className="reel-box">
         <video ref={small} src={TRAILER_LOOP || TRAILER} poster="/art/film.webp" preload="none" muted loop playsInline aria-hidden="true" tabIndex={-1} />
         <button type="button" onClick={enter}><span className="cut"><svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M0 0l12 7-12 7z" /></svg>Play with sound</span></button>
       </div></div>
+      <Cuts /></div>
       <dialog ref={hall} className="hall" aria-label="The GhostCup trailer" onCancel={e => { e.preventDefault(); leave(); }} onClose={shut}>
         <i className="hall-dark" />
         <video ref={big} src={TRAILER} preload="none" playsInline controls onEnded={leave} aria-label="The GhostCup trailer" />

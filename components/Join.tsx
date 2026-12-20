@@ -57,8 +57,8 @@ function Room({ who }: { who: Me }) {
   useGSAP(() => {
     if (!here || !matchMedia(MOVE).matches) return;
     gsap.from('.person', { yPercent: 45, autoAlpha: 0, duration: 0.8, stagger: 0.07, ease: 'back.out(1.3)', delay: 0.1 });
-    // on a phone the crowd walks over the title, so it steps back
-    if (innerWidth < 600) gsap.to(document.querySelector('.join h1'), { autoAlpha: 0, ease: 'none', scrollTrigger: { start: 20, end: 130, scrub: true } });
+    // where the title stands above the crowd, the crowd walks over it, so it steps back
+    if (getComputedStyle(el.current!).display === 'block') gsap.to(document.querySelector('.join h1'), { autoAlpha: 0, ease: 'none', scrollTrigger: { start: 4, end: () => innerHeight * 0.09, scrub: true } });
     // the closer a line stands, the more it moves
     gsap.utils.toArray<HTMLElement>('.line').forEach((l, i) => { if (i) gsap.from(l, { y: i * 70, ease: 'none', scrollTrigger: { trigger: l, start: 'top bottom', end: 'clamp(top 45%)', scrub: 0.4 } }); });
   }, { dependencies: [game, here], scope: el, revertOnUpdate: true });

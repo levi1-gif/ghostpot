@@ -1,12 +1,12 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, ScrollTrigger, useGSAP, opened, MOVE, SMALL, WIDE } from '../lib/motion';
+import { gsap, ScrollTrigger, useGSAP, lag, opened, MOVE, SMALL, WIDE } from '../lib/motion';
 import { DECK } from '../lib/deck';
 import { GAMES } from '../lib/data';
 import { useShelf } from '../lib/me';
 import { BACKS } from '../lib/look';
 import Portrait from './Portrait';
-import Scene, { Lines } from './Scene';
+import Scene, { Cuts, Lines } from './Scene';
 
 // How far a card stands from the middle (in cards) and how big it is, by its place in the fan.
 // Far enough apart that every face shows, and all standing on one line. CLEAR is the space, in pixels, the fan leaves before the lines on both sides.
@@ -46,7 +46,7 @@ export default function Hero() {
       const turn = (to: number) => { gsap.to(s, { at: to, duration: 0.9, ease: 'power3.inOut', overwrite: 'auto', onUpdate: draw }); };
       deal.current = i => { const now = Math.round(s.at); turn(now + wrap(i - now)); };
 
-      const t = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: stage, start: 'top top', end: '+=150%', pin: true, scrub: 0.5, invalidateOnRefresh: true, onRefresh: draw } });
+      const t = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: stage, start: 'top top', end: '+=150%', pin: true, scrub: lag(), invalidateOnRefresh: true, onRefresh: draw } });
       t.to(q('h1, .lede > :not(.ln)'), { y: -70, autoAlpha: 0, duration: 0.24, ease: 'power1.in' }, 0).to(q('.opening > .lines .ln, .lede > .ln'), { scale: 0, duration: 0.24, ease: 'power1.in' }, 0)
         .fromTo(s, { open: 1 }, { open: 0, duration: 0.36, ease: 'power2.inOut', immediateRender: false, onUpdate: draw }, 0.04)
         .fromTo(q('.cam'), { scale: 1 }, { scale: small ? 1.2 : 1.28, duration: 0.9, ease: 'power1.inOut' }, 0).fromTo(q('.scene > .fg'), { scale: 1, yPercent: 0 }, { scale: 1.45, yPercent: 9, duration: 0.9, ease: 'power1.inOut' }, 0)
@@ -72,7 +72,7 @@ export default function Hero() {
   return (
     <section ref={el} id="mask" className="hero">
       <div className="stage"><div className="opening" data-deep>
-        <div className="vista"><Scene name="city" fx={0.56} alt="A city on the water at sunset, with a giant fallen mask in the lagoon" now /><i className="dim" /></div>
+        <div className="vista"><Scene name="city" fx={0.56} alt="A city on the water at sunset, with a giant fallen mask in the lagoon" now /><i className="dim" data-fade /></div>
         <Lines h={[100]} />
         <h1><span><i>Compete.</i></span> <span><i>Stream it.</i></span> <span><i>Stay masked.</i></span></h1>
         <div className="lede"><i className="ln v" />
@@ -82,10 +82,11 @@ export default function Hero() {
         <div className="fan" aria-hidden="true"><div className="hand">
           {DECK.map((l, i) => <div key={i} className={i === front ? 'card near' : 'card'} onClick={() => deal.current(i)}><div className="face" style={{ background: BACKS[l.back].css }}><Portrait look={l} /></div></div>)}
         </div></div>
-        <div className="about"><Lines v={[56]} h={[0, 100]} />
+        <div className="about" data-fade><Lines v={[56]} h={[0, 100]} />
           <h2>Everyone sees the mask. Players never see your email.</h2>
           <p>You play as a ghost. People see your ghost name, your mask and your record. Want to be known? Add your own links to your profile. Anyone with more than one account will be banned, and anyone who tries to cheat will be suspended for a period of time.</p>
         </div>
+        <Cuts />
       </div></div>
     </section>
   );

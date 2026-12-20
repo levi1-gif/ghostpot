@@ -1,5 +1,5 @@
 'use client';
-import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, land, MOVE } from '../lib/motion';
+import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, lag, land, leave, MOVE } from '../lib/motion';
 
 // Scrolling for the landing page: smooth on a computer, the phone's own scrolling on a phone.
 // Must come before the sections, so they measure themselves inside it.
@@ -20,15 +20,8 @@ export default function Smooth() {
       const moved = () => { root.classList.remove('rest'); clearTimeout(rest); rest = window.setTimeout(() => root.classList.add('rest'), 1300); };
       addEventListener('scroll', moved, { passive: true }); moved();
       off = () => { removeEventListener('scroll', moved); clearTimeout(rest); root.classList.remove('rest'); };
-      // each section sinks back as the next one slides over it
-      if (matchMedia(MOVE).matches) document.querySelectorAll<HTMLElement>('[data-deep]').forEach(d => {
-        const t = gsap.timeline({ defaults: { ease: 'none', duration: 1, immediateRender: false }, scrollTrigger: { trigger: d.closest('section'), start: () => ScrollTrigger.getAll().find(t => t.pin && d.closest('section')!.contains(t.pin))?.end ?? 'bottom bottom', end: () => '+=' + innerHeight, scrub: true, invalidateOnRefresh: true } })
-          .fromTo(d, { y: 0, scale: 1, transformOrigin: '50% 100%' }, { y: () => innerHeight * 0.28, scale: 0.94 }, 0)
-          // words marked data-ride stay ahead of the next section instead of sinking into its edge. .3 cancels the sinking, more pulls away
-          .add(Array.from(d.querySelectorAll<HTMLElement>('[data-ride]'), r => gsap.fromTo(r, { y: 0 }, { y: () => -innerHeight * +r.dataset.ride!, ease: 'none', duration: 1, immediateRender: false })), 0);
-        const dusk = d.querySelector('.dusk');
-        if (dusk) t.fromTo(dusk, { opacity: 0 }, { opacity: 0.85 }, 0);
-      });
+      // a painting leaves the way it came: as a card
+      if (matchMedia(MOVE).matches) document.querySelectorAll<HTMLElement>('[data-deep]').forEach(leave);
       // the frame's lines shrink away while one section slides over another, and draw themselves again in the new one
       if (matchMedia(MOVE).matches) {
         const bar = document.querySelector('.bar')!, flat = bar.querySelectorAll<HTMLElement>(':scope > .ln.h'), tall = bar.querySelectorAll<HTMLElement>(':scope > .ln.v'), bit = bar.querySelector<HTMLElement>(':scope > .ln.x')!;
@@ -41,10 +34,10 @@ export default function Smooth() {
         document.querySelectorAll<HTMLElement>('main > section + section, .foot').forEach(s => ScrollTrigger.create({ trigger: s, start: 'top bottom', end: 'top top', onUpdate: t => draw(t.progress), onLeave: () => draw(1), onLeaveBack: () => draw(0) }));
       }
       // the lines in the plain colour draw themselves as you scroll into them, and shrink again as the painting takes over
-      if (matchMedia(MOVE).matches) document.querySelectorAll<HTMLElement>(':is(section, .foot) > .lines, .yard .lines').forEach(l => {
-        gsap.timeline({ defaults: { ease: 'power1.inOut', duration: 1 }, scrollTrigger: { trigger: l.closest('section, .foot'), start: 'top 96%', end: 'top 20%', scrub: 0.4 } })
+      if (matchMedia(MOVE).matches) document.querySelectorAll<HTMLElement>(':is(section, .foot) > .lines, :is(.slab, .yard) .lines').forEach(l => {
+        gsap.timeline({ defaults: { ease: 'power1.inOut', duration: 1 }, scrollTrigger: { trigger: l.closest('section, .foot'), start: 'top 96%', end: 'top 20%', scrub: lag() } })
           .from(l.querySelectorAll('.v'), { scaleY: 0, stagger: 0.15 }, 0).from(l.querySelectorAll('.h'), { scaleX: 0, stagger: 0.15 }, 0.2).from(l.querySelectorAll('.cross'), { scale: 0, rotation: 90, duration: 0.4, stagger: 0.06 }, 0.8);
-        const gone = gsap.timeline({ defaults: { ease: 'power1.inOut', duration: 1, immediateRender: false }, scrollTrigger: l.closest('.yard') ? undefined : { trigger: l.closest('section, .foot'), start: () => 'top top-=' + innerHeight * 0.08, end: () => '+=' + innerHeight * 0.5, scrub: 0.4, invalidateOnRefresh: true } });
+        const gone = gsap.timeline({ defaults: { ease: 'power1.inOut', duration: 1, immediateRender: false }, scrollTrigger: l.closest('.yard') ? undefined : { trigger: l.closest('section, .foot'), start: () => 'top top-=' + innerHeight * 0.08, end: () => '+=' + innerHeight * 0.5, scrub: lag(), invalidateOnRefresh: true } });
         if (!l.closest('.yard')) gone.fromTo(l.querySelectorAll('.v'), { scaleY: 1, transformOrigin: '50% 0' }, { scaleY: 0, transformOrigin: '50% 100%' }, 0).fromTo(l.querySelectorAll('.h'), { scaleX: 1 }, { scaleX: 0, transformOrigin: '100% 50%' }, 0).fromTo(l.querySelectorAll('.cross'), { opacity: 0.75 }, { opacity: 0, duration: 0.3 }, 0);
       });
       ScrollTrigger.refresh();
