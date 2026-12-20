@@ -99,7 +99,7 @@ export default function Watch() {
           <span className="pairing" aria-hidden="true">{[s.a, s.b].map((p, i) => { const l = face(p.look); return <Mask key={i} className={i ? '' : 'flip'} finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} />; })}</span>
           <b>{s.a.name} <span>against</span> {s.b.name}</b><span className="rec">{what(s)}</span><em className={s.live ? 'live' : ''}>{s.live ? 'Live' : 'Again'}</em></button></li>)}</ul></section>}
 
-        {events.length > 0 && <section className="bay tonight"><h2>Events</h2><ul>{events.map(e => <li key={e.id} className="pop"><a href={`/join?event=${e.id}`}><b>{e.event}</b><span>{gameName(e.game, e.title)}, {sides(e.size)}</span><span>{whenOf(e)}</span></a></li>)}</ul></section>}
+        {events.length > 0 && <section className="bay tonight"><h2>Events</h2><ul>{events.map(e => <li key={e.id} className="pop"><a href={`/events?event=${e.id}`}><b>{e.event}</b><span>{gameName(e.game, e.title)}, {sides(e.size)}</span><span>{whenOf(e)}</span></a></li>)}</ul></section>}
 
         <section className="bay tonight"><h2>On tonight</h2><ul>{tonight.map(c => <li key={c.id} className="pop"><a href="/play" onClick={() => pick.set({ game: c.game, day: 0 })}><b>{GAMES[c.game].name}</b><span>{c.taken} of {PLACES} in</span><span>{startsAt(c)}</span></a></li>)}</ul></section>
 

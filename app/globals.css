@@ -99,7 +99,7 @@ section > header p { max-width: 34ch; }
 .names li { position: relative; overflow: hidden; }
 .names .ln { bottom: 0; }
 .names li:first-child { border-top: 1px solid #0e0b1133; }
-.names a { display: block; margin-left: -.12em; padding: .2em .12em .14em; font-size: min(13vw, 7.5dvh); line-height: .84; transition: opacity .2s; }
+.names a { display: block; margin-left: -.12em; padding: .2em .12em .14em; font-size: min(12vw, 6.6dvh); line-height: .84; transition: opacity .2s; }
 .names:hover a:not(:hover, [aria-current]) { opacity: .45; }
 .names a[aria-current]::after { content: ''; display: inline-block; width: .34em; height: .34em; margin-left: .3em; background: var(--red); clip-path: polygon(0 0, 70% 0, 100% 30%, 100% 100%, 30% 100%, 0 70%); vertical-align: .16em; }
 /* the ghost that stands next to the names, a different one for each page */
@@ -243,7 +243,7 @@ h1 { font-size: min(5.2vw, 9.6svh); }
   .about { gap: 10px; }
   .about h2 { font-size: 9svh; }
   .about p { font-size: 14px; line-height: 1.4; }
-  .names a { font-size: 7.4dvh; }
+  .names a { font-size: 6.5dvh; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #loader { display: none; } }
 /* On a phone the browser's bars shrink away as you scroll. Each scene on the landing page is as tall as the screen with the bars gone,

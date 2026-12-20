@@ -471,3 +471,73 @@ section > .lines, .foot > .lines { bottom: auto; height: 150svh; }
 }
 /* narrow computer windows and tablets: the small print goes under the links */
 @media (min-width: 600px) and (max-width: 1099px) and (min-height: 501px) { .small { flex-wrap: wrap; gap: 6px 30px; } .small p { max-width: none; } }
+
+/* what is coming, and the prizes: a list on the left, and a leaning folder with the prize of the one you point at */
+.upcoming { --behind: #17142c; background: #17142c; color: #fff; overflow-x: clip; padding-bottom: 26svh; }
+.upcoming header { position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 24px 48px; padding: 24svh var(--pad) 12svh; }
+.upcoming h2 { font-size: min(6.2vw, 11.5svh); }
+.upcoming h2 span { display: block; overflow: hidden; padding-top: .06em; margin-top: -.06em; }
+.upcoming h2 i { display: block; font-style: normal; white-space: nowrap; }
+.upcoming header p { max-width: 34ch; font-size: clamp(16px, 1.3vw, 21px); line-height: 1.45; }
+.next-up { position: relative; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 6vw; padding: 0 var(--pad); }
+.slate { --r: clamp(84px, 13svh, 112px); min-height: calc(var(--r) * 5); }
+.slate li { border-top: 1px solid #ffffff40; }
+.slate li:last-child { border-bottom: 1px solid #ffffff40; }
+.slate a { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 5px 20px; min-height: var(--r); padding: 10px 0; transition: padding .4s var(--out); }
+.slate a::before { content: ''; position: absolute; left: 0; top: -1px; width: 100%; height: 3px; background: #ffc24d; scale: 0 1; transform-origin: 0 50%; transition: scale .45s var(--out); }
+.slate .on a { padding-left: 18px; }
+.slate .on a::before { scale: 1 1; }
+.slate b { font-size: clamp(23px, 2.5vw, 42px); font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: .92; overflow-wrap: anywhere; }
+.slate strong { grid-area: 1 / 2; align-self: end; max-width: 11em; color: #ffc24d; font-size: clamp(19px, 1.9vw, 30px); font-weight: 900; font-stretch: 66%; line-height: 1; text-align: right; overflow-wrap: anywhere; }
+.slate span { font-size: clamp(14.5px, 1.1vw, 17px); font-weight: 600; line-height: 1.25; }
+.slate .starts { text-align: right; }
+.slate .none { padding: 24px 0; font-weight: 600; }
+.prize-hold { --n: min(3.4vw, 6svh); min-height: min(62svh, 44vw); }
+.prize-box { position: relative; display: flex; flex-direction: column; justify-content: end; align-items: start; gap: 22px; height: min(62svh, 44vw); min-height: 320px; padding: 0 calc(var(--n) * .6 + 24px) calc(var(--n) + 8px); overflow: hidden; color: #fff; transform: rotate(3deg); clip-path: polygon(0 0, 56% 0, calc(56% + var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n) * 1.6), calc(100% - var(--n) * 1.6) 100%, calc(var(--n) * .6) 100%, calc(var(--n) * .6) 71%, 0 66%); }
+.ground { position: absolute; inset: 0; opacity: 0; transition: opacity .35s; }
+.ground.on { opacity: 1; }
+.ground img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: var(--at) 50%; transition: scale 1.1s var(--out); }
+.ground:not(.on) img { scale: 1.12; }
+.ground::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0e0b1100 20%, #0e0b11b3 78%); }
+.sum-up { position: relative; display: grid; justify-items: start; }
+.sum-up small { font-size: clamp(15px, 1.2vw, 18px); font-weight: 650; }
+.sum-up b { color: #ffc24d; font-size: min(7.4vw, 13.5svh); font-weight: 900; font-stretch: 62%; line-height: .9; font-variant-numeric: tabular-nums; }
+.sum-up .gadget { font-size: min(3.6vw, 6.4svh); text-wrap: balance; overflow-wrap: anywhere; }
+.prize-box .cut { position: relative; transition: background .25s; }
+.prize-box:hover .cut { background: #fff; }
+.rest-of { max-width: none; padding: 5svh var(--pad) 0; }
+.moving .prize-box { will-change: transform; }
+
+@media (max-aspect-ratio: 1 / 1) and (min-width: 600px) {
+  .upcoming h2 { font-size: min(8vw, 8svh); }
+  .next-up { gap: 5vw; }
+  .slate { --r: 104px; }
+  .slate a { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .slate strong { grid-area: auto; max-width: none; text-align: left; order: 1; }
+  .slate .starts { text-align: left; }
+  .prize-box { height: 46svh; }
+  .sum-up b { font-size: 8.6vw; }
+}
+@media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
+  .upcoming { padding-bottom: 18svh; }
+  .upcoming header { display: grid; justify-content: start; padding: 20svh var(--pad) 9svh; }
+  .upcoming h2 { font-size: min(13vw, 9svh); }
+  .upcoming header p { max-width: 32ch; }
+  .upcoming > .lines .v:first-child { display: none; }
+  .next-up { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+  .prize-hold { --n: 22px; order: -1; min-height: 0; margin: 0 -6px; }
+  .prize-box { height: min(88vw, 54svh); padding: 0 34px 30px; gap: 16px; }
+  .sum-up b { font-size: min(19vw, 12svh); }
+  .sum-up .gadget { font-size: min(10vw, 7svh); }
+  .slate { --r: 88px; }
+  .slate .on a { padding-left: 0; }
+  .slate b { font-size: 25px; }
+  .slate strong { max-width: 7.5em; font-size: 20px; }
+}
+@media (max-height: 500px) and (min-width: 480px) {
+  .upcoming header { padding-top: 26svh; }
+  .slate { --r: 66px; }
+  .slate b { font-size: 22px; }
+  .prize-box { height: 300px; min-height: 0; }
+  .sum-up b { font-size: 17svh; }
+}

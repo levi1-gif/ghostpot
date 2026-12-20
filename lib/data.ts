@@ -77,6 +77,7 @@ export const TRAILER_LOOP = '/video/trailer-loop.mp4';
 export const PAGES: { name: string; href: string }[] = [
   { name: 'Home', href: '/' },
   { name: 'Play', href: '/play' },
+  { name: 'Events', href: '/events' },
   { name: 'Cups', href: '/join' },
   { name: 'Watch', href: '/watch' },
   { name: 'Ranks', href: '/leaderboard' },
@@ -90,6 +91,7 @@ export const SCENE_OF: Record<string, { name: 'bowl' | 'arena' | 'city' | 'night
   '/': { name: 'bowl', fx: 0.66, alt: '' },
   '/play': { name: 'arena', fx: 0.5, alt: 'Two fighters facing each other in a stone arena chained between cliffs' },
   '/join': { name: 'night', fx: 0.56, alt: 'A city on the water at night, with a giant fallen mask in the lagoon' },
+  '/events': { name: 'city', fx: 0.6, alt: 'A city on the water at dusk' },
   '/watch': { name: 'arena', fx: 0.5, alt: 'A stone arena chained between cliffs above the clouds' },
   '/owner': { name: 'night', fx: 0.56, alt: 'A city on the water at night' },
   '/enter': { name: 'city', fx: 0.6, alt: 'A city on the water at dusk' },

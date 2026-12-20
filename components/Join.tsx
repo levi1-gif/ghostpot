@@ -6,16 +6,15 @@ import { DAYS, FIGHTERS, GAMES, PLACES, RANKS, SCENE_OF, TEAM, coins, dayIn, gam
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, clock, cups, dare, me, next, pick, said, startsAt, useCups, useShelf, type Me } from '../lib/me';
 import { pageFor } from '../lib/names';
-import type { DoorView, EventView, InviteView, WaitingRow } from '../lib/views';
+import type { DoorView, InviteView, WaitingRow } from '../lib/views';
 import { Tag } from './Asks';
 import Ghost from './Ghost';
-import Nights, { Night } from './Nights';
 import Portrait from './Portrait';
 import Scene from './Scene';
 import { people } from './Squad';
 
 type Bot = { name: string; look: string; game: number };
-type Open = { at: WaitingRow } | { event: EventView } | { invite: InviteView; code: string } | { door: DoorView; code: string } | { bot: Bot };
+type Open = { at: WaitingRow } | { invite: InviteView; code: string } | { door: DoorView; code: string } | { bot: Bot };
 
 // The practice ghosts stand at the back, ready for a practice cup at any time. People stand in front of them, and the fuller their cup, the closer they are.
 const BOTS: Bot[] = [0, 1, 2, 3, 4, 5, 6].map(i => ({ ...RANKS[i], game: i % GAMES.length }));
@@ -24,30 +23,24 @@ const face = (code: string) => fromCode(code) ?? ownLook(0);
 
 // People who already have a place in a cup, standing in the city at night. Pick one, look them in the eye, join their cup.
 export default function Join() {
-  const who = me.use(), router = useRouter(), { name, fx, alt } = SCENE_OF['/join'], [title, setTitle] = useState(['Who is', 'waiting']);
-  useEffect(() => { if (who === null) { next.set(location.pathname + location.search); router.replace('/enter'); } }, [who, router]);
+  const who = me.use(), router = useRouter(), { name, fx, alt } = SCENE_OF['/join'];
+  // events moved to a page of their own, so an old link to one goes there
+  useEffect(() => { if (/[?&]event=/.test(location.search)) return router.replace('/events' + location.search); if (who === null) { next.set(location.pathname + location.search); router.replace('/enter'); } }, [who, router]);
   return (
     <main className="app join night-ground">
-      <div className="back"><Scene name={name} fx={fx} alt={alt} now words={<h1 key={title[0]}><span><i>{title[0]}</i></span> <span><i>{title[1]}</i></span></h1>} /></div>
-      {who && <Room who={who} onTitle={setTitle} />}
+      <div className="back"><Scene name={name} fx={fx} alt={alt} now words={<h1><span><i>Who is</i></span> <span><i>waiting</i></span></h1>} /></div>
+      {who && <Room who={who} />}
     </main>
   );
 }
 
-function Room({ who, onTitle }: { who: Me; onTitle: (t: string[]) => void }) {
-  const el = useRef<HTMLDivElement>(null), box = useRef<HTMLDialogElement>(null), now = useCups(), shelf = useShelf(), events = now?.events ?? [], some = events.length > 0, first = events[0]?.status;
+function Room({ who }: { who: Me }) {
+  const el = useRef<HTMLDivElement>(null), box = useRef<HTMLDialogElement>(null), now = useCups(), shelf = useShelf();
   const [game, setGame] = useState(-1), [near, setNear] = useState(''), [open, setOpen] = useState<Open | null>(null), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [gone, setGone] = useState('');
   const [typed, setTyped] = useState<string | null>(null), list = (now?.waiting ?? []).filter(w => game < 0 || w.game === game), here = now !== undefined;
   const shown = GAMES.map((g, i) => ({ name: g.name, i })).filter(g => !shelf.hidden.includes(g.i));
   const bots = BOTS.filter(b => !shelf.hidden.includes(b.game)).map((b, i) => ({ ...b, game: game < 0 ? b.game : game, i })).slice(0, list.length > 4 ? 4 : 7), lines: (WaitingRow | Bot)[][] = [bots.slice(0, 4), bots.slice(4), list.filter(w => w.taken < NEAR), list.filter(w => w.taken >= NEAR)];
-  const playing = open && ('event' in open ? open.event.game : 'invite' in open ? open.invite.game : 'door' in open ? open.door.game : 'at' in open ? open.at.game : open.bot.game), tag = typed ?? (playing === null ? '' : who.tags[playing] ?? '');
-
-  // a link to an event opens it, once the list is here
-  useEffect(() => {
-    const id = new URLSearchParams(location.search).get('event'); if (!id || !now) return;
-    history.replaceState(history.state, '', '/join');
-    const e = now.events.find(x => x.id === id); if (e) setOpen({ event: e }); else setGone('That event is over, or it was called off.');
-  }, [now]);
+  const playing = open && ('invite' in open ? open.invite.game : 'door' in open ? open.door.game : 'at' in open ? open.at.game : open.bot.game), tag = typed ?? (playing === null ? '' : who.tags[playing] ?? '');
 
   // a friend's invite link opens straight on their challenge, and a team's link on the team
   useEffect(() => {
@@ -65,28 +58,15 @@ function Room({ who, onTitle }: { who: Me; onTitle: (t: string[]) => void }) {
     if (!here || !matchMedia(MOVE).matches) return;
     gsap.from('.person', { yPercent: 45, autoAlpha: 0, duration: 0.8, stagger: 0.07, ease: 'back.out(1.3)', delay: 0.1 });
     // on a phone the crowd walks over the title, so it steps back
-    if (innerWidth < 600 && !some) gsap.to(document.querySelector('.join h1'), { autoAlpha: 0, ease: 'none', scrollTrigger: { start: 20, end: 130, scrub: true } });
+    if (innerWidth < 600) gsap.to(document.querySelector('.join h1'), { autoAlpha: 0, ease: 'none', scrollTrigger: { start: 20, end: 130, scrub: true } });
     // the closer a line stands, the more it moves
     gsap.utils.toArray<HTMLElement>('.line').forEach((l, i) => { if (i) gsap.from(l, { y: i * 70, ease: 'none', scrollTrigger: { trigger: l, start: 'top bottom', end: 'clamp(top 45%)', scrub: 0.4 } }); });
   }, { dependencies: [game, here], scope: el, revertOnUpdate: true });
-
-  // The events stand in front of the crowd. The title steps back while they go past, and comes back as "Who is waiting" when the crowd is there
-  useEffect(() => {
-    if (!some) return onTitle(['Who is', 'waiting']);
-    const see = () => {
-      const top = el.current!.getBoundingClientRect().top, here = top < innerHeight * 0.1, h = document.querySelector<HTMLElement>('.join h1')!, small = innerWidth < 600;
-      onTitle(here && !small ? ['Who is', 'waiting'] : first === 'playing' ? ['On', 'now'] : first === 'won' ? ['Last', 'event'] : ['Coming', 'up']);
-      h.parentElement!.style.opacity = String(here && !small ? 1 : Math.max(0, 1 - Math.max(0, scrollY - 10) / 90));
-    };
-    see(); addEventListener('scroll', see, { passive: true }); addEventListener('resize', see);
-    return () => { removeEventListener('scroll', see); removeEventListener('resize', see); const h = document.querySelector<HTMLElement>('.join h1'); if (h) h.parentElement!.style.opacity = ''; };
-  }, [some, first, onTitle]);
 
   useGSAP(() => {
     if (!open) return;
     if (!box.current!.open) box.current!.showModal();
     if (!matchMedia(MOVE).matches) return;
-    if ('event' in open) return void gsap.from('.poster h2, .poster .mask, .deal > *', { y: 26, autoAlpha: 0, duration: 0.45, stagger: 0.04, ease: 'power3.out', delay: 0.1 });
     gsap.timeline().from('.duo .mine', { xPercent: -130, rotation: -14, duration: 0.6, ease: 'power4.out' }, 0.05).from('.duo .theirs', { xPercent: 130, rotation: 14, duration: 0.6, ease: 'power4.out' }, 0.05)
       .fromTo('.duo .versus', { scale: 3, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.35, ease: 'power4.in' }, 0.35).from('.deal > *', { y: 26, autoAlpha: 0, duration: 0.45, stagger: 0.06, ease: 'power3.out' }, 0.45);
   }, { dependencies: [open], scope: box });
@@ -101,20 +81,18 @@ function Room({ who, onTitle }: { who: Me; onTitle: (t: string[]) => void }) {
         if (go) await api(`teams/door/${open.code}`, { tag }); else dare.set(open.code);
         box.current?.close(); me.refresh(); pick.set({ game: open.door.game, title: open.door.title ?? undefined, day: 0, how: 'team' }); return travel('/play');
       }
-      if ('invite' in open) await api(`friendlies/${open.code}`, { tag }); else if ('bot' in open) await api('cups/practice', { game: open.bot.game }); else await api(`cups/${'event' in open ? open.event.id : open.at.cup}/enter`, { tag });
+      if ('invite' in open) await api(`friendlies/${open.code}`, { tag }); else if ('bot' in open) await api('cups/practice', { game: open.bot.game }); else await api(`cups/${open.at.cup}/enter`, { tag });
       pick.set(null); me.refresh(); cups.refresh(); box.current?.close(); travel('/play');
     } catch (e) { setWrong(said(e)); cups.refresh(); } finally { setBusy(false); }
   };
   const door = open && 'door' in open ? open.door : null, joins = door?.kind === 'join', sameGame = !!door?.yours && door.yours.game === door.game && (door.yours.title ?? '').toLowerCase() === (door.title ?? '').toLowerCase();
   // can this link do its work right now, with one press
   const go = !!door && door.open && (joins ? !door.yours : !!door.yours?.captain && sameGame && door.yours.size === door.against), plays = gameName(playing ?? 0, open && ('invite' in open ? open.invite.title : door?.title));
-  const them = open && !('event' in open) && ('door' in open ? { ...open.door.captain, sub: `Captain of ${open.door.team}` } : 'invite' in open ? { ...open.invite.from, sub: 'Invited you' } : 'bot' in open ? { ...open.bot, sub: 'Practice ghost' } : { ...open.at, sub: `${open.at.won} won, ${open.at.lost} lost` });
+  const them = open && ('door' in open ? { ...open.door.captain, sub: `Captain of ${open.door.team}` } : 'invite' in open ? { ...open.invite.from, sub: 'Invited you' } : 'bot' in open ? { ...open.bot, sub: 'Practice ghost' } : { ...open.at, sub: `${open.at.won} won, ${open.at.lost} lost` });
   const cup = open && 'at' in open ? now?.cups.find(c => c.id === open.at.cup) : null;
 
   return (<>
-    {some && <Nights list={events} onOpen={e => setOpen({ event: e })} />}
-    <div ref={el} className={some ? 'room after' : 'room'}>
-      {some && <h2>Who is waiting</h2>}
+    <div ref={el} className="room">
       <div className="side">
         <div className="chips picks" role="group" aria-label="Show one game">
           {[{ name: 'All games', i: -1 }, ...shown].map(g => <label key={g.name}><input type="radio" name="only" checked={game === g.i} onChange={() => setGame(g.i)} /><span>{g.name}</span></label>)}
@@ -138,8 +116,7 @@ function Room({ who, onTitle }: { who: Me; onTitle: (t: string[]) => void }) {
         </ul>)}
       </div>
 
-      <dialog ref={box} className="facing" aria-label={open && 'event' in open ? open.event.event : door ? (joins ? 'Join this team' : 'Play this team') : open && 'invite' in open ? 'Join this match' : 'Join this cup'} onClose={() => { setOpen(null); setWrong(''); setTyped(null); }} onClick={e => e.target === box.current && shut()}>
-        {open && 'event' in open && <Night e={events.find(x => x.id === open.event.id) ?? open.event} who={who} busy={busy} wrong={wrong} onEnter={take} onShut={shut} tag={<form id="take" onSubmit={x => { x.preventDefault(); take(); }}><Tag game={gameName(open.event.game, open.event.title)} value={tag} onValue={setTyped} /></form>} />}
+      <dialog ref={box} className="facing" aria-label={door ? (joins ? 'Join this team' : 'Play this team') : open && 'invite' in open ? 'Join this match' : 'Join this cup'} onClose={() => { setOpen(null); setWrong(''); setTyped(null); }} onClick={e => e.target === box.current && shut()}>
         {open && them && <div className="sheet">
           <div className="duo"><Ghost className="mine" look={who.look} name={who.name} sub="You" lit mood="angry" /><b className="versus" aria-hidden="true">{joins ? '+' : 'VS'}</b><Ghost className="theirs" look={face(them.look)} name={them.name} sub={them.sub} lit mood="angry" /></div>
           <div className="deal">

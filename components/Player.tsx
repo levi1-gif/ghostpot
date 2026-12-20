@@ -55,7 +55,7 @@ export default function Player({ v }: { v: PlayerView }) {
       <div className="figure" aria-hidden="true"><Portrait look={look} big /></div>
 
       <section className="dossier" aria-label="Record">
-        {v.live ? <a className="cut big" href="/watch">Watch live</a> : v.in && <p className="place-in">In {v.in.event ?? `the ${GAMES[v.in.game].name} cup, ${dayIn(v.in.day)}`}. <a href={v.in.event && !mine ? `/join?event=${v.in.id}` : '/play'} onClick={() => { if (!v.in!.event) pick.set({ game: v.in!.game, day: v.in!.day }); }}>{mine ? 'See your cup' : 'Enter it too'}</a></p>}
+        {v.live ? <a className="cut big" href="/watch">Watch live</a> : v.in && <p className="place-in">In {v.in.event ?? `the ${GAMES[v.in.game].name} cup, ${dayIn(v.in.day)}`}. <a href={v.in.event && !mine ? `/events?event=${v.in.id}` : '/play'} onClick={() => { if (!v.in!.event) pick.set({ game: v.in!.game, day: v.in!.day }); }}>{mine ? 'See your cup' : 'Enter it too'}</a></p>}
         <dl className="tally"><i />{sums.map(([n, x]) => <div key={n}><dt>{n}</dt><dd>{x}</dd></div>)}</dl>
         <dl className="facts">{facts.map(([n, x]) => <div key={n}><dt>{n}</dt><dd>{x}</dd></div>)}</dl>
         <div className="acts"><button className="cut" type="button" onClick={share}>{copied ? 'Link copied' : 'Share profile'}</button>{mine ? <><a className="plain" href="/characters">Change ghost</a><a className="plain" href="/enter">{v.guest ? 'Keep this ghost' : 'Account'}</a></> : v.gifts.open && (who?.kind === 'account' ? <button className="plain" type="button" onClick={() => setGiving(true)}>Send a gift</button> : <a className="plain" href="/enter" onClick={() => next.set(pageFor(v.name))}>Send a gift</a>)}</div>

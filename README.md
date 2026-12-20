@@ -33,7 +33,7 @@ To put it online, follow [docs/going-online.md](docs/going-online.md).
 
 - **Accounts** with an email and a password, or a guest ghost that can be turned into an account later.
 - **Cups.** The server draws the bracket, runs up to five rounds and gives the winner the whole prize. A cup starts with two people or more. If only one came, it moves to its next evening.
-- **Events.** The owner makes a cup with its own name, game, time, size and prize, for single players or for teams of up to five. Too few people, and it is called off and everybody is told.
+- **Events.** The owner makes a cup with its own name, game, time, size and prize, for single players or for teams of up to five. Too few people, and it is called off and everybody is told. Anybody can see what is coming, and what the winner gets, on the home page and on `/events`, without signing in.
 - **Games.** The owner can hide one of the five games, or add another one for events, friend matches and teams.
 - **Who won.** Both players answer without seeing the other's answer. From the quarter-finals on, each also needs a score screen. If the answers differ, recordings go to the owner. Nobody can win by getting friends to vote.
 - **Free matches with a friend**, from an invite link.

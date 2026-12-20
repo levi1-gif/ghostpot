@@ -52,7 +52,7 @@ export default function Frame() {
       // on the landing page the name steps aside while words slide under it
       if (home) {
         const n = el.querySelector('.home')!.getBoundingClientRect();
-        el.classList.toggle('under', [0.2, 0.8].some(x => [0.4, 1.05].some(v => document.elementsFromPoint(n.left + n.width * x, n.top + n.height * v).some(e => !el.contains(e) && !e.closest('#loader, .menu') && e.closest('h2, h3, p, .name')))));
+        el.classList.toggle('under', [0.2, 0.8].some(x => [0.4, 1.05].some(v => document.elementsFromPoint(n.left + n.width * x, n.top + n.height * v).some(e => !el.contains(e) && !e.closest('#loader, .menu') && e.closest('h2, h3, p, .name, .slate, .prize-box .cut')))));
       }
       if (home || y < 40 || y < was - 6) el.classList.remove('off'); else if (y > was + 6) el.classList.add('off');
       was = y;

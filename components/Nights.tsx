@@ -11,8 +11,8 @@ import { Mask } from './Eyes';
 // The events: cups with a name, a time and a prize of their own. The next one fills the screen, the others stand below it.
 const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), face = (code: string) => fromCode(code) ?? ownLook(0);
 // a game that is not on our list borrows one of the paintings, always the same one for the same name
-const arena = (e: { game: number; title: string | null }) => ARENAS[e.game < GAMES.length ? e.game : [...(e.title ?? '')].reduce((n, c) => n + c.charCodeAt(0), 0) % ARENAS.length];
-const prizeOf = (e: { prize: number; gift: string | null }) => (e.gift ? (e.prize ? `${e.gift} and ${coins(e.prize)}` : e.gift) : coins(e.prize));
+export const arena = (e: { game: number; title: string | null }) => ARENAS[e.game < GAMES.length ? e.game : [...(e.title ?? '')].reduce((n, c) => n + c.charCodeAt(0), 0) % ARENAS.length];
+export const prizeOf = (e: { prize: number; gift: string | null }) => (e.gift ? (e.prize ? `${e.gift} and ${coins(e.prize)}` : e.gift) : coins(e.prize));
 export const whenOf = (e: EventView) => (e.status === 'playing' ? 'On now' : e.status === 'won' ? 'Over' : up(clock(e.startsAt)));
 const inIt = (e: EventView) => `${e.taken} of ${e.places} ${e.size > 1 ? 'teams' : 'players'}`;
 
@@ -34,11 +34,11 @@ export default function Nights({ list, onOpen }: { list: EventView[]; onOpen: (e
 }
 
 // What opens when somebody presses an event: all there is to know, and the button that puts them in it.
-export function Night({ e, who, busy, wrong, tag, onEnter, onShut }: { e: EventView; who: Me; busy: boolean; wrong: string; tag: React.ReactNode; onEnter: () => void; onShut: () => void }) {
+export function Night({ e, who, busy, wrong, tag, onEnter, onShut }: { e: EventView; who: Me | null; busy: boolean; wrong: string; tag: React.ReactNode; onEnter: () => void; onShut: () => void }) {
   const { added } = useShelf(), [t, setT] = useState<TeamsView['team'] | undefined>(undefined), team = e.size > 1, plays = gameName(e.game, e.title);
-  useEffect(() => { if (team) api<TeamsView>('teams').then(v => setT(v.team), () => setT(null)); }, [team]);
-  const open = e.status === 'open' && e.taken < e.places && !e.yours, guest = !!e.gift && who.kind === 'guest', same = !!t && t.game === e.game && (t.title ?? '').toLowerCase() === (e.title ?? '').toLowerCase();
-  const no = !open ? '' : guest ? 'This prize is a real one, so you need an account to enter.' : !team || t === undefined ? '' : !t ? `This one is for teams of ${e.size}. Make yours first, then come back here.` : !same ? `Your team plays ${gameName(t.game, t.title)}. This event is for ${plays} teams.` : !t.captain ? 'Your captain enters the whole team. Send them the link to this event.' : t.size !== e.size ? `You need exactly ${e.size} players in your team, and you have ${t.size}.` : '';
+  const inside = !!who; useEffect(() => { if (team && inside) api<TeamsView>('teams').then(v => setT(v.team), () => setT(null)); }, [team, inside]);
+  const open = e.status === 'open' && e.taken < e.places && !e.yours, guest = !!e.gift && who?.kind === 'guest', same = !!t && t.game === e.game && (t.title ?? '').toLowerCase() === (e.title ?? '').toLowerCase();
+  const no = !open || !who ? '' : guest ? 'This prize is a real one, so you need an account to enter.' : !team || t === undefined ? '' : !t ? `This one is for teams of ${e.size}. Make yours first, then come back here.` : !same ? `Your team plays ${gameName(t.game, t.title)}. This event is for ${plays} teams.` : !t.captain ? 'Your captain enters the whole team. Send them the link to this event.' : t.size !== e.size ? `You need exactly ${e.size} players in your team, and you have ${t.size}.` : '';
   const toTeam = () => { pick.set({ game: e.game, title: e.title ?? undefined, day: 0, how: 'team' }); onShut(); travel('/play'); };
   return (
     <div className="sheet">
@@ -50,11 +50,11 @@ export function Night({ e, who, busy, wrong, tag, onEnter, onShut }: { e: EventV
           : <p>{ruleOf(e.game, team, e.title, added)} {team ? `The captain enters, and ${e.size === 2 ? 'both' : `all ${e.size}`} of you play every match.` : ''} Losing once puts you out. It needs at least {e.least} {team ? 'teams' : 'players'}, or it is called off. We send no reminders, so be on the Play screen when it starts.</p>}
         {e.yours && e.status === 'open' && <p className="tell">{team ? 'Your team is in.' : 'You are in.'} Be on the Play screen {clock(e.startsAt)}.</p>}
         {no && <p className="tell">{no}</p>}
-        {open && !no && !team && tag}
+        {open && who && !no && !team && tag}
         {wrong && <p className="wrong" role="alert">{wrong}</p>}
         <div className="acts">
           {e.yours ? <a className="cut" href="/play">Go to the Play screen</a> : e.status === 'playing' ? <a className="cut" href="/watch">Watch</a>
-            : open && (guest ? <a className="cut" href="/enter" onClick={() => next.set(`/join?event=${e.id}`)}>Make an account</a> : no ? (!t || !same || t.captain) && <button className="cut" type="button" onClick={toTeam}>{t ? 'Go to your team' : 'Make a team'}</button> : <button className="cut" type={team ? 'button' : 'submit'} form={team ? undefined : 'take'} disabled={busy || (team && t === undefined)} onClick={team ? onEnter : undefined}>{team ? 'Enter your team' : 'Enter for free'}</button>)}
+            : open && (guest || !who ? <a className="cut" href="/enter" onClick={() => next.set(`/events?event=${e.id}`)}>{who ? 'Make an account' : 'Sign in to enter'}</a> : no ? (!t || !same || t.captain) && <button className="cut" type="button" onClick={toTeam}>{t ? 'Go to your team' : 'Make a team'}</button> : <button className="cut" type={team ? 'button' : 'submit'} form={team ? undefined : 'take'} disabled={busy || (team && t === undefined)} onClick={team ? onEnter : undefined}>{team ? 'Enter your team' : 'Enter for free'}</button>)}
           <button className="plain" type="button" onClick={onShut}>Close</button></div>
       </div>
     </div>

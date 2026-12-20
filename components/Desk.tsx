@@ -43,7 +43,7 @@ function Form({ v, e, busy, act, onDone }: { v: OwnerView; e: Ev | null; busy: b
 
 export function Events({ v, busy, act }: { v: OwnerView; busy: boolean; act: Act }) {
   const [open, setOpen] = useState<string | null>(null), [sure, setSure] = useState(''), [copied, setCopied] = useState(''), live = v.events.filter(e => e.status === 'open' || e.status === 'playing'), old = v.events.filter(e => !live.includes(e));
-  const copy = (id: string) => navigator.clipboard?.writeText(`${location.origin}/join?event=${id}`).then(() => { setCopied(id); setTimeout(() => setCopied(''), 2500); }, () => {});
+  const copy = (id: string) => navigator.clipboard?.writeText(`${location.origin}/events?event=${id}`).then(() => { setCopied(id); setTimeout(() => setCopied(''), 2500); }, () => {});
   const row = (e: Ev) => <li key={e.id}>
     <div className="what"><h3>{e.event}</h3><p>{gameName(e.game, e.title)}, {sides(e.size)}. {clock(e.startsAt).replace(/^./, c => c.toUpperCase())}.</p><p>{e.gift ? `${e.gift}${e.prize ? ` and ${coins(e.prize)}` : ''}` : coins(e.prize)}{e.size > 1 ? ' for each player in the winning team' : ' for the winner'}.</p></div>
     <p className="how-many"><b>{e.taken} of {e.places}</b>{e.status === 'won' && e.winner ? `${e.winner.name} won` : `${who(e.places, e.size)}, ${STATE[e.status].toLowerCase()}`}</p>
@@ -53,7 +53,7 @@ export function Events({ v, busy, act }: { v: OwnerView; busy: boolean; act: Act
     {open === e.id && e.status === 'open' && <Form v={v} e={e} busy={busy} act={act} onDone={() => setOpen(null)} />}</li>;
   return (
     <section className="sheet"><h2>Events</h2>
-      <p>An event is a cup of your own, with a name, a time and a prize. It is free to enter and shows on the Cups page. It starts at its time. If too few come it is called off by itself, and they see that on their Play screen.</p>
+      <p>An event is a cup of your own, with a name, a time and a prize. It is free to enter and shows on the Events page and the home page. It starts at its time. If too few come it is called off by itself, and they see that on their Play screen.</p>
       {live.length > 0 && <ul className="events">{live.map(row)}</ul>}
       {open === 'new' ? <Form v={v} e={null} busy={busy} act={act} onDone={() => setOpen(null)} /> : <div className="acts"><button className="cut" type="button" onClick={() => setOpen('new')}>Make an event</button></div>}
       {old.length > 0 && <details><summary>{old.length} that {old.length === 1 ? 'is' : 'are'} over</summary><ul className="events">{old.map(row)}</ul></details>}
