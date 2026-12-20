@@ -159,9 +159,10 @@ async function begin(q: Q, a: Team, b: Team) {
   await note(q, 'teams', null, m.id, `${a.id} ${b.id}`);
 }
 
-// The whole team takes one place in an event. From then on it is these people, whoever joins or leaves the team later
-export async function enterTeam(q: Q, id: string, me: string) {
-  const mates = (await q<{ player_id: string }>('select player_id from members where team_id = (select team_id from members where player_id = $1)', [me])).map(p => p.player_id), c = await canTake(q, id, [me, ...mates]), t = await captained(q, me);
+// The whole team takes one place in an event. From then on it is these people, whoever joins or leaves the team later.
+// If the place has a price, it is one price for the team and the captain pays it: nobody else's coins move because of what a captain presses
+export async function enterTeam(q: Q, id: string, me: string, saw?: unknown) {
+  const mates = (await q<{ player_id: string }>('select player_id from members where team_id = (select team_id from members where player_id = $1)', [me])).map(p => p.player_id), c = await canTake(q, id, [me, ...mates], saw), t = await captained(q, me);
   if (!sameGame(t, c as unknown as Team)) throw new Stop(400, 'game', `This event is ${gameName(c.game, c.title)}, and your team plays ${gameName(t.game, t.title)}.`);
   if (t.size !== c.size) throw new Stop(400, 'size', `This event is ${c.size}v${c.size}. Your team has ${t.size === 1 ? '1 player' : `${t.size} players`}.`);
   await ready(q, t); await sit(q, c, me, t.id);

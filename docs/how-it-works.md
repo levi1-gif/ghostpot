@@ -8,13 +8,13 @@ Amounts are whole units, a thousand to a coin. Every movement is a transfer with
 
 Each transfer has a key, such as "the prize of this cup", so the same thing can never be paid twice, even with two tabs open.
 
-A cup is free to enter. Its prize is written down when the cup is made, so it is the same with two players or twenty, and the site puts it up and keeps none of it. Coins are only ever won, and nothing turns them into money. It used to work differently: players put coins in and the winner took most of them. When that changed, every coin still sitting in a cup went back to whoever put it there.
+An evening cup is free to enter. A prize is written down when the cup is made, so it is the same with two players or twenty, and the site puts it up and keeps none of it. Coins are only ever won, and nobody can withdraw them or turn them into money. It used to work differently: players put coins in and the winner took most of them. When that changed, every coin still sitting in a cup went back to whoever put it there.
 
 ## Cups
 
 A real cup only has people in it. It starts when it is full, or at its time if at least two people are in. Somebody drawn against an empty place goes straight through, and that does not count on the leaderboard. Somebody who turns up alone is told so, and the cup moves to its next evening.
 
-An event is a cup the owner makes, with a name, a time and a prize of its own. It holds 4, 8, 16 or 32 players or teams, and it only starts at its time. If fewer come than it needs, it is called off. In a team event the captain takes one place for everybody, and the people in the team at that moment are written down, so nobody can be swapped in later. Once somebody is in, the game and the team size cannot change and the prize can only go up.
+An event is a cup the owner makes, with a name, a time and a prize of its own. It can have a price to enter (`cups.fee`), paid in coins people have won. In a team event the captain pays it once, for everybody. It moves from the player to the account `entries` when the place is taken, so it is used up and never becomes part of the prize. Leaving before the start, or the event being called off, puts exactly that move back. The page sends along the price it showed, so nobody pays one they did not see. It holds 4, 8, 16 or 32 players or teams, and it only starts at its time. If fewer come than it needs, it is called off. In a team event the captain takes one place for everybody, and the people in the team at that moment are written down, so nobody can be swapped in later. Once somebody is in, the game and the team size cannot change and the prize can only go up.
 
 An event can also have a prize that is not coins. That is switched off until the owner turns it on, because the site pays nobody: the owner hands the prize over and marks it. Only accounts can enter those, never the owner, and no match in them is ever settled by chance.
 

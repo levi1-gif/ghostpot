@@ -38,7 +38,7 @@ function Room() {
   const act = async (work: () => Promise<unknown>) => { setBusy(true); setWrong(''); try { await work(); await load(); return true; } catch (e) { setWrong(said(e)); return false; } finally { setBusy(false); } };
   const email = (id: string) => act(async () => { const r = await api<{ email: string }>(`owner/people/${id}`, {}); setReal(o => ({ ...o, [id]: r.email })); });
   if (!v) return <div className="sheet door"><p>{wrong || 'Opening.'}</p></div>;
-  const m = v.money, sums: [string, number][] = [['Given out', m.made], ['Players hold', m.players], ...(m.cups ? [['Waiting in cups', m.cups] as [string, number]] : []), ...(m.fees ? [['Kept before cups were free', m.fees] as [string, number]] : []), ...(m.gifts ? [['Gift coins', m.gifts] as [string, number]] : []), ...(m.bank ? [['Cashed out before', m.bank] as [string, number]] : [])];
+  const m = v.money, sums: [string, number][] = [['Given out', m.made], ['Players hold', m.players], ...(m.cups ? [['Waiting in cups', m.cups] as [string, number]] : []), ...(m.entries ? [['Paid to enter events', m.entries] as [string, number]] : []), ...(m.fees ? [['Kept before cups were free', m.fees] as [string, number]] : []), ...(m.gifts ? [['Gift coins', m.gifts] as [string, number]] : []), ...(m.bank ? [['Cashed out before', m.bank] as [string, number]] : [])];
   return (
     <div className="desk">
       {wrong && <p className="wrong said" role="alert">{wrong}</p>}

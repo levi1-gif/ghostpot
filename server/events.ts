@@ -25,10 +25,12 @@ async function read(q: Q, f: Record<string, unknown>) {
   const size = number(f.size, 1, TEAM, 'size', `A team has 1 to ${TEAM} players.`), places = number(f.places, 2, 32, 'places', 'Pick how many can enter.');
   if (!FIELDS.includes(places)) throw new Stop(400, 'places', `An event has ${FIELDS.join(', ')} places.`);
   const least = number(f.least, 2, places, 'least', `At least 2 must come, and not more than the ${places} places.`), prize = number(f.prize, 0, 1000000, 'prize', 'The prize is a whole number of coins, up to 1,000,000.');
+  // left out, the price stays what it was
+  const fee = f.fee === undefined ? null : number(f.fee, 0, 10000000, 'fee', 'The price to enter is a whole number of coins, up to 10,000,000. 0 is free.');
   const at = new Date(String(f.at)); if (Number.isNaN(at.getTime())) throw new Stop(400, 'at', 'Pick a day and a time.');
   const kind = ['cash', 'merch', 'gadget'].includes(String(f.kind)) ? String(f.kind) : null, gift = kind ? words(f.gift, 2, 80, 'gift', 'Say what the winner gets, in 2 to 80 letters.') : null;
   if (!prize && !gift) throw new Stop(400, 'prize', 'An event needs a prize.');
-  return { name, about: about || null, game, title, size, places, least, prize, at, kind, gift, real: s.real };
+  return { name, about: about || null, game, title, size, places, least, prize, fee, at, kind, gift, real: s.real };
 }
 const goodTime = (at: Date) => {
   const left = at.getTime() - now().getTime();
@@ -40,26 +42,27 @@ export async function makeEvent(q: Q, me: Who, f: Record<string, unknown>) {
   const e = await read(q, f); goodTime(e.at); await onShelf(q, e.game);
   if (e.gift && !e.real) throw new Stop(409, 'real', 'Real prizes are switched off. Turn them on in your room first.');
   if ((await q<{ n: number }>("select count(*)::int as n from cups where event is not null and status in ('open', 'playing')"))[0].n >= MOST) throw new Stop(409, 'many', `You can have ${MOST} events at once.`);
-  const [c] = await q<{ id: string }>(`insert into cups (game, title, day, starts_at, status, created_at, prize, event, places, size, least, about, gift_kind, gift, made_by) values ($1, $2, 9, $3, 'open', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id`,
-    [e.game, e.title, e.at, now(), e.prize, e.name, e.places, e.size, e.least, e.about, e.kind, e.gift, me.id]);
+  const [c] = await q<{ id: string }>(`insert into cups (game, title, day, starts_at, status, created_at, prize, event, places, size, least, about, gift_kind, gift, made_by, fee) values ($1, $2, 9, $3, 'open', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
+    [e.game, e.title, e.at, now(), e.prize, e.name, e.places, e.size, e.least, e.about, e.kind, e.gift, me.id, e.fee ?? 0]);
   return { id: c.id };
 }
 
-// Once somebody is in, what they came for stays: the game, the team size and a prize that can only go up.
+// Once somebody is in, what they came for stays: the game, the team size, the price to enter and a prize that can only go up.
 export async function changeEvent(q: Q, id: string, f: Record<string, unknown>) {
   const c = await lock(q, id); if (!c?.event) throw gone();
   if (c.status !== 'open') throw new Stop(409, 'started', 'This event has started, so it cannot be changed.');
-  const e = await read(q, f), taken = (await q<{ n: number }>('select count(*)::int as n from seats where cup_id = $1', [id]))[0].n;
+  const e = await read(q, f), fee = e.fee ?? c.fee, taken = (await q<{ n: number }>('select count(*)::int as n from seats where cup_id = $1', [id]))[0].n;
   if (e.at.getTime() !== c.starts_at.getTime()) goodTime(e.at);
   if (e.gift && !e.real && e.gift !== c.gift) throw new Stop(409, 'real', 'Real prizes are switched off. Turn them on in your room first.');
   if (taken) {
     if (e.game !== c.game || e.title !== c.title) throw new Stop(409, 'taken', 'Somebody has entered, so the game stays the same.');
     if (e.size !== c.size) throw new Stop(409, 'taken', 'Somebody has entered, so the team size stays the same.');
+    if (fee !== c.fee) throw new Stop(409, 'taken', 'Somebody has entered, so the price to enter stays the same.');
     if (e.prize < c.prize || (c.gift && e.gift !== c.gift)) throw new Stop(409, 'taken', 'Somebody has entered, so the prize can only go up.');
     if (e.gift && !c.gift) throw new Stop(409, 'taken', 'Somebody has entered already. Make a new event for a real prize.');
     if (e.places < taken) throw new Stop(409, 'taken', `${taken} have entered already.`);
   }
-  await q('update cups set event = $2, about = $3, game = $4, title = $5, size = $6, places = $7, least = $8, prize = $9, starts_at = $10, gift_kind = $11, gift = $12 where id = $1', [id, e.name, e.about, e.game, e.title, e.size, e.places, e.least, e.prize, e.at, e.kind, e.gift]);
+  await q('update cups set event = $2, about = $3, game = $4, title = $5, size = $6, places = $7, least = $8, prize = $9, starts_at = $10, gift_kind = $11, gift = $12, fee = $13 where id = $1', [id, e.name, e.about, e.game, e.title, e.size, e.places, e.least, e.prize, e.at, e.kind, e.gift, fee]);
 }
 const gone = () => new Stop(404, 'gone', 'We cannot find that event.');
 export async function callOff(q: Q, id: string) {
@@ -73,10 +76,10 @@ export async function given(q: Q, id: string, done: boolean) {
   if (!c) throw gone();
 }
 
-// One door into every cup. In a team event the captain brings the whole team
-export async function enterCup(q: Q, id: string, me: Who, tag: unknown) {
+// One door into every cup. In a team event the captain brings the whole team. saw: the price they were shown
+export async function enterCup(q: Q, id: string, me: Who, tag: unknown, saw?: unknown) {
   const [c] = await q<{ size: number }>('select size from cups where id = $1', [id]);
-  if (c && c.size > 1) await enterTeam(q, id, me.id); else await enter(q, id, me.id, tag);
+  if (c && c.size > 1) await enterTeam(q, id, me.id, saw); else await enter(q, id, me.id, tag, saw);
 }
 // A banned account gives up its place in anything that has not started. In a team event the team has to enter again without them
 export async function dropFromCups(q: Q, who: string) {

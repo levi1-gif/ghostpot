@@ -386,4 +386,7 @@ insert into tickets (code, cup_id, player_id, at)
   select translate(upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)), '0125', 'XYWT'), x.cup_id, x.player_id, x.at
   from (select s.cup_id, s.player_id, s.at from seats s union select k.cup_id, k.player_id, s.at from squads k join seats s on s.cup_id = k.cup_id and s.player_id = k.captain) x
   join cups c on c.id = x.cup_id join players p on p.id = x.player_id where not c.practice and c.status in ('open', 'playing') and p.kind <> 'practice';
+`, `
+-- What one place in an event costs, in coins people have won. 0 is free, and the evening cups always are.
+alter table cups add column fee int not null default 0 check (fee >= 0);
 `];

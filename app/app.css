@@ -1049,7 +1049,7 @@ h2[tabindex]:focus { outline: 0; }
 .facts-of > span { display: grid; align-content: start; gap: 4px; }
 .facts-of small { font-size: 14px; font-weight: 650; }
 .facts-of b { font-size: clamp(16.5px, 1.5vw, 22px); font-weight: 900; font-stretch: 70%; line-height: 1.05; overflow-wrap: anywhere; }
-.bout-of:not(.lead) .facts-of > span:first-child { flex: 1 0 100%; }
+.bout-of:not(.lead) .facts-of:has(> :nth-child(2)) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px 14px; }
 .lead .facts-of > span { padding-right: 20px; }
 .lead .facts-of > span + span { padding-left: 24px; border-left: 1px solid #ffffff40; }
 .lead .facts-of b { font-size: clamp(21px, 2.3vw, 36px); font-stretch: 62%; }
@@ -1229,6 +1229,9 @@ a.tie-side:focus-visible { outline-offset: -4px; }
 .make fieldset:disabled { opacity: .55; }
 .make fieldset:disabled span, .make input:disabled + span { cursor: not-allowed; }
 .make .chips input:disabled + span { opacity: .5; }
+.make .price { display: grid; gap: 12px; }
+.make .price p { max-width: 60ch; font-size: 15px; line-height: 1.4; }
+.make .price .field { max-width: 320px; }
 .make .low { align-self: end; }
 .make .low p { flex: 1 1 12em; font-size: 15px; line-height: 1.35; }
 .field textarea { grid-column: span 2; width: 100%; padding: 12px 14px; border: 2px solid var(--ink); border-radius: 0; font: 600 17px/1.35 var(--font), sans-serif; background: #fff; color: var(--ink); resize: vertical; }
@@ -1270,7 +1273,7 @@ a.tie-side:focus-visible { outline-offset: -4px; }
   .lead .facts-of > span, .lead .facts-of > span + span { padding: 0; border-left: 0; }
   .last { flex-direction: column-reverse; align-items: start; gap: 18px; }
   .facts-of b, .lead .facts-of b { font-size: 20px; }
-  .lead .facts-of > span:first-child { flex: 1 0 100%; }
+  .lead .facts-of:has(> :nth-child(2)) { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
   .poster { margin: -18px -16px 18px; padding: 20px 16px 18px; min-height: 200px; flex-direction: column; align-items: start; justify-content: end; gap: 12px; }
   .terms-of { grid-template-columns: 1fr 1fr; }
   .make { grid-template-columns: 1fr; }
@@ -1414,6 +1417,7 @@ a.tie-side:focus-visible { outline-offset: -4px; }
   .dossier .acts { gap: 8px 14px; font-size: 15px; }
   .dossier .acts .cut { padding-inline: 18px; font-size: 15px; }
   .bout-of:not(.lead) button { padding: 28px 15px 22px; }
+  .bout-of:not(.lead) .facts-of:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .bout-of:not(.lead) .name-of { font-size: 24px; }
 }
 @media (max-aspect-ratio: 1 / 1) and (min-width: 600px) and (min-height: 501px) {

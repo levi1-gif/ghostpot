@@ -42,7 +42,7 @@ export default function Events() {
   const enter = async () => {
     if (!one || busy) return;
     setBusy(true); setWrong('');
-    try { await api(`cups/${one.id}/enter`, { tag }); pick.set(null); me.refresh(); cups.refresh(); box.current?.close(); travel('/play'); }
+    try { await api(`cups/${one.id}/enter`, { tag, fee: one.fee }); pick.set(null); me.refresh(); cups.refresh(); box.current?.close(); travel('/play'); }
     catch (e) { setWrong(said(e)); cups.refresh(); } finally { setBusy(false); }
   };
   const row = (c: CupView) => <li key={c.id}><a href="/play" onClick={() => pick.set({ game: c.game, day: c.day })}><b>{GAMES[c.game].name}</b><span>{c.taken} of {PLACES} in</span><strong>{coins(c.prize)}</strong></a></li>;
@@ -56,7 +56,7 @@ export default function Events() {
       {here && <section className={events.length ? 'cup-days' : 'cup-days no-events'} aria-label="Evening cups">
         <header>{events.length > 0 && <h2>Evening cups</h2>}<p>{events.length ? '' : 'No special event is set right now, but these cups are open to everybody. '}Up to {PLACES} players, 1v1, and free to enter. The winner takes the prize next to the game.</p></header>
         <div className="days-of">{evenings.map(e => <div key={e.d} className="day-of"><h3>{e.d}<small>{up(hour(e.cups[0].startsAt).replace(/^.* at /, ''))}</small></h3><ul>{e.cups.map(row)}</ul></div>)}</div>
-        <p className="after-all">Coins are what you win here. They are not money.</p>
+        <p className="after-all">Coins are what you win here. You can use them to enter some events. Nobody can buy them, and nobody can withdraw them.</p>
       </section>}
       {now === null && <p className="tell lost-it" role="alert">We cannot reach the list right now. Try again in a moment.</p>}
       <dialog ref={box} className="facing" aria-label={one?.event ?? 'Event'} onClose={clear} onClick={e => e.target === box.current && shut()}>

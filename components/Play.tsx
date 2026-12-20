@@ -223,7 +223,7 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
                 {opened && <button className="plain" type="button" onClick={() => setOpened(null)}>Back to the cups</button>}
                 <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { await api(`matches/${m.id}/quit`, {}); setOpened(null); })}>Cancel the match</button></>
               : <>{ticket && <button className="cut" type="button" onClick={() => setPass('old')}>Show my ticket</button>}{cup && !cup.practice && <a className={ticket ? 'cut dark' : 'cut'} href={`/cup/${cup.id}`}>See who is in</a>}
-                {cup && !cup.captain ? <p>Your captain can take the team out.</p> : <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { await api(`cups/${cup!.id}/leave`, {}); cups.refresh(); })}>{!cup?.event ? 'Leave the cup' : cup.size > 1 ? 'Take the team out' : 'Leave the event'}</button>}</>}
+                {cup && !cup.captain ? <p>Your captain can take the team out.</p> : <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { await api(`cups/${cup!.id}/leave`, {}); cups.refresh(); })}>{!cup?.event ? 'Leave the cup' : cup.size > 1 ? 'Take the team out' : 'Leave the event'}</button>}{cup?.captain && cup.fee > 0 && <p>If you leave before it starts, your {coins(cup.fee)} come back.</p>}</>}
           </div>}
           {m && !m.friend && filling === null && cup && !cup.practice && <div className="acts"><a className="cut" href={`/cup/${cup.id}`}>See who plays who</a></div>}
           {wrong && <p className="wrong" role="alert">{wrong}</p>}
@@ -282,7 +282,7 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
 
         {now.later.length > 0 && step !== 'done' && filling === null && <ul className="diary">{now.later.map(l => <li key={l.id}><button type="button" onClick={() => { setFinished(''); setOpened(l.id); }}><b>{gameName(l.game, l.title)}</b> {l.them ? `against ${l.them.name}` : 'with a friend'}{l.playAt ? `, ${clock(l.playAt)}` : ''}{l.asked && !l.asked.mine ? <em>New time</em> : null}</button></li>)}</ul>}
         </>}
-        <p className="fine">{now && <button type="button" onClick={() => setPurse(true)}>You have {coins(now.balance)}</button>}{now && '.'} Coins are what you win. They are not money.</p>
+        <p className="fine">{now && <button type="button" onClick={() => setPurse(true)}>You have {coins(now.balance)}</button>}{now && '.'} Coins can&rsquo;t be bought or withdrawn.</p>
       </div>
       {pass && ticket && <Pass t={ticket} fresh={pass === 'new'} onShut={() => setPass('')} />}
       {purse && <Purse onShut={() => { setPurse(false); refresh(); }} />}

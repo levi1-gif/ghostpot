@@ -48,7 +48,7 @@ export default function Foot() {
         </div>
         <Wordmark />
       </div>
-      <div className="small"><ul>{PAGES.slice(1).map(p => <li key={p.href}><a href={p.href}>{p.name}</a></li>)}<li><a href="/terms">Terms</a></li></ul><p>18 and over only. GhostCup is free to play. Coins can't be bought or turned into money. Not connected to the games named here.</p></div>
+      <div className="small"><ul>{PAGES.slice(1).map(p => <li key={p.href}><a href={p.href}>{p.name}</a></li>)}<li><a href="/terms">Terms</a></li></ul><p>18 and over only. GhostCup is free to play. Coins you win can't be bought, withdrawn or turned into money. Not connected to the games named here.</p></div>
       </div>
     </footer>
   );

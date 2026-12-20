@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { gsap, useGSAP, lag, room, MOVE } from '../lib/motion';
 import { wide } from '../lib/art';
-import { GAMES, gameName, sides } from '../lib/data';
+import { GAMES, coins, gameName, sides } from '../lib/data';
 import { pick, startsAt, useCups, useShelf } from '../lib/me';
 import type { CupView, EventView } from '../lib/views';
 import { arena, prizeOf, whenOf } from './Nights';
@@ -17,7 +17,7 @@ type Row = { c: CupView; name: string; what: string; when: string; href: string 
 export default function Upcoming() {
   const el = useRef<HTMLElement>(null), now = useCups(), { hidden } = useShelf(), [at, setAt] = useState(0);
   const events = (now?.events ?? []).filter((e): e is EventView => e.status === 'open' || e.status === 'playing'), cups = (now?.cups ?? []).filter(c => !hidden.includes(c.game)).sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.game - b.game);
-  const rows: Row[] = [...events.map(e => ({ c: e, name: e.event, what: `${gameName(e.game, e.title)}, ${sides(e.size)}`, when: whenOf(e), href: `/events?event=${e.id}` })), ...cups.map(c => ({ c, name: `${GAMES[c.game].name} cup`, what: `Up to ${c.places} players, 1v1`, when: up(startsAt(c)), href: '/play' }))].slice(0, ROOM);
+  const rows: Row[] = [...events.map(e => ({ c: e, name: e.event, what: `${gameName(e.game, e.title)}, ${sides(e.size)}${e.fee ? `, ${coins(e.fee)} to enter` : ''}`, when: whenOf(e), href: `/events?event=${e.id}` })), ...cups.map(c => ({ c, name: `${GAMES[c.game].name} cup`, what: `Up to ${c.places} players, 1v1`, when: up(startsAt(c)), href: '/play' }))].slice(0, ROOM);
   const on = rows[Math.min(at, rows.length - 1)], go = (r: Row) => () => { if (!r.c.event) pick.set({ game: r.c.game, day: r.c.day }); };
 
   useGSAP(() => {
@@ -36,7 +36,7 @@ export default function Upcoming() {
   return (
     <section ref={el} id="next" className="upcoming"><div className="slab" data-deep>
       <Lines v={[53, 94]} />
-      <header><h2><span><i>Up next,</i></span> <span><i>and what</i></span> <span><i>you win</i></span></h2><p>Every one is free to enter, and the prize is set before anybody plays. Look around as long as you like. You only sign in to play.</p></header>
+      <header><h2><span><i>Up next,</i></span> <span><i>and what</i></span> <span><i>you win</i></span></h2><p>{rows.some(r => r.c.fee) ? 'The evening cups are free. Some events take coins you have won here.' : 'Every one is free to enter.'} The prize is set before anybody plays. Look around as long as you like. You only sign in to play.</p></header>
       <div className="next-up">
         <ol className="slate" aria-busy={!now}>{rows.map((r, i) => <li key={r.c.id} className={i === Math.min(at, rows.length - 1) ? 'on' : ''}><a href={r.href} onClick={go(r)} onPointerEnter={e => { if (e.pointerType === 'mouse') setAt(i); }} onFocus={() => setAt(i)}>
           <b>{r.name}</b><span className="plays">{r.what}</span><span className="starts">{r.when}</span><strong>{r.c.size > 1 ? `${prizeOf(r.c)} each` : prizeOf(r.c)}</strong></a></li>)}

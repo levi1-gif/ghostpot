@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
-import { FIGHTERS, ROUNDS, SCENE_OF, gameName, sides } from '../lib/data';
+import { FIGHTERS, ROUNDS, SCENE_OF, coins, gameName, sides } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, clock, cups, hour, pick, startsAt } from '../lib/me';
 import { pageFor } from '../lib/names';
@@ -77,7 +77,7 @@ export default function Draw({ first }: { first: DrawView }) {
       {c.status === 'open' ? <section className="entry" aria-label="Who is in">
         <p>{c.taken ? `The draw is made when the cup starts. It is random, so nobody picks who they get. Come back then and you see every match here.` : 'Nobody is in yet. The draw is made when the cup starts, and then you see every match here.'}</p>
         <ul className="entrants">{v.in.map((s, i) => <li key={i}>{s.page ? <a href={pageFor(s.name)}><Ghost look={face(s)} name={s.name} sub={s.you ? 'You' : undefined} lit={s.you} /></a> : <Ghost look={face(s)} name={s.name} sub={s.you ? 'Your team' : undefined} lit={s.you} />}</li>)}{Array.from({ length: Math.max(0, seats) }, (_, i) => <li key={`open ${i}`} aria-hidden="true"><Ghost name="Open" /></li>)}</ul>
-        <div className="acts">{v.yours ? <a className="cut" href="/play">Go to the Play screen</a> : left > 0 && <a className="cut" href={enter} onClick={() => { if (!c.event) pick.set({ game: c.game, day: c.day }); }}>Enter for free</a>}<p>{left > 0 ? `${left} ${left === 1 ? 'place is' : 'places are'} still open.` : 'Every place is taken.'}</p></div>
+        <div className="acts">{v.yours ? <a className="cut" href="/play">Go to the Play screen</a> : left > 0 && <a className="cut" href={enter} onClick={() => { if (!c.event) pick.set({ game: c.game, day: c.day }); }}>{c.fee ? `Enter for ${coins(c.fee)}` : 'Enter for free'}</a>}<p>{left > 0 ? `${left} ${left === 1 ? 'place is' : 'places are'} still open.` : 'Every place is taken.'}</p></div>
       </section>
       : shows.length > 0 ? <section className="entry" aria-label="The matches">
         {rounds.length > 1 && <div className="chips rounds" role="group" aria-label="Round">{rounds.map(r => <label key={r}><input type="radio" name="round" checked={on === r} onChange={() => setRound(r)} /><span>{ROUNDS[r]}</span></label>)}</div>}

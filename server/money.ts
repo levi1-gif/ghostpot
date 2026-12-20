@@ -14,6 +14,12 @@ export async function move(q: Q, key: string, what: string, cupId: string | null
   return true;
 }
 
+// Puts back exactly what one move took, once. Does nothing when there was no such move
+export async function undo(q: Q, key: string, back: string, what: string) {
+  const [t] = await q<{ id: string; cup_id: string | null }>('select id, cup_id from transfers where key = $1', [key]); if (!t) return false;
+  return move(q, back, what, t.cup_id, (await q<{ account: string; amount: number }>('select account, amount from lines where transfer_id = $1', [t.id])).map((l): [string, number] => [l.account, -l.amount / UNIT]));
+}
+
 export const balance = async (q: Q, account: string) => (await q<{ n: number }>('select coalesce(sum(amount), 0)::bigint as n from lines where account = $1', [account]))[0].n / UNIT;
 
 export const history = (q: Q, account: string) => q<{ what: string; coins: number; game: number | null; title: string | null; event: string | null; at: Date }>(

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
-import { dayIn, gameName, sides } from '../lib/data';
+import { dayIn, entryOf, gameName, sides } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { clock, startsAt } from '../lib/me';
 import type { CupView, TicketView } from '../lib/views';
@@ -27,7 +27,7 @@ function bars(code: string) {
 // A place in a cup, on paper: what you play on the big half, and who you are with your code on the stub.
 export default function Ticket({ t, hide = false }: { t: TicketView; hide?: boolean }) {
   const { cup: c } = t, look = fromCode(t.look) ?? ownLook(0), b = bars(t.code);
-  const facts: [string, string][] = [['Game', `${gameName(c.game, c.title)}, ${sides(c.size)}`], ['Starts', c.event ? clock(c.startsAt) : c.status === 'open' ? startsAt(c) : dayIn(c.day)], [c.size > 1 ? 'Each winner gets' : 'Winner gets', prizeOf(c)], ['Entry', 'Free']];
+  const facts: [string, string][] = [['Game', `${gameName(c.game, c.title)}, ${sides(c.size)}`], ['Starts', c.event ? clock(c.startsAt) : c.status === 'open' ? startsAt(c) : dayIn(c.day)], [c.size > 1 ? 'Each winner gets' : 'Winner gets', prizeOf(c)], [c.fee && c.size > 1 ? 'Entry per team' : 'Entry', entryOf(c.fee)]];
   return (
     <article className={t.state === 'off' || t.state === 'out' ? 'tix used' : 'tix'} aria-label={`Ticket for ${cupName(c)}`} style={{ ['--eye' as string]: EYES[look.eye].c }}>
       <div className="tix-art"><Painting e={c} sizes="(max-width: 599px) 160vw, 900px" />

@@ -7,7 +7,7 @@ import { cupOf, enter, leave, openCups, practise, refresh, type Match } from '..
 import { db, shut, type Db } from '../server/db.ts';
 import { addGame, callOff, changeEvent, dropFromCups, enterCup, given, hideGame, makeEvent, setPrizes } from '../server/events.ts';
 import { challenge, claim, prove, rule } from '../server/matches.ts';
-import { balance, player as purse } from '../server/money.ts';
+import { balance, move, player as purse } from '../server/money.ts';
 import { guest, signIn, signUp, whoIs, type Who } from '../server/players.ts';
 import { shelf } from '../server/shelf.ts';
 import { goIn, leaveTeam, makeTeam, removeFromTeam, teamsNow } from '../server/teams.ts';
@@ -47,9 +47,14 @@ async function team(n: number, game = 0, kind = ghost, title?: string) {
 before(async () => { process.env.PGLITE_DIR = 'memory'; d = await db(); boss = await account(); await d.q('update players set owner = true where id = $1', [boss.id]); });
 after(shut);
 
+// coins from nowhere, so somebody can pay for a place
+const rich = (w: Who, n: number) => d.tx(q => move(q, `test:${++made}`, 'prize', null, [['mint', -n], [purse(w.id), n]]));
+const pay = (id: string, w: Who, saw: unknown) => d.tx(q => enterCup(q, id, w, 'Tag, PS5', saw));
+const used = () => balance(d.q, 'entries');
+
 test('every field of an event is checked', async () => {
   for (const [f, code] of [[{ name: 'x' }, 'name'], [{ name: '<b>Cup</b>' }, 'name'], [{ name: ['a cup', 'b'] }, 'name'], [{ game: 9 }, 'game'], [{ game: -1 }, 'game'], [{ game: OTHER, title: 'Chess' }, 'game'], [{ size: 6 }, 'size'], [{ size: 0 }, 'size'], [{ places: 20 }, 'places'], [{ places: 5 }, 'places'], [{ least: 1 }, 'least'], [{ least: 9 }, 'least'],
-    [{ prize: -5 }, 'prize'], [{ prize: 1.5 }, 'prize'], [{ prize: 2e6 }, 'prize'], [{ prize: 0 }, 'prize'], [{ prize: '' }, 'prize'], [{ at: 'soon' }, 'at'], [{ at: now().toISOString() }, 'at'], [{ at: new Date(now().getTime() + 200 * DAY).toISOString() }, 'at'], [{ about: 'x'.repeat(401) }, 'about'], [{ kind: 'cash', gift: '₦20,000' }, 'real']] as const) await assert.rejects(make(f), no(code), JSON.stringify(f));
+    [{ prize: -5 }, 'prize'], [{ prize: 1.5 }, 'prize'], [{ prize: 2e6 }, 'prize'], [{ prize: 0 }, 'prize'], [{ prize: '' }, 'prize'], [{ fee: -1 }, 'fee'], [{ fee: 1.5 }, 'fee'], [{ fee: '' }, 'fee'], [{ fee: null }, 'fee'], [{ fee: 2e7 }, 'fee'], [{ at: 'soon' }, 'at'], [{ at: now().toISOString() }, 'at'], [{ at: new Date(now().getTime() + 200 * DAY).toISOString() }, 'at'], [{ about: 'x'.repeat(401) }, 'about'], [{ kind: 'cash', gift: '₦20,000' }, 'real']] as const) await assert.rejects(make(f), no(code), JSON.stringify(f));
   assert.equal((await cupsNow(d, null)).events.length, 0);
 });
 
@@ -188,4 +193,56 @@ test('anybody can see who plays who in a cup, and never a match code or an in-ga
   assert.ok(first.some(m => m.a!.you || m.b!.you)); assert.ok(v.matches.filter(m => m.state === 'on').every(m => m.from));
   await playOut(id, a.id); const end = await cupPage(d, id, null); assert.equal(end.winner!.name, a.name); assert.ok(end.matches.every(m => m.state === 'over' && m.won));
   const p = (await many(1))[0]; await d.tx(q => practise(q, 0, p.id)); const own = (await cupOf(d.q, p.id))!; await assert.rejects(cupPage(d, own.id, p), no('gone'), 'a practice cup is nobody else\'s business'); await assert.rejects(cupPage(d, a.id, null), no('gone'));
+});
+
+test('an event with a price takes won coins, uses them up, and the prize stays what it was', async () => {
+  const before = await used(), id = await make({ name: 'Priced', fee: 100000, prize: 250000, places: 4 }), [a, b, poor] = await many(3); await rich(a, 130000); await rich(b, 100000); await rich(poor, 99999);
+  const [seen] = (await cupsNow(d, null)).events.filter(e => e.id === id); assert.equal(seen.fee, 100000, 'everybody can see the price before they sign in');
+  await assert.rejects(pay(id, poor, 100000), no('coins')); assert.equal(await money(poor), 99999); assert.equal((await cupsNow(d, null)).events.find(e => e.id === id)!.taken, 0, 'somebody who cannot pay has no place');
+  assert.equal((await ticketsOf(d.q, poor.id)).length, 0);
+  for (const w of [a, b]) await pay(id, w, 100000);
+  assert.deepEqual([await money(a), await money(b), (await used()) - before], [30000, 0, 200000]);
+  assert.equal((await ticketsOf(d.q, a.id, id))[0].cup.fee, 100000); assert.equal((await wallet(d.q, a)).lines[0].what, 'entry');
+  await begin(id); await playOut(id, a.id); assert.equal((await state(id)).winner, a.id);
+  assert.deepEqual([await money(a), await money(b), (await used()) - before], [280000, 0, 200000], 'the winner gets the prize that was announced, and nothing comes back once it is played');
+  const m = (await ownerRoom(d.q)).money; assert.equal(m.off, 0); assert.equal(m.entries, await used()); assert.equal(m.made, m.players + m.cups + m.entries + m.fees + m.gifts + m.bank, 'every coin is somewhere');
+});
+
+test('nobody pays a price they did not see, or pays twice', async () => {
+  const id = await make({ name: 'Changing', fee: 1000 }), [a, b] = await many(2); await rich(a, 5000); await rich(b, 5000);
+  for (const saw of [undefined, null, 0, 999, 'free']) await assert.rejects(pay(id, a, saw), no('price'), String(saw));
+  await d.tx(q => changeEvent(q, id, form({ name: 'Changing', fee: 2000 }))); await assert.rejects(pay(id, a, 1000), no('price')); assert.equal(await money(a), 5000);
+  // the button pressed twice at once, and two events at once
+  const two = await make({ name: 'Other', fee: 3000 }), tries = await Promise.allSettled([pay(id, a, 2000), pay(id, a, 2000), pay(two, a, 3000)]);
+  assert.equal(tries.filter(t => t.status === 'fulfilled').length, 1); assert.ok([3000, 2000].includes(await money(a)), 'one place, paid once');
+  const at = (await cupOf(d.q, a.id))!.id; await d.tx(q => leave(q, at, a.id)); assert.equal(await money(a), 5000);
+  await pay(id, b, 2000); await assert.rejects(d.tx(q => changeEvent(q, id, form({ name: 'Changing', fee: 0 }))), no('taken')); await assert.rejects(d.tx(q => changeEvent(q, id, form({ name: 'Changing', fee: 5000 }))), no('taken'));
+  await d.tx(q => changeEvent(q, id, form({ name: 'Changed' }))); assert.equal((await cupsNow(d, null)).events.find(e => e.id === id)!.fee, 2000, 'a form without a price leaves it alone');
+  for (const e of [id, two]) await d.tx(q => callOff(q, e)); assert.equal(await money(b), 5000);
+});
+
+test('leaving gives the coins back every time, and only once', async () => {
+  const start = await used(), id = await make({ name: 'In and out', fee: 700 }), [a] = await many(1); await rich(a, 1000);
+  for (let i = 0; i < 3; i++) { await pay(id, a, 700); assert.equal(await money(a), 300); await d.tx(q => leave(q, id, a.id)); assert.equal(await money(a), 1000); await assert.rejects(d.tx(q => leave(q, id, a.id)), no('gone')); }
+  await pay(id, a, 700); await d.tx(q => dropFromCups(q, a.id)); assert.equal(await money(a), 1000, 'a banned player gives up the place and does not lose the coins'); assert.equal(await used(), start);
+  await d.tx(q => callOff(q, id)); assert.equal(await money(a), 1000);
+});
+
+test('an event that is called off gives everybody their coins back, before it starts and in the middle', async () => {
+  const start = await used(), few = await make({ name: 'Too few paid', fee: 400, least: 3 }), [a, b, c] = await many(3); for (const w of [a, b, c]) await rich(w, 400);
+  for (const w of [a, b]) await pay(few, w, 400); await begin(few); assert.equal((await state(few)).status, 'off'); assert.deepEqual([await money(a), await money(b)], [400, 400]);
+  const mid = await make({ name: 'Stopped', fee: 400, places: 4 }); for (const w of [a, b, c]) await pay(mid, w, 400); await begin(mid);
+  await assert.rejects(d.tx(q => leave(q, mid, a.id)), no('started')); assert.equal(await money(a), 0);
+  const m = (await allOf(mid)).find(x => x.status === 'ready')!; for (const p of [m.a!, m.b!]) await d.tx(q => prove(q, m.id, p, 'score', { picture: PNG })); await say(m, m.a!, 'won'); await say(m, m.b!, 'lost');
+  await d.tx(q => callOff(q, mid)); assert.deepEqual([await money(a), await money(b), await money(c)], [400, 400, 400], 'also whoever was already out'); assert.equal(await used(), start);
+  await assert.rejects(d.tx(q => callOff(q, mid)), no('over')); assert.equal(await money(a), 400);
+});
+
+test('in a team event the captain pays once, and nobody else in the team pays', async () => {
+  const id = await make({ name: 'Paid pairs', size: 2, places: 4, fee: 900, prize: 2000 }), [cap, mate] = await team(2), [cap2, mate2] = await team(2);
+  await rich(mate, 5000); await assert.rejects(pay(id, cap, 900), no('coins'), 'the coins of a mate are not the captain’s to spend'); assert.equal(await money(mate), 5000);
+  await rich(cap, 900); await rich(cap2, 1000); await pay(id, cap, 900); await pay(id, cap2, 900);
+  assert.deepEqual([await money(cap), await money(mate), await money(cap2)], [0, 5000, 100]); assert.equal((await playOf(d, mate)).cup!.fee, 900);
+  await assert.rejects(d.tx(q => leave(q, id, mate2.id)), no('captain')); await d.tx(q => leave(q, id, cap2.id)); assert.equal(await money(cap2), 1000); assert.equal(await money(mate2), 0);
+  await pay(id, cap2, 900); await begin(id); await playOut(id, cap.id); assert.deepEqual([await money(cap), await money(mate), await money(cap2)], [2000, 7000, 100]);
 });

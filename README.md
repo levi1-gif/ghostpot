@@ -4,7 +4,7 @@
 
 Knockout cups for people who play eFootball, EA FC, Mortal Kombat, COD Mobile and Free Fire. Up to twenty players enter, they play 1v1 in their own game until one is left, and the winner gets the prize. Outside the cups, friends and teams play any game they like, from 1v1 to 5v5. Players can stream their matches, and anybody can watch them on the site. Everybody wears a mask: other people see a ghost name and a character, and only the player you are matched with sees your in-game name.
 
-**It is free.** Nobody pays to enter a cup. Each one has a single prize, 10,000 coins, set before anybody comes in, and it does not change with how many people play. Coins are only ever won. They cannot be bought, sold or turned into money, and nobody can put them on who wins. Real cups only have people in them. Practice cups are separate, cost nothing, pay nothing and never count.
+**It is free.** Nobody pays money to enter anything. The evening cups cost nothing, and an event the owner sets up can have a price in coins that players have won here. Those coins are used up and never go into the prize. An evening cup has a single prize, 10,000 coins, set before anybody comes in, and it does not change with how many people play. Coins are only ever won. They cannot be bought, sold, withdrawn or turned into money, and nobody can put them on who wins. Real cups only have people in them. Practice cups are separate, cost nothing, pay nothing and never count.
 
 ![The home page](docs/home.jpg)
 
@@ -33,7 +33,7 @@ To put it online, follow [docs/going-online.md](docs/going-online.md).
 
 - **Accounts** with an email and a password, or a guest ghost that can be turned into an account later.
 - **Cups.** The server draws the bracket, runs up to five rounds and gives the winner the whole prize. A cup starts with two people or more. If only one came, it moves to its next evening.
-- **Events.** The owner makes a cup with its own name, game, time, size and prize, for single players or for teams of up to five. Too few people, and it is called off and everybody is told. Anybody can see what is coming, and what the winner gets, on the home page and on `/events`, without signing in.
+- **Events.** The owner makes a cup with its own name, game, time, size, prize and price to enter, for single players or for teams of up to five. Too few people, and it is called off and everybody is told. Anybody can see what is coming, and what the winner gets, on the home page and on `/events`, without signing in.
 - **Who plays who.** Every cup has a page at `/cup/:id` that anybody can open. Before the start it shows who is in, and after the draw it shows every match, round by round, and who went through.
 - **Tickets.** Everybody who enters gets a ticket with a code of their own, and everybody in a team gets one too. Only they and the owner can see the code, and the owner can type one in to see whose place it is.
 - **Games.** The owner can hide one of the five games, or add another one for events, friend matches and teams.
@@ -58,7 +58,7 @@ Next.js 16, React 19, TypeScript and GSAP, with Postgres behind it. Live video g
 | `components` | Each screen and its animation |
 | `server` | The rules: cups, matches, coins, players |
 | `lib` | What the pages and the server share |
-| `tests` | 56 tests. They play whole cups and events against a real database, and one keeps page styles apart |
+| `tests` | 61 tests. They play whole cups and events against a real database, and one keeps page styles apart |
 
 The parts I would point to first are in [docs/how-it-works.md](docs/how-it-works.md): a coin record that cannot be edited, what happens when forty people rush for three places, and how a cup moves on with no background worker.
 

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { FIELDS, GAMES, OTHER, TEAM, amount, coins, gameName, sides } from '../lib/data';
+import { FIELDS, GAMES, OTHER, PER_NAIRA, TEAM, amount, coins, gameName, sides } from '../lib/data';
 import { begin, api, clock, cups, forField, said } from '../lib/me';
 import type { OwnerView, TicketView } from '../lib/views';
 import Ticket from './Ticket';
@@ -9,6 +9,7 @@ import Ticket from './Ticket';
 type Act = (work: () => Promise<unknown>) => Promise<boolean>;
 type Ev = OwnerView['events'][number];
 const DAY = 864e5, KINDS = [['', 'Only coins'], ['cash', 'Money'], ['merch', 'Merch'], ['gadget', 'A gadget']] as const;
+const PRICES = [0, 50000, 100000, 200000];
 const STATE = { open: 'Open', playing: 'Being played', won: 'Over', off: 'Called off' } as const;
 // everybody else's pages show the change the next time they ask, this browser right away
 const tell = () => { begin.refresh(); cups.refresh(); };
@@ -19,9 +20,9 @@ const eight = () => { const d = new Date(Date.now() + DAY); d.setHours(20, 0, 0,
 
 function Form({ v, e, busy, act, onDone }: { v: OwnerView; e: Ev | null; busy: boolean; act: Act; onDone: () => void }) {
   const list = [...v.games.map((g, i) => ({ ...g, id: g.builtin ? i : OTHER })).filter(g => !g.hidden || (e && gameName(e.game, e.title) === g.name))], taken = e?.taken ?? 0;
-  const [f, setF] = useState(() => e ? { name: e.event, game: e.game, title: e.title ?? '', size: e.size, places: e.places, least: String(e.least), prize: String(e.prize), at: forField(new Date(e.startsAt)), about: e.about, kind: e.kind ?? '', gift: e.gift ?? '' }
-    : { name: '', game: list[0].id, title: list[0].builtin ? '' : list[0].name, size: 1, places: 16, least: '2', prize: String(v.prize), at: eight(), about: '', kind: '' as string, gift: '' });
-  const put = (x: Partial<typeof f>) => setF(o => ({ ...o, ...x })), each = f.size > 1 ? 'each player in the winning team' : 'the winner';
+  const [f, setF] = useState(() => e ? { name: e.event, game: e.game, title: e.title ?? '', size: e.size, places: e.places, least: String(e.least), prize: String(e.prize), fee: String(e.fee), other: !PRICES.includes(e.fee), at: forField(new Date(e.startsAt)), about: e.about, kind: e.kind ?? '', gift: e.gift ?? '' }
+    : { name: '', game: list[0].id, title: list[0].builtin ? '' : list[0].name, size: 1, places: 16, least: '2', prize: String(v.prize), fee: '0', other: false, at: eight(), about: '', kind: '' as string, gift: '' });
+  const put = (x: Partial<typeof f>) => setF(o => ({ ...o, ...x })), each = f.size > 1 ? 'each player in the winning team' : 'the winner', fee = Number(f.fee) || 0;
   // the server says no in words of its own. Only what it cannot know is asked here
   const save = async () => { if (await act(() => api(e ? `owner/events/${e.id}` : 'owner/events', { ...f, at: new Date(f.at).toISOString() }, e ? 'PUT' : 'POST'))) { tell(); onDone(); } };
   return (
@@ -33,10 +34,15 @@ function Form({ v, e, busy, act, onDone }: { v: OwnerView; e: Ev | null; busy: b
       <label className="field text"><span>Starts</span><input type="datetime-local" value={f.at} min={forField(new Date())} max={forField(new Date(Date.now() + 90 * DAY))} onChange={x => put({ at: x.target.value })} required /></label>
       <label className="field text"><span>Call it off if fewer than this many {f.size > 1 ? 'teams' : 'players'} come</span><input type="number" inputMode="numeric" min={2} max={f.places} value={f.least} onChange={x => put({ least: x.target.value })} required /></label>
       <label className="field text"><span>Coins for {each}</span><input type="number" inputMode="numeric" min={taken ? e!.prize : 0} max={1000000} value={f.prize} onChange={x => put({ prize: x.target.value })} required /></label>
-      {(v.real || f.kind) && <fieldset disabled={taken > 0}><legend>Real prize</legend><div className="chips">{KINDS.map(([k, n]) => <label key={k}><input type="radio" name="ev-kind" checked={f.kind === k} onChange={() => put({ kind: k })} /><span>{n}</span></label>)}</div></fieldset>}
+      <fieldset className="wide price" disabled={taken > 0}><legend>Price to enter, for each {who(1, f.size)}</legend>
+        <div className="chips">{PRICES.map(n => <label key={n}><input type="radio" name="ev-fee" checked={!f.other && fee === n} onChange={() => put({ fee: String(n), other: false })} /><span>{n ? coins(n) : 'Free'}</span></label>)}<label><input type="radio" name="ev-fee" checked={f.other} onChange={() => put({ other: true })} /><span>Another price</span></label></div>
+        {f.other && <label className="field text"><span>Coins to enter</span><input type="number" inputMode="numeric" min={0} max={10000000} value={f.fee} onChange={x => put({ fee: x.target.value })} required /></label>}
+        <p>{fee ? `Players pay with coins they won here. ${coins(fee)} ${fee === 1 ? 'stands' : 'stand'} for ₦${amount(fee / PER_NAIRA)}, and only you see that.${f.size > 1 ? ' The captain pays once for the whole team.' : ''} The coins are used up and do not go into the prize. They come back to whoever leaves before the start, and to everybody if it is called off.` : 'Anybody can enter. Pick a price and players pay with coins they won here.'}</p>
+        {fee > 0 && !f.kind && Number(f.prize) * f.size < fee && <p className="tell">The winner gets fewer coins than it costs to enter. Give a bigger prize, or lower the price.</p>}</fieldset>
+      {(v.real || f.kind) && <fieldset className="wide" disabled={taken > 0}><legend>Real prize</legend><div className="chips">{KINDS.map(([k, n]) => <label key={k}><input type="radio" name="ev-kind" checked={f.kind === k} onChange={() => put({ kind: k })} /><span>{n}</span></label>)}</div></fieldset>}
       {f.kind && <label className="field text wide"><span>What does {each} get?</span><input value={f.gift} onChange={x => put({ gift: x.target.value })} placeholder={f.kind === 'cash' ? 'Like: ₦20,000' : f.kind === 'merch' ? 'Like: A GhostCup hoodie' : 'Like: A PS5 pad'} minLength={2} maxLength={80} autoComplete="off" disabled={taken > 0} required /></label>}
       <label className="field text wide"><span>A note for players, if you want one</span><textarea value={f.about} onChange={x => put({ about: x.target.value })} placeholder="Like: Be on time, no mods, and have fun." maxLength={400} rows={3} /></label>
-      {taken > 0 && <p className="tell wide">{taken} {taken === 1 ? 'has' : 'have'} entered, so the game and the team size stay, and the prize can only go up.</p>}
+      {taken > 0 && <p className="tell wide">{taken} {taken === 1 ? 'has' : 'have'} entered, so the game, the team size and the price to enter stay, and the prize can only go up.</p>}
       <div className="acts wide"><button className="cut" type="submit" disabled={busy}>{e ? 'Save the changes' : 'Put it on the site'}</button><button className="plain" type="button" onClick={onDone}>Never mind</button></div>
     </form>
   );
@@ -46,7 +52,7 @@ export function Events({ v, busy, act }: { v: OwnerView; busy: boolean; act: Act
   const [open, setOpen] = useState<string | null>(null), [sure, setSure] = useState(''), [copied, setCopied] = useState(''), live = v.events.filter(e => e.status === 'open' || e.status === 'playing'), old = v.events.filter(e => !live.includes(e));
   const copy = (id: string) => navigator.clipboard?.writeText(`${location.origin}/events?event=${id}`).then(() => { setCopied(id); setTimeout(() => setCopied(''), 2500); }, () => {});
   const row = (e: Ev) => <li key={e.id}>
-    <div className="what"><h3>{e.event}</h3><p>{gameName(e.game, e.title)}, {sides(e.size)}. {clock(e.startsAt).replace(/^./, c => c.toUpperCase())}.</p><p>{e.gift ? `${e.gift}${e.prize ? ` and ${coins(e.prize)}` : ''}` : coins(e.prize)}{e.size > 1 ? ' for each player in the winning team' : ' for the winner'}.</p></div>
+    <div className="what"><h3>{e.event}</h3><p>{gameName(e.game, e.title)}, {sides(e.size)}. {clock(e.startsAt).replace(/^./, c => c.toUpperCase())}.</p><p>{e.gift ? `${e.gift}${e.prize ? ` and ${coins(e.prize)}` : ''}` : coins(e.prize)}{e.size > 1 ? ' for each player in the winning team' : ' for the winner'}.</p><p>{e.fee ? `${coins(e.fee)} to enter` : 'Free to enter'}.</p></div>
     <p className="how-many"><b>{e.taken} of {e.places}</b>{e.status === 'won' && e.winner ? `${e.winner.name} won` : `${who(e.places, e.size)}, ${STATE[e.status].toLowerCase()}`}</p>
     {(e.status === 'open' || e.status === 'playing') && <div className="acts">
       <button className="plain" type="button" onClick={() => copy(e.id)}>{copied === e.id ? 'Copied' : 'Copy the link'}</button>{e.status === 'open' && <button className="plain" type="button" onClick={() => setOpen(open === e.id ? null : e.id)}>Change it</button>}
@@ -54,7 +60,7 @@ export function Events({ v, busy, act }: { v: OwnerView; busy: boolean; act: Act
     {open === e.id && e.status === 'open' && <Form v={v} e={e} busy={busy} act={act} onDone={() => setOpen(null)} />}</li>;
   return (
     <section className="sheet"><h2>Events</h2>
-      <p>An event is a cup of your own, with a name, a time and a prize. It is free to enter and shows on the Events page and the home page. It starts at its time. If too few come it is called off by itself, and they see that on their Play screen.</p>
+      <p>An event is a cup of your own, with a name, a time, a prize and a price to enter, or none. It shows on the Events page and the home page. It starts at its time. If too few come it is called off by itself, they see that on their Play screen, and whoever paid gets their coins back.</p>
       {live.length > 0 && <ul className="events">{live.map(row)}</ul>}
       {open === 'new' ? <Form v={v} e={null} busy={busy} act={act} onDone={() => setOpen(null)} /> : <div className="acts"><button className="cut" type="button" onClick={() => setOpen('new')}>Make an event</button></div>}
       {old.length > 0 && <details><summary>{old.length} that {old.length === 1 ? 'is' : 'are'} over</summary><ul className="events">{old.map(row)}</ul></details>}

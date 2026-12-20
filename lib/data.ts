@@ -33,9 +33,12 @@ export const FIELDS = [4, 8, 16, 32];
 export const sides = (size: number) => `${size}v${size}`;
 // What a viewer can send a player. Gift coins are their own thing and never go into a cup, see server/gifts.ts. mask: how it looks, when it is not just coins
 export const GIFTS: { name: string; coins: number; mask?: Finish }[] = [{ name: 'A coin', coins: 10 }, { name: 'A handful', coins: 50 }, { name: 'Bone mask', coins: 100, mask: 'bone' }, { name: 'Gold mask', coins: 500, mask: 'king' }];
-// Coins are what you win. Nobody can buy them, and they cannot be turned into money
+// Coins are what you win. Nobody can buy them, and nobody can withdraw them. Some events take them as the price to enter
 export const amount = (n: number) => Math.round(n).toLocaleString('en-US');
 export const coins = (n: number) => amount(n) + ' coins';
+export const entryOf = (fee: number) => (fee ? coins(fee) : 'Free');
+// How many won coins stand for one naira of a registration fee: 100,000 for ₦1,000. Only the owner sees this, to pick a price. Players never swap one for the other
+export const PER_NAIRA = 100;
 export const DAYS = ['Tonight', 'Friday', 'Saturday'];
 // the same words in the middle of a sentence
 export const dayIn = (n: number) => (n ? DAYS[n] : 'tonight');

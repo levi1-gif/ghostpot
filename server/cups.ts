@@ -1,8 +1,8 @@
 import { randomInt } from 'node:crypto';
-import { DAYS, FIELDS, GAMES, PLACES, ROUNDS } from '../lib/data.ts';
+import { DAYS, FIELDS, GAMES, PLACES, ROUNDS, amount, coins } from '../lib/data.ts';
 import { DAY, HOUR, MINUTE, SECOND, now } from './clock.ts';
 import type { Q } from './db.ts';
-import { move, player as purse } from './money.ts';
+import { balance, move, player as purse, undo } from './money.ts';
 import { tagFor } from './players.ts';
 import { onShelf, shelf } from './shelf.ts';
 import { Stop } from './stop.ts';
@@ -15,9 +15,9 @@ export type Match = {
   practice_says: 'agree' | 'disagree' | null; stream_a: string | null; stream_b: string | null; winner: string | null; how: string | null; again: number; again_why: string | null;
   play_at: Date | null; asked_at: Date | null; asked_by: string | null; ready_at: Date | null; disputed_at: Date | null; decided_at: Date | null; team_a: string | null; team_b: string | null;
 };
-// event: the name of one the owner set up, and empty for the evening cups. size: how many play on each side. gift: a real prize, in words
-export type Cup = { id: string; game: number; title: string | null; day: number; starts_at: Date; status: 'open' | 'playing' | 'won' | 'off'; winner: string | null; practice: boolean; prize: number; event: string | null; places: number; size: number; least: number; gift: string | null };
-const CUP = 'id, game, title, day, starts_at, status, winner, practice, prize, event, places, size, least, gift';
+// event: the name of one the owner set up, and empty for the evening cups. size: how many play on each side. gift: a real prize, in words. fee: what one place costs in won coins, for a player or for a whole team
+export type Cup = { id: string; game: number; title: string | null; day: number; starts_at: Date; status: 'open' | 'playing' | 'won' | 'off'; winner: string | null; practice: boolean; prize: number; event: string | null; places: number; size: number; least: number; gift: string | null; fee: number };
+const CUP = 'id, game, title, day, starts_at, status, winner, practice, prize, event, places, size, least, gift, fee';
 type Seat = { player_id: string; kind: string; lost_in: number | null; team_id: string | null };
 
 export const FINAL = ROUNDS.length - 1;
@@ -81,21 +81,22 @@ export async function free(q: Q, me: string, later = false) {
   if (diary.some(isOn)) throw new Stop(409, 'busy', 'You already have a match on. Finish that one first.');
 }
 
-export async function enter(q: Q, id: string, me: string, tag?: unknown) {
-  const c = await canTake(q, id, [me]);
+export async function enter(q: Q, id: string, me: string, tag?: unknown, saw?: unknown) {
+  const c = await canTake(q, id, [me], saw);
   if (c.size > 1) throw new Stop(409, 'team', 'This one is for teams. Your captain enters the whole team.');
   await free(q, me); await tagFor(q, me, c.game, tag);
   const full = await sit(q, c, me);
   // an evening cup starts as soon as it is full. An event keeps to the time it was announced for
   if (full && !c.event) await start(q, c);
 }
-// Holds a cup still and looks whether these people may come in at all
-export async function canTake(q: Q, id: string, who: string[]) {
+// Holds a cup still and looks whether these people may come in at all. saw: the price that was on their screen, so nobody ever pays one they did not see
+export async function canTake(q: Q, id: string, who: string[], saw?: unknown) {
   const c = await lock(q, id);
   if (!c || c.practice) throw new Stop(404, 'gone', 'We cannot find that cup.');
   if (!c.event) await onShelf(q, c.game);
   else if (c.status === 'off') throw new Stop(409, 'off', 'This event was called off.');
   else if (c.status !== 'open' || c.starts_at.getTime() <= now().getTime()) throw new Stop(409, 'started', 'This event has started, so nobody can come in any more.');
+  if (c.fee && Number(saw) !== c.fee) throw new Stop(409, 'price', `It costs ${coins(c.fee)} to enter now. Press the button again if that is fine.`);
   if (c.gift) for (const p of await q<{ kind: string; owner: boolean }>('select kind, owner from players where id = any($1::uuid[])', [who])) {
     if (p.owner) throw new Stop(403, 'owner', 'You give this prize, so you cannot play for it.');
     if (p.kind !== 'account') throw new Stop(403, 'guest', `This event has a real prize, so ${who.length > 1 ? 'everybody in your team needs an account' : 'you need an account'}. It is free.`);
@@ -106,26 +107,35 @@ export async function canTake(q: Q, id: string, who: string[]) {
 export async function sit(q: Q, c: Cup, who: string, team: string | null = null) {
   const taken = (await q<{ n: number }>('select count(*)::int as n from seats where cup_id = $1', [c.id]))[0].n;
   if (c.status !== 'open' || taken >= c.places) throw new Stop(409, 'full', c.event ? 'This event is full.' : 'That cup has just filled up. Pick another one.');
-  await q('insert into seats (cup_id, player_id, at, team_id) values ($1, $2, $3, $4)', [c.id, who, now(), team]);
+  const [seat] = await q<{ id: string }>('insert into seats (cup_id, player_id, at, team_id) values ($1, $2, $3, $4) returning id', [c.id, who, now(), team]);
+  // the price of a place is used up, and never becomes part of a prize. Whoever calls this already holds the player still, so the same coins cannot pay twice
+  if (c.fee) {
+    const has = await balance(q, purse(who)); if (has < c.fee) throw new Stop(409, 'coins', `You need ${coins(c.fee)} to enter, and you have ${amount(has)}.`);
+    await move(q, `fee:${seat.id}`, 'entry', c.id, [[purse(who), -c.fee], ['entries', c.fee]]);
+  }
   await note(q, 'entered', c.id, null, who); await ticketFor(q, c.id, [who]);
   return taken + 1 === c.places;
 }
 // A ticket for everybody who does not have one for this cup yet
 export const ticketFor = (q: Q, id: string, who: string[]) => q('insert into tickets (code, cup_id, player_id, at) select c, $1::uuid, p, $2::timestamptz from unnest($3::text[], $4::uuid[]) as x(c, p) on conflict (cup_id, player_id) do nothing', [id, now(), who.map(() => newCode(8)), who]);
 
+// What somebody paid for their place goes back to them
+const payBack = (q: Q, seat: string) => undo(q, `fee:${seat}`, `unfee:${seat}`, 'refund');
 // Takes somebody out of a cup that has not started. why: they left, or nobody else came
 export async function takeOut(q: Q, id: string, who: string, why: 'left' | 'alone') {
   const [seat] = await q<{ id: string }>('delete from seats where cup_id = $1 and player_id = $2 returning id', [id, who]);
   if (!seat) throw new Stop(404, 'gone', 'You do not have a place in this cup.');
+  await payBack(q, seat.id);
   await q('delete from tickets where cup_id = $1 and (player_id = $2 or player_id in (select player_id from squads where cup_id = $1 and captain = $2))', [id, who]);
   await q('delete from squads where cup_id = $1 and captain = $2', [id, who]);
   await note(q, why, id, null, who);
 }
 
-// An event that will not happen, or will not be finished. Everybody in it is told on the Play screen, and nobody won
+// An event that will not happen, or will not be finished. Everybody in it is told on the Play screen and gets back what they paid, and nobody won
 export async function callOff(q: Q, c: Cup, why: string) {
   await q("update matches set status = 'void', how = 'cancelled', decided_at = $2, stream_a = null, stream_b = null where cup_id = $1 and status in ('waiting', 'ready', 'disputed')", [c.id, now()]);
   await q("insert into events (cup_id, what, detail, at) select $1::uuid, 'called off', x.p::text, $2::timestamptz from (select s.player_id as p from seats s join players p on p.id = s.player_id where s.cup_id = $1 and p.kind <> 'practice' union select player_id from squads where cup_id = $1) x", [c.id, now()]);
+  if (c.fee) for (const s of await q<{ id: string }>('select id from seats where cup_id = $1', [c.id])) await payBack(q, s.id);
   await q("update cups set status = 'off' where id = $1", [c.id]); c.status = 'off'; await note(q, 'off', c.id, null, why);
 }
 

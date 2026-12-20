@@ -10,8 +10,8 @@ export type MeView = { id: string; name: string; look: string; kind: 'guest' | '
 export type Shelf = { hidden: number[]; added: { name: string; rule: string; team: string }[]; prize: number; real: boolean };
 export type Start = { me: MeView | null; home: boolean; shelf: Shelf };
 // taken: the people in it, or the teams. Practice ghosts are never counted. prize: coins for the winner, and for each of them in a team, set before the start
-// event: its name, when the owner set it up. title: the game, when it is not on our list. size: how many play on each side. gift: a real prize, in words
-export type CupView = { id: string; game: number; day: number; startsAt: string; status: 'open' | 'playing' | 'won' | 'off'; taken: number; practice: boolean; prize: number; event: string | null; title: string | null; places: number; size: number; gift: string | null };
+// event: its name, when the owner set it up. title: the game, when it is not on our list. size: how many play on each side. gift: a real prize, in words. fee: what one place costs in won coins, 0 when it is free
+export type CupView = { id: string; game: number; day: number; startsAt: string; status: 'open' | 'playing' | 'won' | 'off'; taken: number; practice: boolean; prize: number; event: string | null; title: string | null; places: number; size: number; gift: string | null; fee: number };
 // least: how many must come. faces: the first few who are in. yours: you have a place in it. winner: a player or a team
 export type EventView = CupView & { event: string; about: string; least: number; faces: { name: string; look: string }[]; yours: boolean; winner: { name: string; look: string; team: boolean } | null };
 // A place in a cup, on paper. code: only the ghost it belongs to and the owner ever get it. state: still in it, out of it, won it, or it was called off
@@ -72,7 +72,7 @@ export type Show = { id: string; match: string; game: number; title: string | nu
 export type WatchView = { air: boolean; gifts: boolean; shows: Show[]; champions: (Face & { game: number; title: string | null; event: string | null; team: boolean; at: string })[]; cups: CupView[]; events: EventView[] };
 export type OwnerView = {
   fights: { id: string; game: number; title: string | null; event: string | null; round: number; code: string; a: string; b: string; again: number; since: string; proofs: { id: string; side: 'a' | 'b'; kind: string; link: string | null }[] }[];
-  money: { made: number; fees: number; cups: number; players: number; gifts: number; bank: number; off: number };
+  money: { made: number; fees: number; cups: number; entries: number; players: number; gifts: number; bank: number; off: number };
   people: { id: string; name: string; look: string; kind: string; since: string; won: number; lost: number; balance: number; shut: { until: string | null } | null; twins: string[]; links: Link[] }[];
   live: { id: string; game: number; title: string | null; names: [string, string]; links: Stream[] }[];
   events: (EventView & { kind: 'cash' | 'merch' | 'gadget' | null })[];

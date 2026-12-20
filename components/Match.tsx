@@ -100,7 +100,7 @@ export default function Match() {
             {COINS.map(i => <i key={i} className="coin drop-l" />)}{COINS.map(i => <i key={i} className="coin drop-r" />)}
           </Scene>
           <i className="veil" />
-          <Note>Every cup has one prize, {coins(prize)}, set before anybody enters. It stays the same however many people play. Coins are not money.</Note>
+          <Note>Every cup has one prize, {coins(prize)}, set before anybody enters. It stays the same however many people play. Coins can&rsquo;t be withdrawn. You use them to enter some events.</Note>
         </div>
         <div className="shot s-arena">
           <Scene name="arena" fx={0.5} alt="Two fighters facing each other in a stone arena chained between cliffs" words={<h3><span><i>Play your</i></span> <span><i>game</i></span></h3>}>
