@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, useGSAP, close, MOVE } from '../lib/motion';
+import { gsap, useGSAP, close, own, ride, MOVE } from '../lib/motion';
 import { wide } from '../lib/art';
 import { GAMES, coins, gameName, sides } from '../lib/data';
 import { pick, startsAt, useCups, useShelf } from '../lib/me';
@@ -26,6 +26,7 @@ export default function Upcoming() {
       gsap.from(q('h2 i'), { yPercent: 115, duration: 0.9, stagger: 0.09, ease: 'expo.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
       gsap.from(q('header p'), { y: 30, autoAlpha: 0, duration: 0.8, delay: 0.3, ease: 'power3.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
       // the prize stands straight: it only grows into its place
+      if (own()) return ride(gsap.timeline({ paused: true }).fromTo(q('.prize-box'), { scale: 0.86 }, { scale: 1, ease: 'none', duration: 1 }), q('.prize-hold')[0] ?? hold, { from: 'entry 0%', to: 'entry 100%' });
       gsap.fromTo(q('.prize-box'), { scale: 0.86 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: hold, start: 'top bottom', end: 'top 34%', scrub: close(), invalidateOnRefresh: true } });
     });
   }, { scope: el });

@@ -5,6 +5,7 @@ import Rail from '../components/Rail';
 import Travel from '../components/Travel';
 import './globals.css';
 import './sections.css';
+import './phone.css';
 import './app.css';
 
 const archivo = Archivo({ subsets: ['latin', 'latin-ext'], axes: ['wdth'], variable: '--font', display: 'swap' });

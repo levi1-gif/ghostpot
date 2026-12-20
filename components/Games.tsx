@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { gsap, useGSAP, card, hold, lag, unfold, MOVE, TURNED } from '../lib/motion';
+import { gsap, useGSAP, card, hold, lag, unfold, MOVE, TURNED, follow, own, ride } from '../lib/motion';
 import { wide } from '../lib/art';
 import { ARENAS, GAMES, OTHER } from '../lib/data';
 import { ownLook } from '../lib/look';
 import { pick, useShelf } from '../lib/me';
 import Portrait from './Portrait';
-import { Cuts, Lines } from './Scene';
+import { Cuts, Lines, Upright } from './Scene';
 
 // Plain colour and a few words first. As you scroll, a painting rises as a tilted folder and grows until it fills the screen.
 // Then one list of names: choose another, and its world takes the place of this one.
@@ -17,16 +17,16 @@ export default function Games() {
   useGSAP(() => {
     gsap.matchMedia().add({ move: MOVE, turned: TURNED }, c => {
       if (!c.conditions!.move) return;
-      const { small, lean } = card(), all = el.current!.querySelector<HTMLElement>('.worlds')!, t = gsap.timeline({
-        defaults: { ease: 'none' }, onUpdate: () => setHere(t.progress() > 0.6),
-        scrollTrigger: { ...hold(el.current!.querySelector<HTMLElement>('.yard')!, 1.3), scrub: lag() }
+      const { small, lean } = card(), all = el.current!.querySelector<HTMLElement>('.worlds')!, mine = own(), held = hold(el.current!.querySelector<HTMLElement>('.yard')!, 1.3, 1), t = gsap.timeline({
+        defaults: { ease: 'none' }, ...(mine ? { paused: true } : { onUpdate: () => setHere(t.progress() > 0.6), scrollTrigger: { ...held, scrub: lag() } })
       });
       el.current!.classList.add('pinned'); setHere(false);
       gsap.from('.intro h2 i', { yPercent: 115, duration: 0.9, stagger: 0.09, ease: 'expo.out', scrollTrigger: { trigger: el.current, start: 'top 45%' } });
       gsap.from('.intro p', { y: 30, autoAlpha: 0, duration: 0.8, delay: 0.3, ease: 'power3.out', scrollTrigger: { trigger: el.current, start: 'top 45%' } });
       t.fromTo(all, { y: () => innerHeight * 0.95 }, { y: 0, duration: 0.62 }, 0.05).to('.intro', { y: () => -innerHeight * 0.5, autoAlpha: 0, duration: 0.42 }, 0.08)
         .add(unfold(all, { small, lean: -lean }).duration(0.62), 0.05).to({}, { duration: 0.33 });
-      return () => { el.current?.classList.remove('pinned'); setHere(true); };
+      const off = mine ? ride(t, held.trigger) : () => {}; if (mine) follow(held.trigger, p => setHere(p > 0.6));
+      return () => { off(); el.current?.classList.remove('pinned'); setHere(true); };
     });
   }, { scope: el });
   // the section before this one stands on this colour as it leaves
@@ -55,7 +55,7 @@ export default function Games() {
         <div className="worlds">
           {ARENAS.map((a, i) => (
             <div key={i} className={i === on ? 'world on' : 'world'} aria-hidden="true" style={{ ['--at' as string]: a.at }}>
-              <div className={a.flip ? 'scape flip' : 'scape'}>{a.layers.map(l => <img key={l} className={l || 'bg'} {...wide(a.art + (l && '-' + l))} width={1344} height={756} alt="" loading="lazy" decoding="async" />)}</div>
+              <div className={a.flip ? 'scape flip' : 'scape'}>{a.layers.map((l, n) => <Upright key={l} name={n ? undefined : a.art}><img className={l || 'bg'} {...wide(a.art + (l && '-' + l))} width={1344} height={756} alt="" loading="lazy" decoding="async" /></Upright>)}</div>
               <div className="champ"><Portrait look={ownLook(a.who)} mood="angry" big /></div><Cuts />
             </div>
           ))}

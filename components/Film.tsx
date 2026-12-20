@@ -1,6 +1,6 @@
 'use client';
 import { useRef } from 'react';
-import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, close, room, MOVE } from '../lib/motion';
+import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, close, own, ride, room, MOVE } from '../lib/motion';
 import { calm, roll } from '../lib/cinema';
 import { TRAILER, TRAILER_LOOP } from '../lib/data';
 import { Lines } from './Scene';
@@ -18,9 +18,12 @@ export default function Film() {
     const q = gsap.utils.selector(el), reel = q('.reel-hold')[0];
     ScrollTrigger.create({ trigger: reel, start: 'top bottom', end: 'bottom top', onToggle: s => { if (s.isActive && !calm() && !hall.current?.open) small.current?.play().catch(() => {}); else small.current?.pause(); } });
     gsap.matchMedia().add(MOVE, () => {
-      gsap.fromTo(q('.reel-box'), { scale: 0.72, rotation: LEAN - 8, rotationX: -22, rotationY: 14, transformPerspective: room }, { scale: 1, rotation: LEAN, rotationX: 0, rotationY: 0, transformPerspective: room, ease: 'none', scrollTrigger: { trigger: reel, start: 'top bottom', end: 'top 30%', scrub: close(), invalidateOnRefresh: true } });
+      let off = () => {};
+      if (own()) { const t = gsap.timeline({ paused: true }).fromTo(q('.reel-box'), { scale: 0.8, rotation: LEAN - 7 }, { scale: 1, rotation: LEAN, ease: 'none', duration: 1 }); off = ride(t, reel, { from: 'entry 0%', to: 'entry 100%' }); }
+      else gsap.fromTo(q('.reel-box'), { scale: 0.72, rotation: LEAN - 8, rotationX: -22, rotationY: 14, transformPerspective: room }, { scale: 1, rotation: LEAN, rotationX: 0, rotationY: 0, transformPerspective: room, ease: 'none', scrollTrigger: { trigger: reel, start: 'top bottom', end: 'top 30%', scrub: close(), invalidateOnRefresh: true } });
       gsap.from(q('h2 i'), { yPercent: 115, duration: 0.9, stagger: 0.09, ease: 'expo.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
       gsap.from(q('header p'), { y: 30, autoAlpha: 0, duration: 0.8, delay: 0.3, ease: 'power3.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
+      return () => off();
     });
   }, { scope: el });
 

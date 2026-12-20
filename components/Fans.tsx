@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, ScrollTrigger, useGSAP, close, arrive, hold, MOVE, PIN } from '../lib/motion';
+import { gsap, ScrollTrigger, useGSAP, close, arrive, hold, own, ride, MOVE, PIN } from '../lib/motion';
 import { coins, type Finish } from '../lib/data';
 import { Mask } from './Eyes';
 import Scene, { Cuts, Lines } from './Scene';
@@ -26,12 +26,15 @@ export default function Fans() {
     mm.add(PIN, () => {
       const stage = q('.stage')[0];
       arrive(q('.window')[0] as HTMLElement, stage as HTMLElement);
-      gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: stage, start: 'top bottom', end: 'top top', scrub: close() } })
-        .from(q('.stands'), { scale: 1.3 }, 0).from(q('.crowd'), { scale: 1.45, yPercent: 24 }, 0);
+      const mine = own(), near = gsap.timeline({ defaults: { ease: 'none' }, ...(mine ? { paused: true } : { scrollTrigger: { trigger: stage, start: 'top bottom', end: 'top top', scrub: close() } }) })
+        .from(q('.stands'), { scale: 1.3 }, 0).from(q('.crowd'), { scale: 1.45, yPercent: 24 }, 0), off = mine ? ride(near, stage, { from: 'entry 0%', to: 'entry 100%' }) : () => {};
       // the painting comes up clear, and goes dark behind the words as they come in
-      gsap.timeline({ scrollTrigger: { trigger: stage, start: 'top 42%', toggleActions: 'play none none reverse' } })
-        .fromTo(q('.window'), { '--shade': 0 }, { '--shade': 1, duration: 0.5, ease: 'none' }, 0).from(q('.say'), { autoAlpha: 0, duration: 0.4, ease: 'none' }, 0)
+      const words = gsap.timeline({ scrollTrigger: { trigger: stage, start: 'top 42%', toggleActions: 'play none none reverse' } });
+      if (!mine) words.fromTo(q('.window'), { '--shade': 0 }, { '--shade': 1, duration: 0.5, ease: 'none' }, 0);
+      words.from(q('.say'), { autoAlpha: 0, duration: 0.4, ease: 'none' }, 0)
         .from(q('.say > *'), { y: 50, stagger: 0.08, duration: 0.7, ease: 'power3.out' }, 0);
+      // on a phone it is not held: nothing would move while you scroll, and the crowd bobs by itself there (app/phone.css)
+      if (mine) { ScrollTrigger.create({ trigger: stage, start: 'top 42%', onEnter: () => q('.window')[0].classList.add('dusk'), onLeaveBack: () => q('.window')[0].classList.remove('dusk') }); return off; }
       ScrollTrigger.create(hold(stage as HTMLElement, 0.55));
       gsap.to(q('.tier'), { y: i => -6 - i * 5, rotation: i => (i % 2 ? 0.6 : -0.6), duration: i => 1.5 - i * 0.2, repeat: -1, yoyo: true, ease: 'sine.inOut', stagger: 0.3, scrollTrigger: { trigger: stage, start: 'top bottom', end: '+=250%', toggleActions: 'play pause resume pause' } });
     });
@@ -42,7 +45,7 @@ export default function Fans() {
     <section ref={el} id="fans" className="fans">
       <Lines v={[30, 52]} h={[12]} />
       <div className="track"><div className="stage"><div className="window" data-deep>
-        <div className="stands"><Scene name="arena" fx={0.5} alt="" soft /></div>
+        <div className="stands"><Scene name="arena" fx={0.5} alt="" soft phone="arena-soft" /></div>
         <div className="crowd" aria-hidden="true">
           {ROWS.map((r, j) => <div key={j} className="tier" style={{ zIndex: j, opacity: r.o }}>{Array.from({ length: r.n }, (_, i) => {
             const at = (i + 0.5) / r.n, on = at < left ? 0 : 1; seat++;
@@ -53,7 +56,7 @@ export default function Fans() {
           <i className="ln h" /><h2>Watch live and send gifts</h2>
           <p>Players stream their matches on the <a href="/watch">Watch page</a>. Anybody can watch for free and talk next to the match. <b>Gifts are coming soon.</b> You will buy gift coins and send them to a player you like, and they can turn them into money.</p>
           <div>
-            <div className="sides" role="group" aria-label="Try sending a pretend gift">
+            <div className={last === null ? 'sides' : 'sides thrown'} role="group" aria-label="Try sending a pretend gift">
               {SIDES.map((s, i) => <button key={s.name} type="button" className={last === i ? 'on' : ''} onClick={() => give(i)} style={{ ['--eye' as string]: s.eye }}>Gift {s.name}</button>)}
               <span className="toss" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <i key={i} className="coin" />)}</span>
             </div>

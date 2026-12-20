@@ -52,9 +52,9 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 :is(.fans, .board).turned { color: #fff; }
 .match { --behind: #fff; } .fans { --behind: var(--red); } .fighters { --behind: var(--green); } .board { --behind: #e5bd68; } .foot { --behind: #34325f; } .games { --behind: var(--now); } 
 /* kept ready on the graphics chip while its section is near, so moving it costs nothing */
-.moving :is([data-deep], .worlds, .world.on, .scape img, .champ, .cam, .scene > .fg, .half, .half img, .foe, .window, .stands, .crowd, .tier, .far, .neon, .peeker) { will-change: transform; }
+.moving :is([data-deep], .worlds, .world.on, .scape img, .champ, .cam, .scene .fg, .half, .half img, .foe, .window, .stands, .crowd, .tier, .far, .neon, .peeker) { will-change: transform; }
 .moving .champ svg { will-change: transform; }
-.rest :is(.moving, .fan) :is([data-deep], .worlds, .world.on, .scape img, .champ, .champ svg, .cam, .scene > .fg, .half, .half img, .foe, .window, .stands, .crowd, .tier, .far, .neon, .peeker, .card), .rest .pinned .worlds, .rest .fighters.pinned .card { will-change: auto !important; }
+.rest :is(.moving, .fan) :is([data-deep], .worlds, .world.on, .scape img, .champ, .champ svg, .cam, .scene .fg, .half, .half img, .foe, .window, .stands, .crowd, .tier, .far, .neon, .peeker, .card), .rest .pinned .worlds, .rest .fighters.pinned .card { will-change: auto !important; }
 /* a phone only draws the sections that are near */
 .lean :is(section, .foot):not(.moving) :is([data-deep], .town) { visibility: hidden; }
 /* and keeps fewer pictures ready there, because each one takes memory: these only stir when the eyes wander */
@@ -149,8 +149,9 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 
 /* a painted scene in layers: covers its box and keeps the point --fx of the picture in view */
 .scene { --w: max(100vw, calc(var(--screen) * 1.7778)); --l: clamp(calc(100vw - var(--w)), calc(50vw - var(--w) * var(--fx)), 0px); position: absolute; top: 0; left: var(--l); width: var(--w); aspect-ratio: 16 / 9; }
+.upright { display: contents; }
 .scene img { width: 100%; height: 100%; }
-.cam, .cam > img, .scene > .fg { position: absolute; inset: 0; max-width: none; }
+.cam, .scene :is(.bg, .mid, .fg) { position: absolute; inset: 0; max-width: none; }
 .cam > .mask img { height: auto; }
 .words { position: absolute; left: calc(var(--pad) - var(--l)); width: calc(100vw - var(--pad) * 2); }
 .bowl .cam { transform-origin: 66% 15%; }
@@ -281,7 +282,7 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 
 /* top ghosts: five steps up to the great cup */
 .board { background: #e5bd68; color: var(--ink); overflow-x: clip; }
-.ascent { --s: 13.4vw; --b: min(16vw, 27svh); position: relative; height: max(var(--screen), 560px); overflow: clip; background: #251d2c; color: #fff; }
+.ascent { --s: 13.4vw; --b: min(16vw, 27svh); --trim: calc((var(--edge) + 24px) / 5); position: relative; height: max(var(--screen), 560px); overflow: clip; background: #251d2c; color: #fff; }
 .ascent .words { z-index: 1; }
 /* a little shade behind the words, so they read against the bright sky */
 .ascent .cam::after { content: ''; position: absolute; inset: 0; z-index: 0; background: linear-gradient(80deg, #2b1a14c4, #2b1a1400 50%); }
@@ -289,9 +290,9 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 .told { position: absolute; z-index: 3; left: var(--pad); top: 40svh; width: 22vw; display: grid; justify-items: start; gap: 16px; font-weight: 550; text-shadow: 0 1px 4px #2b1d14; }
 .told .cut { text-shadow: none; }
 .told .cut:hover { background: #fff; }
-.stairs { position: absolute; z-index: 2; right: 0; bottom: 0; height: 100%; display: flex; flex-direction: row-reverse; align-items: end; }
-.stairs li { position: relative; width: var(--s); }
-.peep { position: relative; height: var(--b); margin: 0 calc((var(--s) - var(--b)) / 2) -13px; overflow: clip; overflow-clip-margin: 0; }
+.stairs { position: absolute; z-index: 2; right: calc(var(--edge) + 24px); bottom: var(--edge); height: 100%;   /* 24px inside the right line like the hero cards, standing on the bottom line */ display: flex; flex-direction: row-reverse; align-items: end; }
+.stairs li { position: relative; width: calc(var(--s) - var(--trim)); }
+.peep { position: relative; height: var(--b); margin: 0 calc((var(--s) - var(--trim) - var(--b)) / 2) -13px; overflow: clip; overflow-clip-margin: 0; }
 .bust { width: var(--b); }
 /* a place nobody has earned yet: a shadow with its eyes open */
 .vacant .duelist > img, .vacant .mask > img { filter: brightness(0); }
@@ -345,10 +346,10 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
   :is(.match, .fans, .fighters, .board, .foot) { --gap: 7svh; }
   .told { top: var(--told); right: var(--pad); width: auto; max-width: 480px; gap: 14px; font-size: 16px; line-height: 1.4; }
   .told .cut { order: 1; min-height: 48px; padding: 0 20px; }
-  .stairs { left: 0; right: 0; bottom: calc(var(--low) + 10px); height: auto; flex-direction: column; align-items: stretch; gap: 8px; }
+  .stairs { left: calc(var(--edge) + 24px); right: calc(var(--edge) + 24px); bottom: calc(var(--low) + 10px); height: auto; flex-direction: column; align-items: stretch; gap: 8px; }
   .stairs li { display: grid; width: calc(100% - var(--in)); height: var(--bar); }
-  .k0 { --in: 0px; } .k1 { --in: 7vw; } .k2 { --in: 14vw; } .k3 { --in: 21vw; } .k4 { --in: 28vw; }
-  .riser { grid-area: 1 / 1; display: grid; grid-template: 1fr auto auto 1fr / auto 1fr; column-gap: 14px; height: 100%; padding: 0 calc(var(--bar) * 1.5) 0 var(--pad); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+  .k0 { --in: 0px; } .k1 { --in: 4vw; } .k2 { --in: 8vw; } .k3 { --in: 12vw; } .k4 { --in: 16vw; }
+  .riser { grid-area: 1 / 1; display: grid; grid-template: 1fr auto auto 1fr / auto 1fr; column-gap: 14px; height: 100%; padding: 0 calc(var(--bar) * 1.5) 0 18px; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
   .riser .no { grid-area: 1 / 1 / -1; align-self: center; min-width: .62em; font-size: calc(var(--bar) * .62); }
   .riser b { grid-area: 2 / 2; margin: 0; font-size: clamp(19px, 5.6vw, 28px); line-height: 1; white-space: nowrap; }
   .riser .rec { grid-area: 3 / 2; margin: 1px 0 0; font-size: 13.5px; line-height: 1.2; }
@@ -356,10 +357,10 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
   .bust { width: 100%; }
   /* on a phone the painting sits lower, its sky fades up into a plain colour and the words get that space */
   .scene { --drop: 21svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
-  .cam > .bg { -webkit-mask: linear-gradient(#0000, #000 15%); mask: linear-gradient(#0000, #000 15%); }
+  .cam .bg { -webkit-mask: linear-gradient(#0000, #000 15%); mask: linear-gradient(#0000, #000 15%); }
   /* the top of this painting is grey cloud, so here the sunset lower down is carried up into the plain colour instead */
   .s-bowl, .bowl-ground { background: #dfa98c; }
-  .bowl .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
+  .bowl .cam .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
   .scene .words { top: calc(var(--top) + 3.5svh - var(--drop)); }
   .shot h3 { display: block; text-align: left; font-size: min(12.5vw, 7.6svh); }
   .s-win h3 { font-size: min(10.5vw, 6.4svh); }
@@ -449,6 +450,11 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 /* on a phone only a sliver of the neighbours shows, so their names would be cut */
 @media (max-width: 599px) and (min-height: 501px), (max-width: 479px) { .fighters.pinned .card figcaption { display: none; } }
 @media (min-width: 600px) and (max-height: 719px) { .fighters.pinned .card figcaption { display: none; } }
+/* a held scene is never taller than the screen, so nothing at its bottom ends up on the frame's bottom line or below it (a short laptop or the app's pane) */
+@media (min-width: 600px) and (min-height: 501px) and (max-height: 620px) {
+  .pinned .yard, .pinned .yard > div, .shot, .match.pinned .trip, .match.pinned .trip > div, .fighters.pinned [data-deep], .town { min-height: 0; }
+  .fans .window { min-height: var(--screen); }
+}
 /* a wide, short window: the whole red card fits under the menu, masks and all */
 @media (min-width: 600px) and (min-height: 501px) and (max-height: 779px) {
   .name { font-size: min(24.2cqw, (100svh - 290px) / 1.14); }
@@ -513,7 +519,7 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 @media (max-aspect-ratio: 1 / 1) and (min-width: 600px) and (min-height: 501px) {
   .s-bowl .scene { --drop: 15svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
   .s-bowl { background: #dfa98c; }
-  .s-bowl .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
+  .s-bowl .cam .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
   .s-bowl .words { top: calc(var(--top) + 4svh - var(--drop)); }
   .s-bowl .mask { width: 7%; top: 10%; }
   .giver-l { left: 50%; }
@@ -524,7 +530,7 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
   /* the words and the button stand in the sky, above the great cup */
   .ascent { --s: 14.6vw; --b: 15vw; }
   .ascent .scene { --drop: 24svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
-  .ascent .cam > .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
+  .ascent .cam .bg { -webkit-mask: linear-gradient(#0000 3%, #000 34%); mask: linear-gradient(#0000 3%, #000 34%); }
   .ascent .words { top: calc(var(--top) + 4svh - var(--drop)); }
   .told { top: calc(var(--top) + 4svh + 16vw); width: 46vw; font-size: 18px; }
 }

@@ -1,11 +1,29 @@
 'use client';
-import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, lag, land, leave, touch, MOVE } from '../lib/motion';
+import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, folds, lag, land, leave, native, opened, own, touch, MOVE } from '../lib/motion';
 
 // Scrolling for the landing page: smooth on a computer, the phone's own scrolling on a phone.
 // Must come before the sections, so they measure themselves inside it.
+
+// On a phone a scene that is not told yet waits out of sight, and the browser does not load a picture it cannot see coming. The painting then popped in after you had already
+// arrived. So once the first screen is up the rest is fetched quietly, top to bottom, three at a time, and opened ahead.
+async function ahead(page: HTMLElement, left: () => boolean) {
+  const all = [...page.querySelectorAll<HTMLImageElement>('img[loading="lazy"]')];
+  await opened;
+  await Promise.all([0, 1, 2].map(async () => {
+    for (let p = all.shift(); p && !left(); p = all.shift()) {
+      const pic = p; pic.loading = 'eager';
+      if (!pic.complete) await new Promise(done => { pic.addEventListener('load', done, { once: true }); pic.addEventListener('error', done, { once: true }); });
+      await pic.decode().catch(() => {});
+    }
+  }));
+}
 export default function Smooth() {
   useGSAP(() => {
     if (matchMedia('(hover: hover) and (min-width: 600px)').matches && matchMedia(MOVE).matches) ScrollSmoother.create({ wrapper: '#smooth-wrapper', content: '#smooth-content', smooth: 0.9, effects: false });
+    // before the sections set themselves up: a phone has its own styles for their scenes (app/phone.css)
+    const page = document.getElementById('smooth-content')!; let gone = false;
+    if (own()) { page.classList.add('easy'); ahead(page, () => gone); }
+    return () => { gone = true; page.classList.remove('easy'); };
   });
   useGSAP((_, safe) => {
     let off = () => {};
@@ -22,11 +40,19 @@ export default function Smooth() {
       let rest = 0; const carried: HTMLElement[] = [];
       const moved = () => { root.classList.remove('rest'); clearTimeout(rest); rest = window.setTimeout(() => root.classList.add('rest'), 1300); };
       if (!touch()) { addEventListener('scroll', moved, { passive: true }); moved(); }
-      off = () => { removeEventListener('scroll', moved); clearTimeout(rest); root.classList.remove('rest'); };
+      const flat = own() && !native() ? folds() : () => {};
+      off = () => { flat(); removeEventListener('scroll', moved); clearTimeout(rest); root.classList.remove('rest'); };
       // a painting leaves the way it came: as a card
       if (matchMedia(MOVE).matches) document.querySelectorAll<HTMLElement>('[data-deep]').forEach(leave);
       // the frame's lines shrink away while one section slides over another, and draw themselves again in the new one
-      if (matchMedia(MOVE).matches) {
+      if (own()) {
+        // on a phone they do it once, in their own time, when the next section reaches the middle. Following the thumb would draw the whole frame again on every step
+        const bar = document.querySelector('.bar')!, flat = bar.querySelectorAll<HTMLElement>(':scope > .ln.h'), tall = bar.querySelectorAll<HTMLElement>(':scope > .ln.v'), bit = bar.querySelector<HTMLElement>(':scope > .ln.x')!;
+        const draw = (l: HTMLElement, way: string, out: string, back: string) => l.animate([{ transform: `${way}(1)`, transformOrigin: out, easing: 'cubic-bezier(.6, 0, .8, .3)' }, { transform: `${way}(0)`, transformOrigin: out, offset: 0.4 }, { transform: `${way}(0)`, transformOrigin: back, offset: 0.4, easing: 'cubic-bezier(.2, .7, .2, 1)' }, { transform: `${way}(1)`, transformOrigin: back }], { duration: 900 });
+        let runs: Animation[] = [];
+        const again = () => { if (runs.some(r => r.playState === 'running')) return; runs = [...[...flat].map(l => draw(l, 'scaleX', '100% 50%', '0 50%')), ...[...tall].map(l => draw(l, 'scaleY', '50% 100%', '50% 0')), bit.animate([{ opacity: 1 }, { opacity: 0, offset: 0.1 }, { opacity: 0, offset: 0.8 }, { opacity: 1 }], { duration: 900 })]; };
+        document.querySelectorAll<HTMLElement>('main > section + section, .foot').forEach(s => ScrollTrigger.create({ trigger: s, start: 'top 50%', onEnter: again, onLeaveBack: again }));
+      } else if (matchMedia(MOVE).matches) {
         const bar = document.querySelector('.bar')!, flat = bar.querySelectorAll<HTMLElement>(':scope > .ln.h'), tall = bar.querySelectorAll<HTMLElement>(':scope > .ln.v'), bit = bar.querySelector<HTMLElement>(':scope > .ln.x')!;
         const draw = (p: number) => {
           const out = p < 0.5, size = gsap.utils.clamp(0, 1, Math.abs(p - 0.5) * 2.5 - 0.1);
@@ -40,7 +66,11 @@ export default function Smooth() {
         document.querySelectorAll<HTMLElement>('main > section + section, .foot').forEach((s, i) => ScrollTrigger.create({ trigger: s, start: 'top bottom', end: 'top top', onUpdate: t => to(i + t.progress) }));
       }
       // the lines in the plain colour draw themselves as you scroll into them, and shrink again as the painting takes over
-      if (matchMedia(MOVE).matches) document.querySelectorAll<HTMLElement>(':is(section, .foot) > .lines, :is(.slab, .yard) .lines').forEach(l => {
+      if (own()) document.querySelectorAll<HTMLElement>(':is(section, .foot) > .lines, :is(.slab, .yard) .lines').forEach(l => {
+        l.classList.add('inks');   // a phone draws them by itself (.inks in app/phone.css), it is only told when
+        ScrollTrigger.create({ trigger: l.closest('section, .foot'), start: 'top 92%', onEnter: () => l.classList.add('inked'), onLeaveBack: () => l.classList.remove('inked') });
+      });
+      else if (matchMedia(MOVE).matches) document.querySelectorAll<HTMLElement>(':is(section, .foot) > .lines, :is(.slab, .yard) .lines').forEach(l => {
         gsap.timeline({ defaults: { ease: 'power1.inOut', duration: 1 }, scrollTrigger: { trigger: l.closest('section, .foot'), start: 'top 96%', end: 'top 20%', scrub: lag() } })
           .from(l.querySelectorAll('.v'), { scaleY: 0, duration: 0.7, ease: 'power2.out' }, 0).from(l.querySelectorAll('.h'), { scaleX: 0, stagger: 0.15 }, 0.2).from(l.querySelectorAll('.cross'), { scale: 0, rotation: 90, duration: 0.4, stagger: 0.06 }, 0.8);
         const gone = gsap.timeline({ defaults: { ease: 'power1.inOut', duration: 1, immediateRender: false }, scrollTrigger: l.closest('.yard') ? undefined : { trigger: l.closest('section, .foot'), start: () => 'top top-=' + innerHeight * 0.08, end: () => '+=' + innerHeight * 0.5, scrub: lag(), invalidateOnRefresh: true } });

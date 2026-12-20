@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, ScrollTrigger, useGSAP, hold, lag, opened, MOVE, SMALL, WIDE } from '../lib/motion';
+import { gsap, ScrollTrigger, useGSAP, follow, hold, lag, opened, own, ride, MOVE, SMALL, WIDE } from '../lib/motion';
 import { DECK } from '../lib/deck';
 import { GAMES } from '../lib/data';
 import { useShelf } from '../lib/me';
@@ -48,17 +48,20 @@ export default function Hero() {
       const turn = (to: number) => { gsap.to(s, { at: to, duration: 0.9, ease: 'power3.inOut', overwrite: 'auto', onUpdate: draw }); };
       deal.current = i => { const now = Math.round(s.at); turn(now + wrap(i - now)); };
 
-      const t = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { ...hold(stage as HTMLElement, 1.5), scrub: lag(), onRefresh: again } });
+      const mine = own(), held = hold(stage as HTMLElement, 1.5, 1), t = gsap.timeline({ defaults: { ease: 'none' }, ...(mine ? { paused: true } : { scrollTrigger: { ...held, scrub: lag(), onRefresh: again } }) });
+      if (!mine) t.fromTo(s, { open: 1 }, { open: 0, duration: 0.36, ease: 'power2.inOut', immediateRender: false, onUpdate: draw }, 0.04);
       t.to(q('h1, .lede > :not(.ln)'), { y: -70, autoAlpha: 0, duration: 0.24, ease: 'power1.in' }, 0).to(q('.opening > .lines .ln, .lede > .ln'), { scale: 0, duration: 0.24, ease: 'power1.in' }, 0)
-        .fromTo(s, { open: 1 }, { open: 0, duration: 0.36, ease: 'power2.inOut', immediateRender: false, onUpdate: draw }, 0.04)
-        .fromTo(q('.cam'), { scale: 1 }, { scale: small ? 1.2 : 1.28, duration: 0.9, ease: 'power1.inOut' }, 0).fromTo(q('.scene > .fg'), { scale: 1, yPercent: 0 }, { scale: 1.45, yPercent: 9, duration: 0.9, ease: 'power1.inOut' }, 0)
+        .fromTo(q('.cam'), { scale: 1 }, { scale: small ? 1.2 : 1.28, duration: 0.9, ease: 'power1.inOut' }, 0).fromTo(q('.scene .fg'), { scale: 1, yPercent: 0 }, { scale: 1.45, yPercent: 9, duration: 0.9, ease: 'power1.inOut' }, 0)
         .fromTo(q('.dim'), { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.36)
         .to(q('.fan'), { x: () => (small ? 0 : innerWidth * 0.22), y: () => (small ? -innerHeight * 0.12 : middle(q('.about')[0]) - middle(q('.fan')[0])), scale: small ? 1 : 0.88, duration: 0.44, ease: 'power2.inOut' }, 0.36)
         .fromTo(q('.about .ln.h'), { scaleX: 0 }, { scaleX: 1, duration: 0.3, stagger: 0.05, ease: 'power2.out' }, 0.64).fromTo(q('.about .ln.v'), { scaleY: 0 }, { scaleY: 1, duration: 0.3, ease: 'power2.out' }, 0.68).fromTo(q('.about .cross'), { scale: 0 }, { scale: 1, duration: 0.1 }, 0.86)
         .fromTo(q('.about > :not(.lines)'), { y: 60, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.2, stagger: 0.05, ease: 'power3.out' }, 0.72).to({}, { duration: 0.22 });
+      // on a phone the fan keeps dealing itself round until you scroll, so only its closing is still done here
+      const shut = gsap.parseEase('power2.inOut'), off = mine ? ride(t, held.trigger) : () => {};
+      if (mine) follow(held.trigger, p => { const at = p * t.duration(), open = 1 - shut(gsap.utils.clamp(0, 1, (at - 0.04) / 0.36)); el.current?.classList.toggle('city-in', at > 0.2); if (open !== s.open) { s.open = open; draw(); } });
 
       // every few seconds the next ghost steps forward, until you start scrolling
-      const next = gsap.delayedCall(2.8, () => { if (t.scrollTrigger!.progress < 0.01 && !document.hidden) turn(Math.round(s.at) + 1); next.restart(true); }).pause();
+      const next = gsap.delayedCall(2.8, () => { if ((mine ? scrollY < 8 : t.scrollTrigger!.progress < 0.01) && !document.hidden) turn(Math.round(s.at) + 1); next.restart(true); }).pause();
       const seen = ScrollTrigger.create({ trigger: el.current, start: 'top bottom', end: 'bottom top', onToggle: v => next.paused(!v.isActive) });
       const intro = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } })
         .from(q('.hand'), { yPercent: 60, scale: 0.8, duration: 1.1 }, 0).from(q('.hand'), { autoAlpha: 0, duration: 0.2, ease: 'none' }, 0)
@@ -66,7 +69,7 @@ export default function Hero() {
         .from(q('h1 i'), { yPercent: 110, duration: 1, stagger: 0.09 }, 0.1).from(q('.lede > :not(.ln)'), { y: 24, autoAlpha: 0, duration: 0.8, stagger: 0.07 }, 0.35)
         .from(q('.opening > .lines .ln'), { scaleX: 0, duration: 1.1, ease: 'expo.inOut' }, 0.2).from(q('.lede > .ln'), { scaleY: 0, duration: 0.9, ease: 'expo.inOut' }, 0.4);
       opened.then(() => { if (alive) { intro.play(); if (seen.isActive) next.paused(false); } });
-      return () => { alive = false; next.kill(); el.current?.classList.remove('pinned'); s.open = 1; again(); };
+      return () => { alive = false; off(); next.kill(); el.current?.classList.remove('pinned'); s.open = 1; again(); };
     });
     return () => fit.disconnect();
   }, { scope: el });
@@ -74,7 +77,7 @@ export default function Hero() {
   return (
     <section ref={el} id="mask" className="hero">
       <div className="stage"><div className="opening" data-deep>
-        <div className="vista"><Scene name="city" fx={0.56} alt="A city on the water at sunset, with a giant fallen mask in the lagoon" now /><i className="dim" data-fade /></div>
+        <div className="vista"><Scene name="city" fx={0.56} alt="A city on the water at sunset, with a giant fallen mask in the lagoon" now phone="city" /><i className="dim" data-fade /></div>
         <Lines h={[100]} />
         <h1><span><i>Compete.</i></span> <span><i>Stream it.</i></span> <span><i>Stay masked.</i></span></h1>
         <div className="lede"><i className="ln v" />

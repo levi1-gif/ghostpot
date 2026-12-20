@@ -53,9 +53,8 @@ export default function Frame() {
       const [r, g, u] = hit ? getComputedStyle(hit).color.match(/[\d.]+/g)!.map(Number) : [0, 0, 0];
       el.classList.toggle('on-dark', r * 0.3 + g * 0.6 + u * 0.1 > 140);
       el.classList.toggle('past', !home && y > 40); el.classList.toggle('down', y > 40);
-      el.classList.toggle('clear', !!hit?.closest('.fighters .stage'));
-      // on the landing page the name steps aside while words slide under it
-      if (home) {
+      // on the landing page the name steps aside while words slide under it. Not while the bar is away: looking at what is under it costs a phone time while you scroll
+      if (home && !(hand && el.classList.contains('off') && y > was)) {
         const n = el.querySelector('.home')!.getBoundingClientRect();
         // or while a card passes there whose colour is not the one under the menu button
         const at = document.elementsFromPoint(n.left + n.width * 0.6, n.top + n.height / 2).find(e => !el.contains(e) && !e.closest('#loader, .menu')), [a, b, c] = at ? getComputedStyle(at).color.match(/[\d.]+/g)!.map(Number) : [r, g, u];

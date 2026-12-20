@@ -1,0 +1,96 @@
+/* The landing page on a phone (own in lib/motion.ts, .easy is set in components/Smooth.tsx).
+   It tells the same stories as a computer, but the browser runs them on the thread that moves the page, see ride and hang in lib/motion.ts. That only stays light while there are
+   few big pictures at once. So before you add anything that moves with the scrolling, or will-change, measure it on a slow phone: how many pieces as big as the screen are there? */
+.easy [data-deep], .easy [data-deep] *, .easy .town * { will-change: auto !important; }
+.easy [data-fade], .easy .say > * { filter: none !important; }
+.easy section:not(.moving) [data-deep] { visibility: visible; }
+.easy :is([data-deep], .town) { overflow: clip; }
+
+/* A card comes up tilted, lies flat while its story is told, and folds away at the top. Its cut corners are four small pieces that
+   shrink into the edges as it opens. One sheet with all four on it would be as big as the screen, and cost a phone as much as another painting.
+   The same numbers as card and unfold in lib/motion.ts, calmer than on a computer: on a narrow screen a little goes far */
+@keyframes card-comes { from { transform: perspective(136svh) rotate(-3deg) rotateY(4.2deg) rotateX(-5.7deg) scale(.9); } to { transform: perspective(136svh) rotate(0deg) rotateY(0deg) rotateX(0deg) scale(1); } }
+@keyframes card-goes { from { transform: perspective(136svh) rotate(0deg) rotateY(0deg) rotateX(0deg) scale(1); } to { transform: perspective(136svh) rotate(3deg) rotateY(-4.2deg) rotateX(5.7deg) scale(.9); } }
+@keyframes cut-flat { from { transform: none; } to { transform: translateY(-50%) scaleY(0); } }
+@keyframes cut-thin { from { transform: none; } to { transform: translateX(-50%) scaleX(0); } }
+@keyframes cut-small { from { transform: none; } to { transform: translate(50%, 50%) scale(0); } }
+.easy .cuts { --cut: cut-flat; overflow: visible; }
+.easy .cuts > :nth-child(4) { --cut: cut-thin; } .easy .cuts > :nth-child(5) { --cut: cut-small; }
+.easy :where(.track [data-deep], .opening, .yard > [data-deep], .town) > .cuts { visibility: visible; }
+@supports (animation-timeline: view()) {
+  .easy :is(.hero, .games, .track, .stay) { view-timeline: --card; }
+  .easy .moving :where(.track [data-deep]) { animation: linear card-comes, linear card-goes; animation-timeline: --card, --card; animation-range: entry 0% entry 100%, exit 0% exit 100%; }
+  .easy .moving :where(.opening, .yard > [data-deep]) { animation: linear card-goes; animation-timeline: --card; animation-range: exit 0% exit 100%; }
+  .easy .moving :where(.town) { animation: linear card-comes; animation-timeline: --card; animation-range: entry 0% entry 100%; }
+  .easy .moving :where(.track [data-deep]) > .cuts > i { animation: linear both var(--cut), linear forwards reverse var(--cut); animation-timeline: --card, --card; animation-range: entry 64% entry 100%, exit 0% exit 36%; }
+  .easy .moving :where(.opening, .yard > [data-deep]) > .cuts > i { animation: linear both reverse var(--cut); animation-timeline: --card; animation-range: exit 0% exit 36%; }
+  .easy .moving :where(.town) > .cuts > i { animation: linear both var(--cut); animation-timeline: --card; animation-range: entry 64% entry 100%; }
+}
+/* an older phone cannot do this by itself: folds and hang in lib/motion.ts do it, for the parts that are near the screen */
+@supports not (animation-timeline: view()) { .easy .moving .hung { will-change: transform !important; } }
+.easy .cuts > b { display: none; }
+
+/* the frame's thin lines are pieces of their own, or the frame is a sheet as big as the screen that only holds four lines */
+@media (hover: none) { .bar > .ln { will-change: transform; } }
+
+/* an upright phone has one picture for the three layers of a scene (Upright in components/Scene.tsx). Its sky is already faded out, so it needs no mask */
+@media (max-width: 479px) and (orientation: portrait) {
+  .upright ~ .upright, .single .cam ~ .upright { display: none; }
+  .single .cam .bg { -webkit-mask: none !important; mask: none !important; }
+}
+
+/* the first screen: once you are in the city its buttons are gone */
+.easy .city-in .lede a { pointer-events: none; }
+
+/* face to face: the two sides are doors in front of the great cup. Each is cut inside its own picture, so the phone only has to slide it */
+.fog { display: none; }
+.easy .s-face { z-index: 2; background: none; }
+.easy .s-face::after { display: none; }
+.easy .half { clip-path: none; overflow: visible; }
+.easy .half.l img { clip-path: polygon(0 0, calc(53.5% - 4px) 0, calc(46.5% - 4px) 100%, 0 100%); }
+.easy .half.r img { clip-path: polygon(calc(53.5% + 4px) 0, 100% 0, 100% 100%, calc(46.5% + 4px) 100%); }
+.easy .half.l::after { content: ''; position: absolute; inset: 0; background: #fff4dc; clip-path: polygon(calc(53.5% - 5px) 0, calc(53.5% + 5px) 0, calc(46.5% + 5px) 100%, calc(46.5% - 5px) 100%); }
+.easy .fog { display: block; position: absolute; z-index: 2; inset: auto 0 0; height: calc(var(--low) + 200px); background: linear-gradient(#1a142400, #1a1424 58%); }
+.easy .veil { display: none; }
+/* fewer coins, and they only spin while they fall */
+.easy .coin { animation-play-state: paused; }
+.easy :is(.pours .s-bowl, .rains .rain, .thrown) .coin { animation-play-state: running; }
+.easy .s-bowl .coin { top: 0; left: calc(60% + var(--i) * 2.6%); }
+.easy .s-bowl .coin:nth-of-type(5n), .easy .rain .coin:nth-child(n + 9) { display: none; }
+
+/* the light around a fighter is a small picture here (glow in art-src/phone.py). Blurring it live cost as much as the rest of the section together */
+.easy .fighters .card::after { content: ''; position: absolute; inset: -20.85%; inset-block: calc(var(--w) * -.2085); background: var(--glow) 50% / 100% 100% no-repeat; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.easy .fighters .card.on::after { opacity: 1; }
+.easy .fighters .neon { filter: none; will-change: auto; }
+
+/* the dark behind the words comes by itself, not step by step from the script */
+.easy .fans .window::after { opacity: 0; transition: opacity .5s; }
+.easy .fans .window.dusk::after { opacity: 1; }
+/* the crowd never stands still */
+@keyframes sway { to { transform: translateY(var(--up)) rotate(var(--tip)); } }
+.easy .tier { --up: -6px; --tip: -.6deg; }
+.easy .moving .tier { animation: sway 1.5s ease-in-out infinite alternate; }
+.easy .moving .tier:nth-child(2) { --up: -11px; --tip: .6deg; animation-duration: 1.3s; }
+.easy .moving .tier:nth-child(3) { --up: -15px; animation-duration: 1.1s; }
+
+/* the lines in the plain colour draw themselves once, as you come to them */
+.inks .ln { transition: scale 1s cubic-bezier(.2, .7, .2, 1); } .inks .h { transition-delay: .1s; } .inks .cross { transition: scale .5s .5s, rotate .5s .5s; }
+.inks:not(.inked) .v { scale: 1 0; } .inks:not(.inked) .h { scale: 0 1; } .inks:not(.inked) .cross { scale: 0; rotate: 90deg; }
+/* A section's own lines end with it. The ones in the next colour belong to the next section (.carry), or two sets stand side by side and hang down over its painting */
+.easy section.turned > .lines:not(.carry) { visibility: hidden; }
+/* the lines above the last painting end where it begins, or they would make the page longer than it is */
+.easy .foot > .lines { height: 60svh; }
+
+/* spacing and lines */
+@media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
+  /* the same space above and under the words in every part of plain colour */
+  .film .slab { padding: 14svh 0 12svh; }
+  .pinned .intro { padding-bottom: 20svh; }
+  /* one line runs from the trailer on into the next part, and ends behind the prize */
+  .upcoming .lines { height: 68svh; }
+  .upcoming .lines .v:last-child { left: 90% !important; }
+  /* Pick your game stands in an open box: the tall lines stop at the one above the words and go on from the one under them, so none runs through a word */
+  .yard .lines .h:nth-child(3), .yard .lines .cross:is(:nth-child(5), :nth-child(7)) { top: 20% !important; }
+  .yard .lines .h:nth-child(4), .yard .lines .cross:is(:nth-child(6), :nth-child(8)) { top: 60% !important; }
+  .yard .lines .v { background: linear-gradient(currentColor 20%, #0000 20% 60%, currentColor 60%); }
+}
