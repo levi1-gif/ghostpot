@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, useGSAP, lag, arrive, PIN } from '../lib/motion';
+import { gsap, useGSAP, lag, arrive, hold, PIN, TURNED } from '../lib/motion';
 import { tall, wide } from '../lib/art';
 import { PLACES, amount, coins } from '../lib/data';
 import { useShelf } from '../lib/me';
@@ -17,7 +17,8 @@ export default function Match() {
 
   useGSAP(() => {
     const mm = gsap.matchMedia(), q = gsap.utils.selector(el);
-    mm.add(PIN, () => {
+    mm.add({ move: PIN, turned: TURNED }, c => {
+      if (!c.conditions!.move) return;
       el.current!.classList.add('pinned');
       const stage = q('.trip')[0], [face, bowl, arena, win] = q('.shot') as HTMLElement[];
       arrive(q('[data-deep]')[0] as HTMLElement, stage, q('.s-face h3'));
@@ -25,7 +26,7 @@ export default function Match() {
       // the numbers follow the story's own clock, so they are right whichever way and however fast you scroll
       const ramp = (t: number, at: number, by: number) => by * gsap.utils.clamp(0, 1, (t - at) / 0.2);
       const show = (node: HTMLElement, v: number) => { const text = amount(Math.round(v / 100) * 100); if (node.textContent !== text) node.textContent = text; };
-      const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, scrollTrigger: { trigger: stage, start: 'top top', end: '+=470%', pin: true, scrub: lag(), invalidateOnRefresh: true } });
+      const tl = gsap.timeline({ defaults: { ease: 'power2.inOut' }, scrollTrigger: { ...hold(stage as HTMLElement, 4.7), scrub: lag() } });
       const words = (shot: string, at: number) => { tl.fromTo(q(`${shot} h3 i`), { yPercent: 130 }, { yPercent: 0, duration: 0.4, stagger: 0.08, ease: 'power3.out' }, at); };
       const note = (shot: string, at: number) => { tl.fromTo(q(`${shot} .note`), { y: 60, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.2, ease: 'power3.out' }, at); };
       const bye = (shot: string, at: number) => { tl.to(q(`${shot} .note`), { y: 60, autoAlpha: 0, duration: 0.12, immediateRender: false }, at); };
@@ -82,7 +83,7 @@ export default function Match() {
   return (
     <section ref={el} id="match" className="match">
       <Lines v={[33, 66]} h={[22]} />
-      <div className="trip"><div data-deep>
+      <div className="track"><div className="trip"><div data-deep>
         <h2 className="sr">How a cup works</h2>
         <div className="shot s-face">
           <div className="half l"><img {...wide('city-coral')} width={1344} height={756} alt="" loading="lazy" /></div>
@@ -117,7 +118,7 @@ export default function Match() {
         </div>
         <i className="flash" aria-hidden="true" />
         <Cuts />
-      </div></div>
+      </div></div></div>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { gsap, useGSAP, card, lag, unfold, MOVE } from '../lib/motion';
+import { gsap, useGSAP, card, hold, lag, unfold, MOVE, TURNED } from '../lib/motion';
 import { wide } from '../lib/art';
 import { ARENAS, GAMES, OTHER } from '../lib/data';
 import { ownLook } from '../lib/look';
@@ -15,10 +15,11 @@ export default function Games() {
   // a game the owner took off the site is not on the list
   useEffect(() => { if (hidden.includes(on)) setOn(Math.max(0, GAMES.findIndex((_, i) => !hidden.includes(i)))); }, [hidden, on]);
   useGSAP(() => {
-    gsap.matchMedia().add(MOVE, () => {
+    gsap.matchMedia().add({ move: MOVE, turned: TURNED }, c => {
+      if (!c.conditions!.move) return;
       const { small, lean } = card(), all = el.current!.querySelector<HTMLElement>('.worlds')!, t = gsap.timeline({
         defaults: { ease: 'none' }, onUpdate: () => setHere(t.progress() > 0.6),
-        scrollTrigger: { id: 'games', trigger: '.yard', start: 'top top', end: '+=130%', pin: true, scrub: lag(), invalidateOnRefresh: true }
+        scrollTrigger: { ...hold(el.current!.querySelector<HTMLElement>('.yard')!, 1.3), scrub: lag() }
       });
       el.current!.classList.add('pinned'); setHere(false);
       gsap.from('.intro h2 i', { yPercent: 115, duration: 0.9, stagger: 0.09, ease: 'expo.out', scrollTrigger: { trigger: el.current, start: 'top 45%' } });

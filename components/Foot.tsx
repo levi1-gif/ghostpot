@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, ScrollTrigger, useGSAP, lag, arrive, PIN } from '../lib/motion';
+import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, close, lag, arrive, PIN } from '../lib/motion';
 import { FIGHTERS, PAGES } from '../lib/data';
 import { Mask, Wordmark } from './Eyes';
 import Scene, { Cuts, Lines } from './Scene';
@@ -17,10 +17,12 @@ export default function Foot() {
       const q = gsap.utils.selector(el), town = q('.town')[0] as HTMLElement, base = q('.base')[0] as HTMLElement;
       el.current!.classList.add('pinned');
       arrive(town);
-      gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: town, start: 'top bottom', end: 'top top', scrub: lag() } })
+      gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: town, start: 'top bottom', end: 'top top', scrub: close() } })
         .fromTo(q('.night .cam'), { scale: 1.16 }, { scale: 1.05 }, 0).fromTo(q('.night .fg'), { scale: 1.5 }, { scale: 1.1 }, 0);
       // the pin holds the box around the city, so it never fights with the city's own opening
-      ScrollTrigger.create({ trigger: town.parentElement, start: 'top top', endTrigger: base, end: 'bottom bottom', pin: true, pinSpacing: false });
+      // (on a phone the browser holds it, see hold in lib/motion.ts)
+      if (!ScrollSmoother.get()) town.parentElement!.classList.add('stays');
+      else ScrollTrigger.create({ trigger: town.parentElement, start: 'top top', endTrigger: base, end: 'bottom bottom', pin: true, pinSpacing: false });
       gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: town, start: 'top 55%', end: '+=85%', scrub: lag() } })
         .to(q('.night .cam'), { scale: 1, duration: 1 }, 0).to(q('.night .fg'), { scale: 1, duration: 1 }, 0)
         .fromTo(q('.call h2 i'), { yPercent: 130 }, { yPercent: 0, duration: 0.45, stagger: 0.1, ease: 'power3.out' }, 0.05).fromTo(q('.meet'), { y: 50, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.3, ease: 'power3.out' }, 0.4);

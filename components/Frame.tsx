@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { gsap, useGSAP, opened, top, MOVE } from '../lib/motion';
+import { gsap, useGSAP, opened, top, touch, MOVE } from '../lib/motion';
 import { FIGHTERS, PAGES } from '../lib/data';
 import { DECK } from '../lib/deck';
 import { BACKS, EYES } from '../lib/look';
@@ -19,31 +19,36 @@ export default function Frame() {
 
   useGSAP(() => {
     const root = document.documentElement;
-    const at = { x: 0, y: 0 }, put = () => { root.style.setProperty('--lx', at.x.toFixed(2)); root.style.setProperty('--ly', at.y.toFixed(2)); };
+    // every ghost on the page listens to these two numbers, so on a phone they wait until the page stands still. They used to redraw the whole page in the middle of a swipe
+    const hand = touch(); let moved = 0; const still = () => !hand || performance.now() - moved > 700, note = () => { moved = performance.now(); }; if (hand) addEventListener('scroll', note, { passive: true });
+    const at = { x: 0, y: 0 }, put = () => { if (!still()) return; root.style.setProperty('--lx', at.x.toFixed(2)); root.style.setProperty('--ly', at.y.toFixed(2)); };
     const x = gsap.quickTo(at, 'x', { duration: 0.5, ease: 'power3', onUpdate: put }), y = gsap.quickTo(at, 'y', { duration: 0.5, ease: 'power3', onUpdate: put });
     gsap.matchMedia().add(MOVE, () => {
       const look = (e: PointerEvent) => { if (e.pointerType === 'mouse') { x((e.clientX / innerWidth - 0.5) * 2); y((e.clientY / innerHeight - 0.5) * 2); } };
       addEventListener('pointermove', look, { passive: true });
       // with no mouse to follow, the eyes look around on their own
-      const wander = matchMedia('(hover: hover)').matches ? null : gsap.timeline({ repeat: -1 }).call(() => { x(gsap.utils.random(-1, 1)); y(gsap.utils.random(-1, 1)); }, [], 1.6).to({}, { duration: 1.8 });
+      const wander = matchMedia('(hover: hover)').matches ? null : gsap.timeline({ repeat: -1 }).call(() => { if (still()) { x(gsap.utils.random(-1, 1)); y(gsap.utils.random(-1, 1)); } }, [], 1.6).to({}, { duration: 1.8 });
       // every ghost on the page blinks now and then
-      const blink = gsap.timeline({ repeat: -1, repeatDelay: 4.2 }).call(() => root.classList.add('blink'), [], 1).call(() => root.classList.remove('blink'), [], 1.6);
+      const blink = gsap.timeline({ repeat: -1, repeatDelay: 4.2 }).call(() => { if (still()) root.classList.add('blink'); }, [], 1).call(() => root.classList.remove('blink'), [], 1.6);
       if (home) {
         // the lines draw themselves as the loader clears
         const q = gsap.utils.selector(bar), draw = gsap.timeline({ paused: true, defaults: { duration: 1.1, ease: 'expo.inOut' } }).from(q('.ln.h'), { scaleX: 0 }, 0).from(q('.ln.v'), { scaleY: 0 }, 0.1).from(q('.more, .home, .go, .you'), { autoAlpha: 0, y: -14, duration: 0.6, stagger: 0.06, ease: 'power3.out' }, 0.35);
         opened.then(() => draw.play());
       }
-      return () => { removeEventListener('pointermove', look); wander?.kill(); blink.kill(); root.classList.remove('blink'); };
+      return () => { removeEventListener('pointermove', look); removeEventListener('scroll', note); wander?.kill(); blink.kill(); root.classList.remove('blink'); };
     });
   });
 
   // The frame has no ground of its own, so it takes the text colour of whatever is under the menu button: white on a painting, ink on plain colour.
   // Away from the landing page it also makes room: once you scroll the name goes, and on a phone the whole bar hides on the way down.
   useGSAP(() => {
-    const el = bar.current!; let last = 0, was = scrollY;
+    const el = bar.current!, hand = touch(); let last = 0, was = scrollY, seen = -1;
     const see = (t: number) => {
       if (t - last < 0.14 || document.hidden) return; last = t;
-      const m = el.querySelector('.more')!.getBoundingClientRect(), y = scrollY;
+      const y = scrollY;
+      // on a phone: nothing to look at again while the page stands still, apart from now and then, for what moves by itself
+      if (hand) { if (y === seen && t % 1 > 0.16) return; seen = y; }
+      const m = el.querySelector('.more')!.getBoundingClientRect();
       const hit = document.elementsFromPoint(m.left + m.width / 2, Math.max(m.top, 8) + m.height / 2).find(e => !el.contains(e) && !e.closest('#loader, .menu'));
       const [r, g, u] = hit ? getComputedStyle(hit).color.match(/[\d.]+/g)!.map(Number) : [0, 0, 0];
       el.classList.toggle('on-dark', r * 0.3 + g * 0.6 + u * 0.1 > 140);

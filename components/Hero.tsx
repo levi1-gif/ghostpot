@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, ScrollTrigger, useGSAP, lag, opened, MOVE, SMALL, WIDE } from '../lib/motion';
+import { gsap, ScrollTrigger, useGSAP, hold, lag, opened, MOVE, SMALL, WIDE } from '../lib/motion';
 import { DECK } from '../lib/deck';
 import { GAMES } from '../lib/data';
 import { useShelf } from '../lib/me';
@@ -24,10 +24,12 @@ export default function Hero() {
     // on a computer the card settles in the middle of the two lines around the words
     const middle = (e: HTMLElement) => e.offsetTop + e.offsetHeight / 2;
     const fan = q('.fan')[0] as HTMLElement, lines = q('.opening > .lines')[0] as HTMLElement;
+    // the fan fills the space between the lines: as many cards as fit without hiding each other's faces, the last one ending CLEAR before the line.
+    // Measured only when a size changes, because measuring on every frame makes the browser lay the page out again each time
+    let w = 1, reach = 1, off = 0, last = 1;
+    const tight = (n: number) => (reach - SIZE[n] / 2) / FAR[n];
+    const measure = () => { w = cards[0].offsetWidth; reach = (lines.offsetWidth / 2 - CLEAR) / w; off = lines.offsetLeft + lines.offsetWidth / 2 - fan.offsetLeft - fan.offsetWidth / 2; last = Math.floor(N / 2); while (last > 1 && tight(last) < 0.82) last--; };
     const draw = () => {
-      // the fan fills the space between the lines: as many cards as fit without hiding each other's faces, the last one ending CLEAR before the line
-      const w = cards[0].offsetWidth, reach = (lines.offsetWidth / 2 - CLEAR) / w, off = lines.offsetLeft + lines.offsetWidth / 2 - fan.offsetLeft - fan.offsetWidth / 2;
-      const tight = (n: number) => (reach - SIZE[n] / 2) / FAR[n]; let last = Math.floor(N / 2); while (last > 1 && tight(last) < 0.82) last--;
       cards.forEach((c, i) => {
         // a card past the last place stays inside and fades where it stands
         const d = wrap(i - s.at), a = Math.abs(d), size = along(SIZE, a), far = a > last ? reach - size / 2 : along(FAR, a) * tight(last);
@@ -36,8 +38,8 @@ export default function Hero() {
       });
       setFront(((Math.round(s.at) % N) + N) % N);
     };
-    draw();
-    const fit = new ResizeObserver(draw); fit.observe(lines); fit.observe(fan);
+    const again = () => { measure(); draw(); }; again();
+    const fit = new ResizeObserver(again); fit.observe(lines); fit.observe(fan);
     gsap.matchMedia().add({ move: MOVE, small: SMALL, wide: WIDE }, c => {
       if (!c.conditions!.move) return;
       const small = !!c.conditions!.small, stage = q('.stage')[0];
@@ -46,14 +48,14 @@ export default function Hero() {
       const turn = (to: number) => { gsap.to(s, { at: to, duration: 0.9, ease: 'power3.inOut', overwrite: 'auto', onUpdate: draw }); };
       deal.current = i => { const now = Math.round(s.at); turn(now + wrap(i - now)); };
 
-      const t = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: stage, start: 'top top', end: '+=150%', pin: true, scrub: lag(), invalidateOnRefresh: true, onRefresh: draw } });
+      const t = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { ...hold(stage as HTMLElement, 1.5), scrub: lag(), onRefresh: again } });
       t.to(q('h1, .lede > :not(.ln)'), { y: -70, autoAlpha: 0, duration: 0.24, ease: 'power1.in' }, 0).to(q('.opening > .lines .ln, .lede > .ln'), { scale: 0, duration: 0.24, ease: 'power1.in' }, 0)
         .fromTo(s, { open: 1 }, { open: 0, duration: 0.36, ease: 'power2.inOut', immediateRender: false, onUpdate: draw }, 0.04)
         .fromTo(q('.cam'), { scale: 1 }, { scale: small ? 1.2 : 1.28, duration: 0.9, ease: 'power1.inOut' }, 0).fromTo(q('.scene > .fg'), { scale: 1, yPercent: 0 }, { scale: 1.45, yPercent: 9, duration: 0.9, ease: 'power1.inOut' }, 0)
         .fromTo(q('.dim'), { opacity: 0 }, { opacity: 1, duration: 0.4 }, 0.36)
         .to(q('.fan'), { x: () => (small ? 0 : innerWidth * 0.22), y: () => (small ? -innerHeight * 0.12 : middle(q('.about')[0]) - middle(q('.fan')[0])), scale: small ? 1 : 0.88, duration: 0.44, ease: 'power2.inOut' }, 0.36)
-        .from(q('.about .ln.h'), { scaleX: 0, duration: 0.3, stagger: 0.05, ease: 'power2.out' }, 0.64).from(q('.about .ln.v'), { scaleY: 0, duration: 0.3, ease: 'power2.out' }, 0.68).from(q('.about .cross'), { scale: 0, duration: 0.1 }, 0.86)
-        .from(q('.about > :not(.lines)'), { y: 60, autoAlpha: 0, duration: 0.2, stagger: 0.05, ease: 'power3.out' }, 0.72).to({}, { duration: 0.22 });
+        .fromTo(q('.about .ln.h'), { scaleX: 0 }, { scaleX: 1, duration: 0.3, stagger: 0.05, ease: 'power2.out' }, 0.64).fromTo(q('.about .ln.v'), { scaleY: 0 }, { scaleY: 1, duration: 0.3, ease: 'power2.out' }, 0.68).fromTo(q('.about .cross'), { scale: 0 }, { scale: 1, duration: 0.1 }, 0.86)
+        .fromTo(q('.about > :not(.lines)'), { y: 60, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.2, stagger: 0.05, ease: 'power3.out' }, 0.72).to({}, { duration: 0.22 });
 
       // every few seconds the next ghost steps forward, until you start scrolling
       const next = gsap.delayedCall(2.8, () => { if (t.scrollTrigger!.progress < 0.01 && !document.hidden) turn(Math.round(s.at) + 1); next.restart(true); }).pause();
@@ -64,7 +66,7 @@ export default function Hero() {
         .from(q('h1 i'), { yPercent: 110, duration: 1, stagger: 0.09 }, 0.1).from(q('.lede > :not(.ln)'), { y: 24, autoAlpha: 0, duration: 0.8, stagger: 0.07 }, 0.35)
         .from(q('.opening > .lines .ln'), { scaleX: 0, duration: 1.1, ease: 'expo.inOut' }, 0.2).from(q('.lede > .ln'), { scaleY: 0, duration: 0.9, ease: 'expo.inOut' }, 0.4);
       opened.then(() => { if (alive) { intro.play(); if (seen.isActive) next.paused(false); } });
-      return () => { alive = false; next.kill(); el.current?.classList.remove('pinned'); s.open = 1; draw(); };
+      return () => { alive = false; next.kill(); el.current?.classList.remove('pinned'); s.open = 1; again(); };
     });
     return () => fit.disconnect();
   }, { scope: el });

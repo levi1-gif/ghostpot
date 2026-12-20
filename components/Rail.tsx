@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 export default function Rail() {
   const el = useRef<HTMLDivElement>(null), path = usePathname();
   useEffect(() => {
+    if (matchMedia('(hover: none)').matches) return;
     const rail = el.current!, bar = rail.firstElementChild as HTMLElement;
     let room = 0, run = 0, grab = -1;
     const draw = () => {

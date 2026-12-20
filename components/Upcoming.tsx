@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { gsap, useGSAP, lag, room, MOVE } from '../lib/motion';
+import { gsap, useGSAP, close, room, MOVE } from '../lib/motion';
 import { wide } from '../lib/art';
 import { GAMES, coins, gameName, sides } from '../lib/data';
 import { pick, startsAt, useCups, useShelf } from '../lib/me';
@@ -25,7 +25,7 @@ export default function Upcoming() {
       const q = gsap.utils.selector(el), hold = q('.next-up')[0];
       gsap.from(q('h2 i'), { yPercent: 115, duration: 0.9, stagger: 0.09, ease: 'expo.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
       gsap.from(q('header p'), { y: 30, autoAlpha: 0, duration: 0.8, delay: 0.3, ease: 'power3.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
-      gsap.fromTo(q('.prize-box'), { scale: 0.8, rotation: 10, rotationX: -20, rotationY: -14, transformPerspective: room }, { scale: 1, rotation: 3, rotationX: 0, rotationY: 0, transformPerspective: room, ease: 'none', scrollTrigger: { trigger: hold, start: 'top bottom', end: 'top 34%', scrub: lag(), invalidateOnRefresh: true } });
+      gsap.fromTo(q('.prize-box'), { scale: 0.8, rotation: 10, rotationX: -20, rotationY: -14, transformPerspective: room }, { scale: 1, rotation: 3, rotationX: 0, rotationY: 0, transformPerspective: room, ease: 'none', scrollTrigger: { trigger: hold, start: 'top bottom', end: 'top 34%', scrub: close(), invalidateOnRefresh: true } });
     });
   }, { scope: el });
   // the rows come in one after the other once they are here

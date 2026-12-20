@@ -1,6 +1,6 @@
 'use client';
 import { useRef } from 'react';
-import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, lag, room, MOVE } from '../lib/motion';
+import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, close, hold, room, MOVE, SMALL } from '../lib/motion';
 import { calm, roll } from '../lib/cinema';
 import { TRAILER, TRAILER_LOOP } from '../lib/data';
 import { Cuts, Lines } from './Scene';
@@ -14,10 +14,12 @@ export default function Film() {
   const el = useRef<HTMLElement>(null), small = useRef<HTMLVideoElement>(null), hall = useRef<HTMLDialogElement>(null), big = useRef<HTMLVideoElement>(null);
 
   useGSAP(() => {
-    const q = gsap.utils.selector(el), hold = q('.reel-hold')[0];
-    ScrollTrigger.create({ trigger: hold, start: 'top bottom', end: 'bottom top', onToggle: s => { if (s.isActive && !calm() && !hall.current?.open) small.current?.play().catch(() => {}); else small.current?.pause(); } });
+    const q = gsap.utils.selector(el), reel = q('.reel-hold')[0];
+    ScrollTrigger.create({ trigger: reel, start: 'top bottom', end: 'bottom top', onToggle: s => { if (s.isActive && !calm() && !hall.current?.open) small.current?.play().catch(() => {}); else small.current?.pause(); } });
+    // on a phone it fills the screen and stays a moment before it folds away. Not when it is taller than the screen, because then its end would wait out of sight
+    gsap.matchMedia().add(SMALL, () => { const slab = q('.slab')[0] as HTMLElement; if (slab.offsetHeight <= innerHeight * 1.15) ScrollTrigger.create(hold(slab, 0.3)); });
     gsap.matchMedia().add(MOVE, () => {
-      gsap.fromTo(q('.reel-box'), { scale: 0.72, rotation: LEAN - 8, rotationX: -22, rotationY: 14, transformPerspective: room }, { scale: 1, rotation: LEAN, rotationX: 0, rotationY: 0, transformPerspective: room, ease: 'none', scrollTrigger: { trigger: hold, start: 'top bottom', end: 'top 30%', scrub: lag(), invalidateOnRefresh: true } });
+      gsap.fromTo(q('.reel-box'), { scale: 0.72, rotation: LEAN - 8, rotationX: -22, rotationY: 14, transformPerspective: room }, { scale: 1, rotation: LEAN, rotationX: 0, rotationY: 0, transformPerspective: room, ease: 'none', scrollTrigger: { trigger: reel, start: 'top bottom', end: 'top 30%', scrub: close(), invalidateOnRefresh: true } });
       gsap.from(q('h2 i'), { yPercent: 115, duration: 0.9, stagger: 0.09, ease: 'expo.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
       gsap.from(q('header p'), { y: 30, autoAlpha: 0, duration: 0.8, delay: 0.3, ease: 'power3.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
     });

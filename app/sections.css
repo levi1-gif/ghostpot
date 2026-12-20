@@ -52,6 +52,17 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 .moving :is([data-deep], .worlds, .world.on, .scape img, .champ, .cam, .scene > .fg, .half, .half img, .foe, .window, .stands, .crowd, .tier, .far, .neon, .peeker) { will-change: transform; }
 .moving .champ svg { will-change: transform; }
 .rest :is(.moving, .fan) :is([data-deep], .worlds, .world.on, .scape img, .champ, .champ svg, .cam, .scene > .fg, .half, .half img, .foe, .window, .stands, .crowd, .tier, .far, .neon, .peeker, .card), .rest .pinned .worlds, .rest .fighters.pinned .card { will-change: auto !important; }
+/* a phone only draws the sections that are near */
+.lean :is(section, .foot):not(.moving) :is([data-deep], .town) { visibility: hidden; }
+/* and keeps fewer pictures ready there, because each one takes memory: these only stir when the eyes wander */
+.lean .moving :is(.scape img, .neon, .peeker, .champ svg) { will-change: auto; }
+.lean .fire { mix-blend-mode: normal; }
+/* a scene the browser itself holds on the screen while you scroll on (hold in lib/motion.ts): its part is made taller by that many screens */
+.lasts::after { content: ''; display: block; height: calc(var(--screen) * var(--far)); }
+.lasts.lasts > :first-child { position: sticky; top: 0; }
+.stay.stays { position: sticky; top: 0; }
+/* coins only spin where somebody can see them */
+#smooth-content section:not(.moving) .coin, .shot[style*='hidden'] .coin { animation-play-state: paused; }
 /* room to breathe: plain colour first, then the painting comes up as a card and opens (arrive in lib/motion.ts) */
 :is(.match, .fans, .fighters, .board, .foot) { --gap: 27svh; padding-top: var(--gap); scroll-margin-top: calc(var(--gap) * -1); }
 
@@ -248,8 +259,8 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 /* whoever is being named lights up in the colour of their own eyes, the others step back */
 .fighters.pinned .face::after { content: ''; position: absolute; inset: 0; background: #0e0b11; opacity: .5; transition: opacity .4s; }
 .fighters.pinned .on .face::after { opacity: 0; }
-.fighters.pinned .neon { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linejoin: round; opacity: 0; transition: opacity .25s; filter: drop-shadow(0 0 5px var(--eye)) drop-shadow(0 0 20px var(--eye)); }
-.fighters.pinned .on .neon { opacity: 1; }
+.fighters.pinned .neon { visibility: hidden; display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke-linejoin: round; opacity: 0; transition: opacity .25s, visibility .25s; filter: drop-shadow(0 0 5px var(--eye)) drop-shadow(0 0 20px var(--eye)); }
+.fighters.pinned .on .neon { visibility: visible; opacity: 1; }
 .neon polygon { stroke: var(--eye); stroke-width: 7px; vector-effect: non-scaling-stroke; }
 .neon polygon + polygon { stroke: color-mix(in oklab, var(--eye) 25%, #fff); stroke-width: 2px; }
 .fighters.pinned .card figcaption { transition: opacity .3s; }
@@ -333,7 +344,7 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
   .ascent .words h2 { display: flex; gap: .2em; font-size: min(12.5vw, 7.4svh); }
   .ascent { background: #5a3442; }
   .ascent .cam::after { background: linear-gradient(#5a3442 2%, #5a344200 26%, #2b1a1400 60%, #2b1a1499); }
-  :is(.match, .fans, .fighters, .board, .foot) { --gap: 20svh; }
+  :is(.match, .fans, .fighters, .board, .foot) { --gap: 7svh; }
   .told { top: var(--told); right: var(--pad); width: auto; max-width: 480px; gap: 14px; font-size: 16px; line-height: 1.4; }
   .told .cut { order: 1; min-height: 48px; padding: 0 20px; }
   .stairs { left: 0; right: 0; bottom: calc(var(--low) + 10px); height: auto; flex-direction: column; align-items: stretch; gap: 8px; }
@@ -355,6 +366,8 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
   .shot h3 { display: block; text-align: left; font-size: min(12.5vw, 7.6svh); }
   .s-win h3 { font-size: min(10.5vw, 6.4svh); }
   .town h2 { font-size: min(16vw, 10svh); }
+  /* its words stand at the bottom, so this painting may have the whole screen */
+  .town .scene { --drop: 0px; }
   .words i { white-space: normal; }
   .note, .s-face .note { left: 16px; right: 16px; bottom: var(--low); width: auto; max-width: none; padding: 22px 20px 18px; font-size: 16px; }
   .s-face h3 { top: calc(var(--top) + 3.5svh); right: 0; }
@@ -433,6 +446,9 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
   .who span { font-size: 15px; padding-bottom: 2px; }
   /* the cards reach down to the big name here, so it does the naming alone */
   .fighters.pinned .card figcaption { display: none; }
+  /* the whole red card fits under the menu, masks and all */
+  .name { font-size: min(24.2cqw, (100svh - 205px) / 1.28); }
+  .small { margin-top: 18px; }
 }
 /* on a phone only a sliver of the neighbours shows, so their names would be cut */
 @media (max-width: 599px) and (min-height: 501px), (max-width: 479px) { .fighters.pinned .card figcaption { display: none; } }
@@ -453,8 +469,10 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 }
 /* on a phone the words wrap, so they keep to the left, and the film takes the room there is */
 @media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
-  .film .slab { padding-bottom: 18svh; }
-  .film header { padding: 20svh var(--pad) 9svh; }
+  /* the words and the film together fill the screen, and stand in the middle of it */
+  .film .slab { display: grid; align-content: center; gap: 5.5svh; min-height: var(--screen); padding: calc(var(--top) + 8px) 0 calc(var(--low) + 8px); }
+  .film header { padding: 0 var(--pad); }
+  .reel-box { aspect-ratio: 1 / 1.06; }
   .film h2 { font-size: min(13vw, 9svh); }
   .film header p { max-width: 26ch; }
   .reel-hold { --n: 22px; width: calc(100vw - 34px); }
@@ -492,6 +510,10 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
   .choose .rule { margin-top: 6px; }
 }
 
+/* upright, so a gap is a big part of the screen: the next painting follows closer */
+@media (max-aspect-ratio: 1 / 1) and (min-width: 600px) { :is(.match, .fans, .fighters, .board, .foot) { --gap: 13svh; } }
+/* a short phone: the two masks over the cup hang a little lower, clear of the words */
+@media (max-width: 599px) and (min-height: 501px) and (max-height: 720px) { .s-bowl .mask { top: 7%; } }
 /* A tablet held upright keeps the computer's layout. The great cup is so tall there that it would stand in front of its own words, so it sits lower */
 @media (max-aspect-ratio: 1 / 1) and (min-width: 600px) and (min-height: 501px) {
   .s-bowl .scene { --drop: 15svh; --w: max(100vw, calc((var(--screen) - var(--drop)) * 1.7778)); top: var(--drop); }
@@ -580,8 +602,8 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
   .sum-up b { font-size: 10vw; }
 }
 @media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
-  .upcoming .slab { padding-bottom: 18svh; }
-  .upcoming header { display: grid; justify-content: start; padding: 20svh var(--pad) 9svh; }
+  .upcoming .slab { min-height: var(--screen); padding-bottom: 12svh; }
+  .upcoming header { display: grid; justify-content: start; padding: 14svh var(--pad) 6svh; }
   .upcoming h2 { font-size: min(13vw, 9svh); }
   .upcoming header p { max-width: 32ch; }
   .upcoming .lines .v:first-child { display: none; }
@@ -620,6 +642,7 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
   .told .cut { min-height: 44px; padding: 0 16px; font-size: 15px; white-space: nowrap; }
   .small ul { gap: 0 20px; }
   .s-bowl .scene h3 { font-size: min(6.6vw, 11svh); }
+  .sides button { white-space: normal; line-height: 1.12; }
   .riser { padding: 12px 4px 0 10px; }
   .riser b { font-size: 16.5px; }
   .riser .rec { font-size: 13px; }

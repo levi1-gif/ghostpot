@@ -9,6 +9,7 @@ ScrollTrigger.config({ ignoreMobileResize: true });   // the address bar sliding
 
 export const MOVE = '(prefers-reduced-motion: no-preference)';
 export const WIDE = '(prefers-reduced-motion: no-preference) and (min-width: 600px), (prefers-reduced-motion: no-preference) and (max-height: 500px) and (min-width: 480px)';
+export const TURNED = '(hover: none) and (orientation: portrait)';
 // phones and tablets get the same held scenes as a computer
 export const PIN = MOVE;
 // tall and narrow screens stack things, everything else sits side by side
@@ -23,8 +24,8 @@ export const land = (id: string) => {
 export const top = () => { const s = ScrollSmoother.get(); if (s) s.scrollTo(0, true); else scrollTo({ top: 0, behavior: matchMedia(MOVE).matches ? 'smooth' : 'auto' }); };
 
 // How a card looks when it is a whole screen away from the middle. Between there and the middle it is simply part of the way.
-// On an upright screen it stays a little bigger and straighter, because there it is tall and narrow.
-export const card = () => (innerHeight > innerWidth ? { small: 0.78, lean: 6 } : { small: 0.7, lean: 8 });
+// On an upright screen it stays bigger and straighter, because there it is tall and narrow, and on a phone nearly as wide as the screen, so the screen is never left half empty.
+export const card = () => (innerHeight <= innerWidth ? { small: 0.7, lean: 8 } : innerWidth < 600 ? { small: 0.87, lean: 5 } : { small: 0.8, lean: 6 });
 
 // How far your eye stands from a card. It must be the same at both ends of a movement, or the card bends on the way.
 export const room = () => innerHeight * 1.36;
@@ -52,25 +53,45 @@ export function unfold(el: Element, { small = 0.7, lean = -8, ease = 'none', shu
   return t;
 }
 
+// A phone or a tablet: the browser moves the page by itself, on a thread of its own
+export const touch = () => matchMedia('(hover: none)').matches;
 // How closely a picture follows the scrolling. On a computer the page itself already glides (components/Smooth.tsx), and a second delay on top
-// of that made everything trail behind your hand.
+// of that made everything trail behind your hand. On a phone a scene that is held still glides a little after the finger.
 export const lag = () => (ScrollSmoother.get() ? true : 0.25);
+// The same for what moves along with the page. It has to stay with the finger exactly, or it swims.
+export const close = () => (ScrollSmoother.get() || touch() ? true : 0.25);
+
+// Keeps a scene on the screen while you scroll on for this many screens. On a computer the script does it. Where the browser moves the page itself a
+// script always comes a moment late, and the scene jumps, so there the browser holds it too: position: sticky in a part that is that much taller
+// (.lasts in the styles). The stage has to be the first thing in its parent, with nothing above it.
+// The story in such a scene is worked out once, and again when the phone is turned (TURNED), not every time the page is measured: without a pin GSAP then
+// forgets how the later steps begin, and their words stand there too early.
+export function hold(stage: HTMLElement, far: number): { trigger: HTMLElement; start: string; end: string | (() => string); pin?: boolean; invalidateOnRefresh: boolean } {
+  if (ScrollSmoother.get()) return { trigger: stage, start: 'top top', end: `+=${far * 100}%`, pin: true, invalidateOnRefresh: true };
+  const part = stage.parentElement!; part.classList.add('lasts'); part.style.setProperty('--far', String(far));
+  return { trigger: part, start: 'top top', end: () => '+=' + (part.offsetHeight - stage.offsetHeight), invalidateOnRefresh: false };
+}
 
 // A painting comes up as a card while the last one is still leaving as one (leave, below), so the two are always seen together on one plain
 // colour. hold is the part that gets pinned, box is the card. The words come in on the way.
 export function arrive(box: HTMLElement, hold: HTMLElement = box, words: gsap.TweenTarget = null) {
   const { small, lean } = card();
-  gsap.timeline({ scrollTrigger: { trigger: hold, start: 'top bottom', end: 'top top', scrub: lag(), invalidateOnRefresh: true } }).add(unfold(box, { small, lean: -lean }));
+  gsap.timeline({ scrollTrigger: { trigger: hold, start: 'top bottom', end: 'top top', scrub: close(), invalidateOnRefresh: true } }).add(unfold(box, { small, lean: -lean }));
   if (words) gsap.from(words, { autoAlpha: 0, duration: 0.45, ease: 'power2.out', scrollTrigger: { trigger: hold, start: 'top 45%', toggleActions: 'play none none reverse' } });
 }
 // The painting you were in folds up into a card again and floats off. While it still fills the screen the colour behind it has already
 // become the next section's (.turned in the styles), so there is never a seam. Its words go first (data-fade), and the shade behind them.
 export function leave(box: HTMLElement) {
   const part = box.closest<HTMLElement>('section')!, { small, lean } = card();
-  const start = () => ScrollTrigger.getAll().find(t => t.pin && part.contains(t.pin))?.end ?? 'bottom bottom';
-  const t = gsap.timeline({ scrollTrigger: { trigger: part, start, end: () => '+=' + innerHeight, scrub: lag(), invalidateOnRefresh: true, onEnter: () => part.classList.add('turned'), onLeaveBack: () => part.classList.remove('turned') } });
+  const start = () => {
+    const held = part.matches('.lasts') ? part : part.querySelector<HTMLElement>('.lasts');
+    if (held) return held.getBoundingClientRect().top + scrollY + held.offsetHeight - (held.firstElementChild as HTMLElement).offsetHeight;
+    return ScrollTrigger.getAll().find(t => t.pin && part.contains(t.pin))?.end ?? 'bottom bottom';
+  };
+  const t = gsap.timeline({ scrollTrigger: { trigger: part, start, end: () => '+=' + innerHeight, scrub: close(), invalidateOnRefresh: true, onEnter: () => part.classList.add('turned'), onLeaveBack: () => part.classList.remove('turned') } });
   t.add(unfold(box, { small, lean, shut: true }), 0);
-  t.fromTo(box, { '--gone': 0 }, { '--gone': 1, duration: 0.22, ease: 'none', immediateRender: false }, 0);
+  // told to each of them, not to the painting: from there it reached hundreds of things, and every one was worked out again on every frame
+  t.fromTo(box.querySelectorAll('[data-fade]:not(.say), .say > *, .world'), { '--gone': 0 }, { '--gone': 1, duration: 0.22, ease: 'none', immediateRender: false }, 0);
 }
 export { gsap, ScrollTrigger, ScrollSmoother, useGSAP };
 
