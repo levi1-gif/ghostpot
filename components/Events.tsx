@@ -53,7 +53,7 @@ export default function Events() {
       {real && <div className="chips kinds" role="group" aria-label="Show by prize">{KINDS.map((k, i) => <label key={k}><input type="radio" name="kind" checked={kind === i} onChange={() => setKind(i)} /><span>{k}</span></label>)}</div>}
       {gone && <p className="tell lost-it" role="status">{gone}</p>}
       {list.length > 0 && <Nights list={list} onOpen={setOpen} />}
-      {here && <section className={events.length ? 'cup-days' : 'cup-days first'} aria-label="Evening cups">
+      {here && <section className={events.length ? 'cup-days' : 'cup-days no-events'} aria-label="Evening cups">
         <header>{events.length > 0 && <h2>Evening cups</h2>}<p>{events.length ? '' : 'No special event is set right now, but these cups are open to everybody. '}Up to {PLACES} players, 1v1, and free to enter. The winner takes the prize next to the game.</p></header>
         <div className="days-of">{evenings.map(e => <div key={e.d} className="day-of"><h3>{e.d}<small>{up(hour(e.cups[0].startsAt).replace(/^.* at /, ''))}</small></h3><ul>{e.cups.map(row)}</ul></div>)}</div>
         <p className="after-all">Coins are what you win here. They are not money.</p>
