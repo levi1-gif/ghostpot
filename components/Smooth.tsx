@@ -19,7 +19,7 @@ export default function Smooth() {
       // and the browser draws every picture again, sharp, at the size it is now. Not on a phone: a thumb stops and starts all the time, and drawing
       // it all again each time made the page freeze under it. Its screen is so fine that you do not see the difference.
       const root = document.documentElement;
-      let rest = 0;
+      let rest = 0; const carried: HTMLElement[] = [];
       const moved = () => { root.classList.remove('rest'); clearTimeout(rest); rest = window.setTimeout(() => root.classList.add('rest'), 1300); };
       if (!touch()) { addEventListener('scroll', moved, { passive: true }); moved(); }
       off = () => { removeEventListener('scroll', moved); clearTimeout(rest); root.classList.remove('rest'); };
@@ -42,9 +42,17 @@ export default function Smooth() {
       // the lines in the plain colour draw themselves as you scroll into them, and shrink again as the painting takes over
       if (matchMedia(MOVE).matches) document.querySelectorAll<HTMLElement>(':is(section, .foot) > .lines, :is(.slab, .yard) .lines').forEach(l => {
         gsap.timeline({ defaults: { ease: 'power1.inOut', duration: 1 }, scrollTrigger: { trigger: l.closest('section, .foot'), start: 'top 96%', end: 'top 20%', scrub: lag() } })
-          .from(l.querySelectorAll('.v'), { scaleY: 0, stagger: 0.15 }, 0).from(l.querySelectorAll('.h'), { scaleX: 0, stagger: 0.15 }, 0.2).from(l.querySelectorAll('.cross'), { scale: 0, rotation: 90, duration: 0.4, stagger: 0.06 }, 0.8);
+          .from(l.querySelectorAll('.v'), { scaleY: 0, duration: 0.7, ease: 'power2.out' }, 0).from(l.querySelectorAll('.h'), { scaleX: 0, stagger: 0.15 }, 0.2).from(l.querySelectorAll('.cross'), { scale: 0, rotation: 90, duration: 0.4, stagger: 0.06 }, 0.8);
         const gone = gsap.timeline({ defaults: { ease: 'power1.inOut', duration: 1, immediateRender: false }, scrollTrigger: l.closest('.yard') ? undefined : { trigger: l.closest('section, .foot'), start: () => 'top top-=' + innerHeight * 0.08, end: () => '+=' + innerHeight * 0.5, scrub: lag(), invalidateOnRefresh: true } });
         if (!l.closest('.yard')) gone.fromTo(l.querySelectorAll('.v'), { scaleY: 1, transformOrigin: '50% 0' }, { scaleY: 0, transformOrigin: '50% 100%' }, 0).fromTo(l.querySelectorAll('.h'), { scaleX: 1 }, { scaleX: 0, transformOrigin: '100% 50%' }, 0).fromTo(l.querySelectorAll('.cross'), { opacity: 0.75 }, { opacity: 0, duration: 0.3 }, 0);
+      });
+      // and they come out from behind the card that leaves, in one piece: the section above carries the same lines on, right down to the edge where these begin
+      if (matchMedia(MOVE).matches) document.querySelectorAll<HTMLElement>('main > section').forEach(s => {
+        const next = s.nextElementSibling?.querySelector('.lines') ?? s.parentElement?.parentElement?.querySelector('.foot > .lines');
+        if (!next || !s.querySelector('[data-deep]')) return;
+        const more = document.createElement('div'); more.className = 'lines carry'; more.setAttribute('aria-hidden', 'true'); more.style.color = getComputedStyle(next).color;
+        next.querySelectorAll<HTMLElement>('.v').forEach(v => { const l = document.createElement('i'); l.className = 'ln v'; l.style.left = v.style.left; if (getComputedStyle(v).display !== 'none') more.append(l); });
+        s.append(more); carried.push(more);
       });
       ScrollTrigger.refresh();
       // if a section changes height after this, everything below it would animate too early or too late, so it is all measured again
@@ -55,7 +63,7 @@ export default function Smooth() {
       const watch = new ResizeObserver(() => { if (Math.abs(size() - known) < 2) return; clearTimeout(soon); soon = window.setTimeout(() => ScrollTrigger.refresh(true), 200); });
       parts.forEach(p => watch.observe(p, { box: 'border-box' }));
       const before = off;
-      off = () => { before(); watch.disconnect(); clearTimeout(soon); ScrollTrigger.removeEventListener('refresh', note); };
+      off = () => { before(); carried.forEach(c => c.remove()); watch.disconnect(); clearTimeout(soon); ScrollTrigger.removeEventListener('refresh', note); };
       // arriving from another page straight to a section
       const spot = location.hash.length > 1 && document.querySelector(location.hash);
       if (spot) { const s = ScrollSmoother.get(), y = land(location.hash); if (s) s.scrollTo(y, false); else scrollTo(0, y); }

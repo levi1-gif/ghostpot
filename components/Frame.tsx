@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { gsap, useGSAP, opened, top, touch, MOVE } from '../lib/motion';
-import { FIGHTERS, PAGES } from '../lib/data';
+import { FIGHTERS, MORE, PAGES } from '../lib/data';
 import { DECK } from '../lib/deck';
 import { BACKS, EYES } from '../lib/look';
 import { me } from '../lib/me';
@@ -11,7 +11,7 @@ import { Mask, Wordmark } from './Eyes';
 import Portrait from './Portrait';
 
 // The frame around every page: thin lines, a menu button, the name, and Play in the corner. Nothing is filled in, so the page shows
-// through. The menu opens the pages as a list of big names. This also runs the wandering eyes and the blinking.
+// through. The menu holds every page: the four people use every day big on the left, the others next to them. This also runs the wandering eyes and the blinking.
 export default function Frame() {
   const path = usePathname(), home = path === '/', bar = useRef<HTMLElement>(null), menu = useRef<HTMLDialogElement>(null), who = me.use();
   const mine = who ? pageFor(who.name) : '/profile', hrefOf = (h: string) => (h === '/profile' ? mine : h), guide = (i: number) => (PAGES[i].href === '/profile' && who ? who.look : DECK[i]);
@@ -61,7 +61,8 @@ export default function Frame() {
         const at = document.elementsFromPoint(n.left + n.width * 0.6, n.top + n.height / 2).find(e => !el.contains(e) && !e.closest('#loader, .menu')), [a, b, c] = at ? getComputedStyle(at).color.match(/[\d.]+/g)!.map(Number) : [r, g, u];
         el.classList.toggle('under', (a * 0.3 + b * 0.6 + c * 0.1 > 140) !== el.classList.contains('on-dark') || [0.2, 0.8].some(x => [0.4, 1.05].some(v => document.elementsFromPoint(n.left + n.width * x, n.top + n.height * v).some(e => !el.contains(e) && !e.closest('#loader, .menu') && e.closest('h2, h3, p, .name, .slate, .prize-box .cut')))));
       }
-      if ((home && innerWidth >= 600) || y < 40 || y < was - 6) el.classList.remove('off'); else if (y > was + 6) el.classList.add('off');
+      // at the bottom of a page it is there again: the menu is the only way on
+      if ((home && innerWidth >= 600) || y < 40 || y < was - 6 || y + innerHeight > document.documentElement.scrollHeight - 60) el.classList.remove('off'); else if (y > was + 6) el.classList.add('off');
       was = y;
     };
     gsap.ticker.add(see);
@@ -72,7 +73,7 @@ export default function Frame() {
   const show = contextSafe(() => {
     setAt(now); menu.current!.showModal();
     if (matchMedia(MOVE).matches) gsap.timeline().fromTo(menu.current, { yPercent: -100 }, { yPercent: 0, duration: 0.5, ease: 'expo.out', clearProps: 'transform' }, 0)
-      .fromTo('.names .ln', { scaleX: 0 }, { scaleX: 1, duration: 0.9, stagger: 0.04, ease: 'expo.out' }, 0.1).fromTo('.names a', { yPercent: 110 }, { yPercent: 0, duration: 0.6, stagger: 0.04, ease: 'expo.out' }, 0.14)
+      .fromTo('.names li', { yPercent: 60, rotation: 4, autoAlpha: 0 }, { yPercent: 0, rotation: 0, autoAlpha: 1, duration: 0.7, stagger: 0.06, ease: 'expo.out', transformOrigin: '0 100%' }, 0.12).fromTo('.rest-links li', { y: 34, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.55, stagger: 0.035, ease: 'expo.out' }, 0.3)
       .from('.guide', { x: 120, rotation: 8, autoAlpha: 0, duration: 0.7, ease: 'expo.out', clearProps: 'all' }, 0.2);
   });
   const here = (h: string) => (path === h ? 'page' as const : undefined);
@@ -98,7 +99,8 @@ export default function Frame() {
           {you}
           <a className="go" href="/play" aria-current={here('/play')}>Play</a>
         </div>
-        <nav aria-label="Main"><ul className="names">{PAGES.map((p, i) => <li key={p.href}><i className="ln h" /><a href={hrefOf(p.href)} aria-current={here(hrefOf(p.href))} onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={e => { if (hrefOf(p.href) === path) { e.preventDefault(); menu.current?.close(); if (home) top(); } }}>{p.name}</a></li>)}</ul></nav>
+        <nav aria-label="Main"><ul className="names">{PAGES.map((p, i) => <li key={p.href}><i className="ln h" /><a href={hrefOf(p.href)} aria-current={here(hrefOf(p.href))} onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={e => { if (hrefOf(p.href) === path) { e.preventDefault(); menu.current?.close(); if (home) top(); } }}>{p.name}</a></li>)}</ul>
+          <ul className="rest-links">{MORE.map(p => <li key={p.href}><a href={p.href} aria-current={here(p.href)} onClick={e => { if (p.href === path) { e.preventDefault(); menu.current?.close(); if (home) top(); } }}>{p.name}</a></li>)}</ul></nav>
         {at !== null && <div className="guide" aria-hidden="true"><div className="face" key={at} style={{ background: BACKS[guide(at).back].css }}><Portrait look={guide(at)} /></div></div>}
         <a className="me" href="/enter">{who ? <>Signed in as <b>{who.name}</b></> : <b>Sign in or make an account</b>}</a>
       </dialog>

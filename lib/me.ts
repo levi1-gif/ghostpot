@@ -80,6 +80,8 @@ export function useRanks(game: number) {
 // what somebody picked on another page before coming to Play
 export type Pick = { game: number; day: number; title?: string; how?: 'friend' | 'practice' | 'team' };
 export const pick = kept<Pick>('gp-pick', () => sessionStorage);
+// they pressed Go live before they had a match, so the streaming choices open by themselves once it is on
+export const wantLive = kept<boolean>('gp-live', () => sessionStorage);
 // a ghost made before signing in, waiting to be worn
 export const draft = kept<Look>('gp-look', () => sessionStorage);
 export const next = kept<string>('gp-next', () => sessionStorage);

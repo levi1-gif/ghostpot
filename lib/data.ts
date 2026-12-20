@@ -76,17 +76,20 @@ export const RANKS: { name: string; look: string }[] = [
 export const TRAILER = '/video/trailer.mp4';
 // The same film made light, for the small silent one on the home page. Left empty, the full film plays there too.
 export const TRAILER_LOOP = '/video/trailer-loop.mp4';
-// The pages, with the words the menu and the footer use for them.
+// Every page, with the words the menu and the footer use for them. The menu holds them all: the four people use every day are big, the rest stand small under them.
 export const PAGES: { name: string; href: string }[] = [
-  { name: 'Home', href: '/' },
   { name: 'Play', href: '/play' },
   { name: 'Events', href: '/events' },
-  { name: 'Cups', href: '/join' },
   { name: 'Watch', href: '/watch' },
+  { name: 'Profile', href: '/profile' }
+];
+export const MORE: { name: string; href: string }[] = [
+  { name: 'Home', href: '/' },
   { name: 'Ranks', href: '/leaderboard' },
-  { name: 'Profile', href: '/profile' },
-  { name: 'Characters', href: '/characters' },
-  { name: 'Rules', href: '/rules' }
+  { name: 'Skins', href: '/characters' },
+  { name: 'Players', href: '/join' },
+  { name: 'Rules', href: '/rules' },
+  { name: 'Terms', href: '/terms' }
 ];
 
 // Which painted scene stands behind each page.

@@ -26,7 +26,7 @@ export default function Board() {
   }, { scope: el });
   return (
     <section ref={el} id="board" className="board">
-      <Lines v={[25, 50, 75]} h={[18, 34]} />
+      <Lines v={[28, 40, 52]} h={[18]} />
       <div className="track"><div className="stage"><div data-deep className="ascent">
         <Scene name={name} fx={fx} alt={alt} words={<h2><span><i>Top</i></span> <span><i>ghosts</i></span></h2>} />
         <div className="told" data-fade><p>{live.length ? 'Win and you climb. Everyone can see your record, but only behind your mask.' : 'Win a cup match and you climb. The places below are still open.'}</p><a className="cut" href="/leaderboard">See every game</a></div>

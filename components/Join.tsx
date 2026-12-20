@@ -28,7 +28,7 @@ export default function Join() {
   useEffect(() => { if (/[?&]event=/.test(location.search)) return router.replace('/events' + location.search); if (who === null) { next.set(location.pathname + location.search); router.replace('/enter'); } }, [who, router]);
   return (
     <main className="app join night-ground">
-      <div className="back"><Scene name={name} fx={fx} alt={alt} now words={<h1><span><i>Who is</i></span> <span><i>waiting</i></span></h1>} /></div>
+      <div className="back"><Scene name={name} fx={fx} alt={alt} now words={<h1><span><i>Players</i></span> <span><i>waiting</i></span></h1>} /></div>
       {who && <Room who={who} />}
     </main>
   );

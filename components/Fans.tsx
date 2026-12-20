@@ -40,7 +40,7 @@ export default function Fans() {
   let seat = 0;
   return (
     <section ref={el} id="fans" className="fans">
-      <Lines v={[25, 75]} h={[12]} />
+      <Lines v={[30, 52]} h={[12]} />
       <div className="track"><div className="stage"><div className="window" data-deep>
         <div className="stands"><Scene name="arena" fx={0.5} alt="" soft /></div>
         <div className="crowd" aria-hidden="true">

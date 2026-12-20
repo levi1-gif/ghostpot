@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, travel, MOVE } from '../lib/motion';
 import { FIGHTERS, SCENE_OF } from '../lib/data';
+import { DECK } from '../lib/deck';
 import { BACKS, EYES, HOW_MANY, MOODS, MOOD_NAMES, SKINS, anyLook, ownLook, toCode, type Look } from '../lib/look';
 import { api, draft, me, next, said } from '../lib/me';
 import { cardPicture } from '../lib/picture';
@@ -12,10 +13,11 @@ import Scene from './Scene';
 const TABS: [keyof Look, string][] = [['body', 'Fighter'], ['skin', 'Skin'], ['mask', 'Mask'], ['eye', 'Eyes'], ['mood', 'Mood'], ['back', 'Background']];
 const same = (a: Look, b: Look) => TABS.every(([k]) => a[k] === b[k]);
 
-// Make your own ghost. The card on the right is always the real thing: what you see is what other players see.
+// Pick a ghost: swipe through the ready ones, or press Surprise me, and wear the one you like. Everything that can be changed on it waits behind one small button.
+// The card is always the real thing: what you see is what other players see.
 export default function Maker() {
   const el = useRef<HTMLElement>(null), who = me.use(), { name: scene, fx, alt } = SCENE_OF['/characters'];
-  const [look, setLook] = useState<Look>(ownLook(0)), [tab, setTab] = useState<keyof Look>('body'), [busy, setBusy] = useState(false), [saving, setSaving] = useState(false), [wrong, setWrong] = useState(''), own = useRef(false);
+  const [look, setLook] = useState<Look>(ownLook(0)), [tab, setTab] = useState<keyof Look>('body'), [busy, setBusy] = useState(false), [saving, setSaving] = useState(false), [wrong, setWrong] = useState(''), [parts, setParts] = useState(false), [at, setAt] = useState(-1), own = useRef(false), from = useRef<number | null>(null);
   const worn = !!who && same(who.look, look), name = who?.name ?? FIGHTERS[look.body].name;
   // start from what they are wearing, unless they have already begun to change something
   useEffect(() => { const l = draft.get() ?? who?.look; if (l && !own.current) setLook(l); }, [who?.id]);   // eslint-disable-line
@@ -25,7 +27,6 @@ export default function Maker() {
     if (!matchMedia(MOVE).matches) return;
     gsap.from('.maker .back .words i', { yPercent: 120, duration: 0.9, stagger: 0.08, ease: 'expo.out', delay: 0.15 });
     gsap.from('.big', { xPercent: 18, rotation: 5, autoAlpha: 0, duration: 1, ease: 'expo.out', delay: 0.1 });
-    gsap.from('.first .ghost', { y: 80, autoAlpha: 0, duration: 0.8, stagger: 0.06, ease: 'back.out(1.4)', scrollTrigger: { trigger: '.first ul', start: 'top 85%' } });
   }, { scope: el });
 
   // a new mask drops in and locks on, a new fighter steps in from the side
@@ -38,6 +39,8 @@ export default function Maker() {
     if (old.eye !== look.eye) gsap.fromTo('.big .neon', { opacity: 0.1 }, { keyframes: { opacity: [0.1, 1, 0.35, 1] }, duration: 0.4, ease: 'none' });
   }, { dependencies: [look], scope: el });
 
+  // the next ready ghost, or the one before
+  const step = (by: number) => { const n = (((at < 0 && by < 0 ? 0 : at) + by) % DECK.length + DECK.length) % DECK.length; own.current = true; setAt(n); setLook(DECK[n]); if (matchMedia(MOVE).matches) gsap.fromTo('.big', { x: by * 90, rotation: by * 5 }, { x: 0, rotation: 0, duration: 0.45, ease: 'power3.out', clearProps: 'transform' }); };
   const surprise = () => {
     own.current = true;
     if (!matchMedia(MOVE).matches) return setLook(anyLook());
@@ -77,21 +80,25 @@ export default function Maker() {
 
   return (
     <main ref={el} className="app maker">
-      <div className="back"><Scene name={scene} fx={fx} alt={alt} now words={<h1><span><i>Make your</i></span> <span><i>ghost</i></span></h1>} /></div>
+      <div className="back"><Scene name={scene} fx={fx} alt={alt} now words={<h1><span><i>Pick your</i></span> <span><i>ghost</i></span></h1>} /></div>
       <div className="bench">
-        <Ghost className="big" look={look} name={name} sub={worn ? 'You are wearing this' : 'Not worn yet'} lit />
+        <div className="turner" onPointerDown={e => { from.current = e.clientX; }} onPointerUp={e => { const d = e.clientX - (from.current ?? e.clientX); from.current = null; if (Math.abs(d) > 40) step(d < 0 ? 1 : -1); }}>
+          <button type="button" className="turn" aria-label="The ghost before" onClick={() => step(-1)} disabled={busy}><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" /></svg></button>
+          <Ghost className="big" look={look} name={name} sub={worn ? 'You are wearing this' : 'Not worn yet'} lit />
+          <button type="button" className="turn" aria-label="The next ghost" onClick={() => step(1)} disabled={busy}><svg viewBox="0 0 12 20" aria-hidden="true"><path d="m2 2 8 8-8 8" /></svg></button>
+        </div>
         <div className="sheet">
-          <div className="chips tabs" role="group" aria-label="What to change">{TABS.map(([k, n]) => <label key={k}><input type="radio" name="tab" checked={tab === k} onChange={() => setTab(k)} /><span>{n}</span></label>)}</div>
-          <fieldset className={`parts p-${tab}`} key={tab}><legend>{names[tab][look[tab]]}</legend>{names[tab].map((n, i) => <label key={n} title={n}><input type="radio" name={tab} checked={look[tab] === i} onChange={() => set(tab, i)} aria-label={n} />{part(tab, i)}</label>)}</fieldset>
-          <div className="acts"><button className="cut" type="button" onClick={wear} disabled={worn || busy || who === undefined}>{worn ? 'Wearing it' : 'Wear this ghost'}</button><button className="cut dark" type="button" onClick={surprise} disabled={busy}>Surprise me</button><button className="plain" type="button" onClick={keep} disabled={busy || saving}>{saving ? 'Painting it' : 'Save the picture'}</button></div>
+          <button className="cut big" type="button" onClick={wear} disabled={worn || busy || who === undefined}>{worn ? 'You are wearing it' : 'Wear this ghost'}</button>
+          <button className="cut dark" type="button" onClick={surprise} disabled={busy}>Surprise me</button>
           {wrong && <p className="wrong" role="alert">{wrong}</p>}
-          <p className="tip">{HOW_MANY.toLocaleString('en')} different ghosts. Yours is what players and fans see instead of you.</p>
+          <button className="plain" type="button" aria-expanded={parts} onClick={() => setParts(!parts)}>{parts ? 'Hide the parts' : 'Change the mask, eyes or skin'}</button>
+          {parts && <div className="all-parts">
+            <div className="chips tabs" role="group" aria-label="What to change">{TABS.map(([k, n]) => <label key={k}><input type="radio" name="tab" checked={tab === k} onChange={() => setTab(k)} /><span>{n}</span></label>)}</div>
+            <fieldset className={`parts p-${tab}`} key={tab}><legend>{names[tab][look[tab]]}</legend>{names[tab].map((n, i) => <label key={n} title={n}><input type="radio" name={tab} checked={look[tab] === i} onChange={() => set(tab, i)} aria-label={n} />{part(tab, i)}</label>)}</fieldset>
+            <p className="tip">{HOW_MANY.toLocaleString('en')} different ghosts. <button className="plain" type="button" onClick={keep} disabled={busy || saving}>{saving ? 'Painting it' : 'Save the picture'}</button></p>
+          </div>}
         </div>
       </div>
-      <section className="first">
-        <h2>Or start from one of these</h2>
-        <ul>{FIGHTERS.map((f, i) => <li key={f.name}><button type="button" onClick={() => { own.current = true; setLook(ownLook(i)); scrollTo({ top: 0, behavior: matchMedia(MOVE).matches ? 'smooth' : 'instant' }); }}><Ghost look={ownLook(i)} name={f.name} sub={f.line} /></button></li>)}</ul>
-      </section>
     </main>
   );
 }

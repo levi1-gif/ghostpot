@@ -23,7 +23,7 @@ npm run dev
 
 Open http://localhost:3000. There is nothing else to set up: a small Postgres runs inside the app and keeps its files in `.data`.
 
-- Press **Play**, go in as a guest, and pick **Practice ghosts**. There is no game to play against them, so just say how it ended. Set the ghost to disagree and you will see how a disagreement is settled.
+- Press **Play**, make an account with any email, and press **Practise first**. There is no game to play against them, so just say how it ended. Set the ghost to disagree and you will see how a disagreement is settled.
 - A real cup needs at least two people. Open the site in two browsers and enter the same cup with both. It starts at the time it shows, or as soon as it is full.
 - Open `/owner` to see the owner's page: make events, choose the games and the prizes, settle disagreements, see the coin record, and find out who is behind each mask.
 
@@ -31,7 +31,7 @@ To put it online, follow [docs/going-online.md](docs/going-online.md).
 
 ## What it does
 
-- **Accounts** with an email and a password, or a guest ghost that can be turned into an account later.
+- **Accounts** with an email and a password, and nothing else to fill in. The site gives a new player a ghost and a name.
 - **Cups.** The server draws the bracket, runs up to five rounds and gives the winner the whole prize. A cup starts with two people or more. If only one came, it moves to its next evening.
 - **Events.** The owner makes a cup with its own name, game, time, size, prize and price to enter, for single players or for teams of up to five. Too few people, and it is called off and everybody is told. Anybody can see what is coming, and what the winner gets, on the home page and on `/events`, without signing in.
 - **Who plays who.** Every cup has a page at `/cup/:id` that anybody can open. Before the start it shows who is in, and after the draw it shows every match, round by round, and who went through.

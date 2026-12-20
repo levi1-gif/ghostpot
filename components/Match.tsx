@@ -82,7 +82,7 @@ export default function Match() {
 
   return (
     <section ref={el} id="match" className="match">
-      <Lines v={[33, 66]} h={[22]} />
+      <Lines v={[33, 50]} h={[22]} />
       <div className="track"><div className="trip"><div data-deep>
         <h2 className="sr">How a cup works</h2>
         <div className="shot s-face">

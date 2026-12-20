@@ -1,4 +1,4 @@
 import Join from '../../components/Join';
 
-export const metadata = { title: 'Who is waiting | GhostCup' };
+export const metadata = { title: 'Players waiting | GhostCup' };
 export default function Page() { return <Join />; }

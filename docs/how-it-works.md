@@ -88,7 +88,7 @@ A player can paste a YouTube or Twitch link, or go live on GhostCup itself. The 
 | `PUT /api/me/tag` | Your in-game name for one game |
 | `PUT /api/me/links` | Your TikTok, YouTube, Twitch and Instagram names, if you want to be known. Accounts only, and empty ones come off |
 | `POST /api/auth/up`, `/in`, `/out`, `/forgot`, `/password` | Make an account, sign in, sign out, use a recovery code, change a password |
-| `POST /api/auth/guest`, `/auth/keep` | Play as a guest, and turn a guest into an account |
+| `POST /api/auth/keep` | Turn a ghost from the time there were guests into an account |
 | `GET /api/cups` | Open cups and places left |
 | `GET /api/cups/:id` | One cup: who is in it and who plays who. No match codes and no in-game names |
 | `GET /api/tickets` | Your own tickets |

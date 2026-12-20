@@ -35,7 +35,7 @@ export default function Fighters() {
   }, { scope: el });
   return (
     <section ref={el} id="characters" className="fighters">
-      <Lines v={[33, 66]} h={[22]} />
+      <Lines v={[34, 52]} h={[22]} />
       <div className="track"><div className="stage"><div data-deep>
         <img className="far" {...wide('green-bowl')} width={1344} height={756} alt="" loading="lazy" />
         <header data-fade><h2>{HOW_MANY.toLocaleString('en')} different ghosts</h2><p>This is who people see when you play. Pick a fighter, then <a className="mend" href="/characters">make it yours</a>. Nobody else can have your ghost name.</p></header>

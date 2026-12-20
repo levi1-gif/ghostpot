@@ -1,13 +1,14 @@
 'use client';
 import { useRef } from 'react';
-import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, close, hold, room, MOVE, SMALL } from '../lib/motion';
+import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, close, room, MOVE } from '../lib/motion';
 import { calm, roll } from '../lib/cinema';
 import { TRAILER, TRAILER_LOOP } from '../lib/data';
-import { Cuts, Lines } from './Scene';
+import { Lines } from './Scene';
 
 const LEAN = -3;
 
 // The trailer. A few words on the left, and under them the film playing in a leaning folder, small, silent and over and over.
+// Only the folder moves. The section itself just scrolls by, because the painting before it already folds away, and two leaning shapes at once fight each other.
 // Press it and the folder straightens and grows until it fills the screen, then the film plays from the start with sound, like a cinema.
 // The small film is only fetched when it comes into view, and the big one only when somebody presses it.
 export default function Film() {
@@ -16,8 +17,6 @@ export default function Film() {
   useGSAP(() => {
     const q = gsap.utils.selector(el), reel = q('.reel-hold')[0];
     ScrollTrigger.create({ trigger: reel, start: 'top bottom', end: 'bottom top', onToggle: s => { if (s.isActive && !calm() && !hall.current?.open) small.current?.play().catch(() => {}); else small.current?.pause(); } });
-    // on a phone it fills the screen and stays a moment before it folds away. Not when it is taller than the screen, because then its end would wait out of sight
-    gsap.matchMedia().add(SMALL, () => { const slab = q('.slab')[0] as HTMLElement; if (slab.offsetHeight <= innerHeight * 1.15) ScrollTrigger.create(hold(slab, 0.3)); });
     gsap.matchMedia().add(MOVE, () => {
       gsap.fromTo(q('.reel-box'), { scale: 0.72, rotation: LEAN - 8, rotationX: -22, rotationY: 14, transformPerspective: room }, { scale: 1, rotation: LEAN, rotationX: 0, rotationY: 0, transformPerspective: room, ease: 'none', scrollTrigger: { trigger: reel, start: 'top bottom', end: 'top 30%', scrub: close(), invalidateOnRefresh: true } });
       gsap.from(q('h2 i'), { yPercent: 115, duration: 0.9, stagger: 0.09, ease: 'expo.out', scrollTrigger: { trigger: q('h2')[0], start: 'top 82%' } });
@@ -45,14 +44,14 @@ export default function Film() {
   const shut = () => { still(false); big.current?.pause(); if (!calm()) small.current?.play().catch(() => {}); };
 
   return (
-    <section ref={el} id="trailer" className="film"><div className="slab" data-deep>
+    <section ref={el} id="trailer" className="film"><div className="slab">
       <Lines v={[68, 90]} />
       <header><h2><span><i>Watch</i></span> <span><i>the</i></span> <span><i>trailer</i></span></h2><p>Twenty ghosts go in, and one is left standing. It shows what a full cup is like.</p></header>
       <div className="reel-hold"><div className="reel-box">
         <video ref={small} src={TRAILER_LOOP || TRAILER} poster="/art/film.webp" preload="none" muted loop playsInline aria-hidden="true" tabIndex={-1} />
         <button type="button" onClick={enter}><span className="cut"><svg viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M0 0l12 7-12 7z" /></svg>Play with sound</span></button>
       </div></div>
-      <Cuts /></div>
+      </div>
       <dialog ref={hall} className="hall" aria-label="The GhostCup trailer" onCancel={e => { e.preventDefault(); leave(); }} onClose={shut}>
         <i className="hall-dark" />
         <video ref={big} src={TRAILER} preload="none" playsInline controls onEnded={leave} aria-label="The GhostCup trailer" />

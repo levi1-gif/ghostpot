@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import { gsap, ScrollTrigger, ScrollSmoother, useGSAP, close, lag, arrive, PIN } from '../lib/motion';
-import { FIGHTERS, PAGES } from '../lib/data';
+import { FIGHTERS } from '../lib/data';
 import { Mask, Wordmark } from './Eyes';
 import Scene, { Cuts, Lines } from './Scene';
 
@@ -36,7 +36,7 @@ export default function Foot() {
   }, { scope: el });
   return (
     <footer ref={el} id="end" className="foot">
-      <Lines v={[20, 80]} h={[22]} />
+      <Lines v={[31, 50]} h={[22]} />
       <div className="stay"><div className="town">
         <Scene name="night" fx={0.56} soft alt="Two people on a rooftop at night, looking over a city on the water with a giant fallen mask in the lagoon" />
         <i className="hush" /><i className="hush deep" />
@@ -50,7 +50,7 @@ export default function Foot() {
         </div>
         <Wordmark />
       </div>
-      <div className="small"><ul>{PAGES.slice(1).map(p => <li key={p.href}><a href={p.href}>{p.name}</a></li>)}<li><a href="/terms">Terms</a></li></ul><p>18 and over only. GhostCup is free to play. Coins you win can't be bought, withdrawn or turned into money. Not connected to the games named here.</p></div>
+      <div className="small"><p>18 and over only. GhostCup is free to play. Coins you win can't be bought, withdrawn or turned into money. Not connected to the games named here.</p></div>
       </div>
     </footer>
   );

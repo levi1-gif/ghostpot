@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { air, canShare, goOnAir, kit, offAir, speak } from '../lib/air';
-import { clock, forField, soon } from '../lib/me';
+import { clock, forField, soon, wantLive } from '../lib/me';
 import { amount } from '../lib/data';
 import { pageOf } from '../lib/stream';
 import type { MatchView } from '../lib/views';
@@ -50,6 +50,7 @@ export function OnAir({ busy, gifts = 0, act }: { busy: boolean; gifts?: number;
 }
 export function GoLive({ m, guest, busy, here, act, onLink }: { m: MatchView; guest: boolean; busy: boolean; here: boolean; act: (work: () => Promise<unknown>) => Promise<boolean>; onLink: (link: string | null) => Promise<boolean> }) {
   const [open, setOpen] = useState(false), [link, setLink] = useState(''), on = air.use(), share = here && canShare();
+  useEffect(() => { if (wantLive.get() && m.them && !m.live) { wantLive.set(null); setOpen(true); if (share && !guest) kit().catch(() => {}); } }, [m.id, m.them, m.live, share, guest]);
   if (m.them?.practice) return null;
   if (on?.match === m.id) return <OnAir busy={busy} gifts={m.gifts} act={act} />;
   if (m.live && m.live.site !== 'ghostcup') return <p className="asks"><span>You are on the <a href="/watch">Watch page</a>, from <a href={pageOf(m.live)} target="_blank" rel="noreferrer">your {m.live.site === 'youtube' ? 'YouTube video' : 'Twitch channel'}</a>.</span> <button type="button" disabled={busy} onClick={() => onLink(null)}>Take it down</button></p>;

@@ -218,7 +218,7 @@ h2[tabindex]:focus { outline: 0; }
 .maker { --h: min(6.8vw, 11.8svh); --rows: 2; }
 .maker h1 { font-size: var(--h); }
 .bench { --w: min(37vw, 61svh); position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) var(--w); align-items: end; min-height: calc(100svh - var(--top) - 8px - var(--low)); }
-.bench .big { grid-area: 1 / 2; width: 100%; }
+.bench .ghost.big { grid-area: 1 / 2; width: 100%; }
 .big figcaption b { font-size: clamp(26px, 2.7vw, 42px); }
 .bench .sheet { grid-area: 1 / 1; z-index: 2; width: min(100% - 30px, 660px); margin-top: calc(4.5svh + var(--h) * .9 * var(--rows) + 18px); display: grid; gap: 14px; }
 .tabs { gap: 4px; }
@@ -418,7 +418,7 @@ h2[tabindex]:focus { outline: 0; }
   .maker h1 { font-size: min(10vw, 7.6svh); white-space: nowrap; }
   .maker h1 > span { display: inline-block; vertical-align: top; }
   .bench { --w: min(74vw, 38svh); grid-template-columns: 1fr; justify-items: center; align-content: start; padding-top: calc(min(10vw, 7.6svh) + 3.5svh + 22px); }
-  .bench .big { grid-area: auto; width: var(--w); }
+  .bench .ghost.big { grid-area: auto; width: var(--w); }
   .bench .sheet { grid-area: auto; width: 100%; margin-top: 30px; gap: 10px; }
   .bench .tabs { margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
   .sheet .tabs label { flex: 1 0 auto; }
@@ -563,7 +563,7 @@ h2[tabindex]:focus { outline: 0; }
   .gate h1 { font-size: 11svh; }
   .maker h1 { font-size: 13svh; }
   .bench { --w: min(34vw, 74svh); padding-top: 46svh; align-items: start; }
-  .bench .big { position: sticky; top: 46px; margin-top: -34svh; }
+  .bench .ghost.big { position: sticky; top: 46px; margin-top: -34svh; }
   .parts { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); min-height: 0; }
   .first { padding: 50px 0 10px; }
   .first ul { padding-top: 40px; }
@@ -1438,4 +1438,56 @@ a.tie-side:focus-visible { outline-offset: -4px; }
 }
 @media (max-aspect-ratio: 1 / 1) and (min-width: 600px) and (min-height: 501px) {
   .lead button { min-height: 56svh; }
+}
+
+/* simple: one question a screen, one main button, few words */
+.what { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.what > button { display: grid; align-content: center; gap: 8px; min-height: 132px; padding: 20px 22px; text-align: left; background: #ece7ee; clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px)); transition: background .2s; }
+.what > button:first-of-type { background: var(--red); }
+.what > button:is(:hover, :focus-visible) { background: var(--ink); color: #fff; outline: 0; }
+.what b { display: flex; align-items: center; gap: 10px; font-size: clamp(27px, 2.7vw, 40px); font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: .92; }
+.what > button span { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.what > .tell, .what > .or { grid-column: 1 / -1; }
+.what > .or { display: flex; flex-wrap: wrap; gap: 0 26px; max-width: none; }
+.or :is(a, button), .so-far button, .given button { min-height: 44px; display: inline-flex; align-items: center; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.rec-dot { flex: none; width: 15px; height: 15px; border-radius: 50%; background: var(--red); }
+.which-game { display: grid; gap: 14px; justify-items: start; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 8px; width: 100%; }
+.tiles button { min-height: 84px; padding: 12px 16px; text-align: left; background: #ece7ee; font-size: clamp(22px, 2vw, 30px); font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: .95; clip-path: polygon(0 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 0 100%); transition: background .2s; }
+.tiles button:is(:hover, :focus-visible) { background: var(--red); outline: 0; }
+.any-game { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; max-width: 520px; }
+.any-game .time { flex: 1 1 200px; width: auto; min-height: 50px; }
+.go-on { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; align-items: start; }
+.go-on > :is(.so-far, .tell, .aside, .wrong) { grid-column: 1 / -1; max-width: none; }
+.go-on .cut.big { grid-column: 1; }
+.go-on .plain { justify-self: start; align-self: center; }
+.so-far { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.so-far b { font-size: 25px; font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: 1; }
+.row .steps { display: grid; gap: 10px; font-size: 18px; line-height: 1.4; }
+.rare { margin-top: 14px; font-size: 15px; }
+.rare summary { display: inline-block; min-height: 40px; padding: 9px 0; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.gate .cut.big { width: 100%; }
+.given { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.gate .ways { gap: 4px 24px; }
+/* skins: one ghost, an arrow on both sides, and two buttons */
+.turner { grid-area: 1 / 2; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: clamp(6px, 1.2vw, 18px); margin-inline: -40px; touch-action: pan-y; user-select: none; }
+.bench .turner .ghost.big { grid-area: auto; width: 100%; }
+.turn { display: grid; place-items: center; width: 56px; height: 84px; background: #fff; color: var(--ink); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); transition: background .2s; }
+.turn:is(:hover, :focus-visible) { background: var(--red); outline: 0; }
+.turn svg { width: 15px; height: 25px; fill: none; stroke: currentColor; stroke-width: 3.5; }
+.bench .sheet:not(:has(.all-parts)) { width: min(100% - 50px, 420px); }
+.bench .sheet { justify-items: stretch; }
+.bench .sheet > .plain { justify-self: start; }
+.all-parts { display: grid; gap: 12px; }
+@media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
+  .what { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .what > button { min-height: 86px; padding: 14px 18px; gap: 5px; }
+  .what b { font-size: 29px; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .tiles button { min-height: 70px; font-size: 23px; }
+  .row .steps { font-size: 17px; }
+  .go-on { grid-template-columns: minmax(0, 1fr); }
+  .turner { grid-area: auto; width: 100%; margin-inline: 0; gap: 6px; }
+  .turn { width: 42px; height: 72px; }
+  .bench .sheet, .bench .sheet:not(:has(.all-parts)) { width: 100%; }
 }

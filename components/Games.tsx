@@ -50,7 +50,7 @@ export default function Games() {
   return (
     <section ref={el} id="games" className="games" style={{ ['--now' as string]: ARENAS[on].ground }}>
       <div className="yard"><div data-deep>
-        <Lines v={[22, 78]} h={[32, 68]} />
+        <Lines v={[31, 78]} h={[32, 68]} />
         <header className="intro"><h2><span><i>Pick</i></span> <span><i>your</i></span> <span><i>game</i></span></h2><p>You play inside the game itself, on your own phone or console. Go alone in a cup, or bring a team for a 2v2, 4v4 or even 1v2. GhostCup finds who you play and checks who won.</p></header>
         <div className="worlds">
           {ARENAS.map((a, i) => (

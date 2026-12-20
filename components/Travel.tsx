@@ -1,59 +1,49 @@
 'use client';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
-import { gsap, ScrollSmoother, useGSAP, unfold, trip, MOVE } from '../lib/motion';
-import { SCENE_OF } from '../lib/data';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { trip, MOVE } from '../lib/motion';
 import { LOCKED, me, next } from '../lib/me';
-import Scene from './Scene';
 
-// Moving between pages: the next page's scene opens out of the spot you pressed, as a folder, its layers settling
-// at different speeds, while the page you are leaving sinks back. The new page is waiting underneath.
+// Moving between pages: the page you leave tips back into a folder card and flies off at the top, while the next one swings up from below and opens, on a plain
+// colour. It is the movement of the landing page, only between two real pages. The browser takes a picture of both and moves those (the styles are under
+// "from one page to the next"), so nothing is drawn twice and nothing jumps when the new page is there.
+const BETWEEN = ['#c9b8ec', '#ffc39b', '#93d1a5', '#e5bd68', '#7fced6'];
+type Turning = Document & { startViewTransition?: (work: () => Promise<void>) => { finished: Promise<void> } };
+
 export default function Travel() {
-  const router = useRouter(), path = usePathname(), el = useRef<HTMLDivElement>(null), from = useRef(path), spot = useRef([0, 0]);
-  const [to, setTo] = useState<string | null>(null), page = to?.split(/[?#]/)[0] ?? '';
+  const router = useRouter(), path = usePathname(), arrived = useRef<(() => void) | null>(null);
 
   useEffect(() => {
+    const shut = () => document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(d => d.close());
     const leave = (href: string) => {
-      if (LOCKED.includes(href.split(/[?#]/)[0]) && me.get() === null) { next.set(href); href = '/enter'; if (location.pathname === href) return; }
+      if (LOCKED.includes(href.split(/[?#]/)[0]) && me.get() === null) { next.set(href); href = '/enter'; if (location.pathname === href) return shut(); }
       trip.count++;
-      if (matchMedia(MOVE).matches) { router.prefetch(href); setTo(href); } else router.push(href);
+      const page = document as Turning, root = document.documentElement;
+      if (!page.startViewTransition || !matchMedia(MOVE).matches || href.split(/[?#]/)[0] === location.pathname) { shut(); return router.push(href); }
+      root.style.setProperty('--between', BETWEEN[trip.count % BETWEEN.length]); root.classList.toggle('from-menu', !!document.querySelector('.menu[open]'));
+      // the menu or a window that is open is part of the page you leave, so it goes up with it
+      page.startViewTransition(() => new Promise<void>(done => { arrived.current = done; shut(); router.push(href); setTimeout(done, 3000); })).finished.catch(() => {}).finally(() => { root.style.removeProperty('--between'); root.classList.remove('from-menu'); });
     };
+    const link = (e: Event) => { const a = (e.target as Element).closest?.('a'); return !a || a.target || a.hasAttribute('download') || a.origin !== location.origin || a.pathname === location.pathname ? null : a; };
     const click = (e: MouseEvent) => {
-      const a = (e.target as Element).closest?.('a');
-      if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin || a.pathname === location.pathname) return;
-      e.preventDefault(); spot.current = [e.clientX, e.clientY]; document.querySelector<HTMLDialogElement>('dialog[open]')?.close(); leave(a.pathname + a.search + a.hash);
+      const a = link(e); if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault(); leave(a.pathname + a.search + a.hash);
     };
-    const asked = (e: Event) => leave((e as CustomEvent<string>).detail);
-    const back = () => { trip.count++; };
-    document.addEventListener('click', click); addEventListener('gp-travel', asked); addEventListener('popstate', back);
-    return () => { document.removeEventListener('click', click); removeEventListener('gp-travel', asked); removeEventListener('popstate', back); };
+    // fetched as soon as a finger or a mouse comes near it, so the next page is there when they press
+    const near = (e: Event) => { const a = link(e); if (a) router.prefetch(a.pathname + a.search); };
+    const asked = (e: Event) => leave((e as CustomEvent<string>).detail), back = () => { trip.count++; };
+    document.addEventListener('click', click); document.addEventListener('pointerover', near, { passive: true }); document.addEventListener('touchstart', near, { passive: true }); addEventListener('gp-travel', asked); addEventListener('popstate', back);
+    return () => { document.removeEventListener('click', click); document.removeEventListener('pointerover', near); document.removeEventListener('touchstart', near); removeEventListener('gp-travel', asked); removeEventListener('popstate', back); };
   }, [router]);
 
-  useGSAP(() => {
-    if (!to) return;
-    const box = el.current!, q = gsap.utils.selector(el), [x, y] = spot.current;
-    spot.current = [0, 0];
-    // the old page sinks back. Skipped on phones, where held scenes would jump
-    const old = document.querySelector(ScrollSmoother.get() ? '#smooth-wrapper' : 'main.app');
-    if (old) gsap.to(old, { scale: 0.88, yPercent: -3, duration: 0.8, ease: 'power3.inOut' });
-    gsap.timeline().call(() => router.push(to), [], 0.82)
-      .add(unfold(box, { small: 0.06, lean: -8, ease: 'power3.inOut' }).duration(0.75), 0)
-      // its folded corners open out flat just before it fills the screen
-      .fromTo(box, { '--n': '64px' }, { '--n': '0px', duration: 0.25, ease: 'power2.in' }, 0.5)
-      // opened from the keyboard there is no spot, so it opens from the middle
-      .fromTo(box, { x: x ? x - innerWidth / 2 : 0, y: y ? y - innerHeight / 2 : 0 }, { x: 0, y: 0, duration: 0.75, ease: 'power3.inOut' }, 0)
-      .fromTo(q('.cam'), { scale: 1.4 }, { scale: 1, duration: 0.95, ease: 'power3.out' }, 0.05).fromTo(q('.fg'), { scale: 2.2 }, { scale: 1, duration: 0.95, ease: 'power3.out' }, 0.05);
-  }, { dependencies: [to], scope: el });
-
+  // the pages people go to most are fetched quietly once this one is done, so a press is answered at once, also on slow internet. Not for somebody who asked to save data
   useEffect(() => {
-    if (from.current === path) return;
-    from.current = path;
-    if (!el.current) return;
-    const clear = gsap.to(el.current, { autoAlpha: 0, duration: 0.3, delay: 0.12, ease: 'none', onComplete: () => setTo(null) });
-    return () => { clear.progress(1); };
-  }, [path]);
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const t = setTimeout(() => ['/', '/play', '/events', '/watch', '/enter', '/characters', '/leaderboard'].forEach(h => h !== location.pathname && router.prefetch(h)), 2500);
+    return () => clearTimeout(t);
+  }, [router, path]);
 
-  if (!to) return null;
-  const scene = SCENE_OF[page] ?? SCENE_OF[page.startsWith('/player/') ? '/join' : page.startsWith('/cup/') ? '/cup' : '/'];
-  return <div ref={el} className={`travel ${scene.name}-ground`} aria-hidden="true"><Scene name={scene.name} fx={scene.fx} alt="" now /></div>;
+  // the new page stands there: let it swing up
+  useLayoutEffect(() => { arrived.current?.(); arrived.current = null; }, [path]);
+  return null;
 }
