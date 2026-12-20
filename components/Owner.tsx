@@ -6,7 +6,7 @@ import { api, begin, clock, me, next, said } from '../lib/me';
 import { SITES, linkTo } from '../lib/links';
 import { pageOf } from '../lib/stream';
 import type { OwnerView, Said } from '../lib/views';
-import { Events, Give, Prizes, Shelf } from './Desk';
+import { Check, Events, Give, Prizes, Shelf } from './Desk';
 import { Mask } from './Eyes';
 import Scene from './Scene';
 
@@ -44,6 +44,7 @@ function Room() {
       {wrong && <p className="wrong said" role="alert">{wrong}</p>}
       <Give v={v} busy={busy} act={act} real={real} onEmail={email} />
       <Events v={v} busy={busy} act={act} />
+      <Check />
       <section className="sheet"><h2>{v.fights.length ? `${v.fights.length} to settle` : 'Nothing to settle'}</h2>
         {v.fights.length ? <ul className="fights">{v.fights.map(f => <li key={f.id}>
           <p><b>{f.event ? `${f.event}, ` : ''}{gameName(f.game, f.title)}, {ROUNDS[f.round].toLowerCase()}</b> Code <span className="code">{f.code}</span> Waiting since {clock(f.since).replace(/^today at /, '')}{f.again ? `, replay ${f.again}` : ''}</p>

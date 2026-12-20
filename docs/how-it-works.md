@@ -90,6 +90,8 @@ A player can paste a YouTube or Twitch link, or go live on GhostCup itself. The 
 | `POST /api/auth/up`, `/in`, `/out`, `/forgot`, `/password` | Make an account, sign in, sign out, use a recovery code, change a password |
 | `POST /api/auth/guest`, `/auth/keep` | Play as a guest, and turn a guest into an account |
 | `GET /api/cups` | Open cups and places left |
+| `GET /api/cups/:id` | One cup: who is in it and who plays who. No match codes and no in-game names |
+| `GET /api/tickets` | Your own tickets |
 | `POST /api/cups/:id/enter`, `/leave` | Join a cup, or leave it before it starts |
 | `POST /api/cups/practice`, `/cups/:id/skip` | Start a practice cup, and jump to its final |
 | `GET /api/play` | Everything the Play screen needs |
@@ -108,6 +110,7 @@ A player can paste a YouTube or Twitch link, or go live on GhostCup itself. The 
 | `GET /api/owner` and the calls under it | Owner only |
 | `POST /api/owner/events`, `PUT`, `DELETE /api/owner/events/:id` | Make an event, change it, call it off |
 | `POST`, `PUT /api/owner/games` | Add a game, hide one or show it again |
+| `POST /api/owner/tickets` | Whose ticket has this code |
 | `PUT /api/owner/prizes` | What an evening cup pays, and whether real prizes are on |
 
 Every player also has a page at `/player/Their-Name`. It is drawn on the server from `playerPage` in `server/views.ts`, and holds only their ghost, how many matches they played, won, drew and lost in each game, their last ten, the cup they are waiting in and the links they added themselves. Practice ghosts and closed accounts have no page. Links are kept as a name on one of the four sites and the address is built in `lib/links.ts`, so nobody can put any other address on the site.

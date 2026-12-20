@@ -1,6 +1,6 @@
 import type { Link } from '../lib/links.ts';
 import { HERE, unkeep } from '../lib/stream.ts';
-import type { CupView, EventView, Face, InviteView, MatchView, OwnerView, PlayView, PlayerView, RankRow, RanksView, Tally, WaitingRow, WalletView, WatchView } from '../lib/views.ts';
+import type { CupView, DrawMatch, DrawSide, DrawView, EventView, Face, InviteView, MatchView, OwnerView, PlayView, PlayerView, RankRow, RanksView, Tally, WaitingRow, WalletView, WatchView } from '../lib/views.ts';
 import { GAMES, gameName } from '../lib/data.ts';
 import { answeredAfter, canAir, shown } from './air.ts';
 import { DAY, HOUR, SECOND, now } from './clock.ts';
@@ -11,6 +11,7 @@ import { UNIT, balance, history, player as purse } from './money.ts';
 import { lift, linksOf, type Who } from './players.ts';
 import { shelf } from './shelf.ts';
 import { Stop } from './stop.ts';
+import { ticketsOf } from './tickets.ts';
 
 const RECORD = '(select coalesce(sum(won), 0)::int from records where player_id = p.id) as won, (select coalesce(sum(lost), 0)::int from records where player_id = p.id) as lost';
 const ago = (ms: number) => new Date(now().getTime() - ms);
@@ -27,10 +28,12 @@ async function asSeen(q: Q, m: Match, me: string): Promise<MatchView> {
   const sent = await q<{ kind: 'score' | 'recording' }>('select kind from proofs where match_id = $1 and player_id = $2 and again = $3', [m.id, me, m.again]);
   // in-game names are only here while there is a match to play
   const lines = (s: 'a' | 'b') => { const all = squad.filter(x => x.side === s); return { name: all[0]?.team ?? 'A team', mates: all.map(x => ({ name: x.name, look: x.look, practice: false, captain: x.id === m[s], you: x.id === me, tag: on ? x.tag : null })) }; };
+  // in the first round of an evening cup a winner goes straight across, after that two neighbours meet
+  const few = m.round === 1 && !c?.event, gap = side === 'a' ? 1 : 0, maybe = m.cup_id && m.status === 'waiting' && !foe ? await q<{ name: string }>("select coalesce(t.name, p.name) as name from matches n join players p on p.id in (n.a, n.b) left join teams t on t.id = case when p.id = n.a then n.team_a else n.team_b end where n.cup_id = $1 and n.round = $2 and n.slot = $3 and p.kind <> 'practice' order by p.id = n.b", [m.cup_id, m.round - 1, few ? m.slot : m.slot * 2 + gap]) : [];
   const end = m.status === 'decided' ? (m.winner ? (m.winner === m[side] ? 'won' : 'lost') : 'draw') : m.status === 'void' ? 'void' : null;
   return {
     id: m.id, friend: !m.cup_id, game: m.game, title: m.title, gifts: await giftsIn(q, m.id, me), round: m.round, code: m.code, invite: m.invite, again: m.again, why: m.again_why, status: m.status,
-    them: p ? { name: squad.find(x => x.side !== side)?.team ?? p.name, look: p.look, won: p.won, lost: p.lost, practice: p.kind === 'practice' } : null,
+    them: p ? { name: squad.find(x => x.side !== side)?.team ?? p.name, look: p.look, won: p.won, lost: p.lost, practice: p.kind === 'practice' } : null, maybe: maybe.map(p => p.name),
     teams: m.team_a && m.team_b ? { mine: lines(side), theirs: lines(side === 'a' ? 'b' : 'a'), captain: m[side] === me } : null,
     said: m[`said_${side}`], answered: !!foe && !!m[`said_${side === 'a' ? 'b' : 'a'}`], score: sent.some(s => s.kind === 'score'), recording: sent.some(s => s.kind === 'recording'),
     live: unkeep(m[`stream_${side}`]), end, how: end ? m.how : null, final: !!m.cup_id && m.round === FINAL,
@@ -39,7 +42,7 @@ async function asSeen(q: Q, m: Match, me: string): Promise<MatchView> {
   };
 }
 
-const cupView = (c: Pick<Cup, 'id' | 'game' | 'title' | 'day' | 'starts_at' | 'status' | 'practice' | 'prize' | 'event' | 'places' | 'size' | 'gift'>): CupView => ({ id: c.id, game: c.game, title: c.title, day: c.day, startsAt: c.starts_at.toISOString(), status: c.status, taken: 0, practice: c.practice, prize: c.prize, event: c.event, places: c.places, size: c.size, gift: c.gift });
+export const cupView = (c: Pick<Cup, 'id' | 'game' | 'title' | 'day' | 'starts_at' | 'status' | 'practice' | 'prize' | 'event' | 'places' | 'size' | 'gift'>): CupView => ({ id: c.id, game: c.game, title: c.title, day: c.day, startsAt: c.starts_at.toISOString(), status: c.status, taken: 0, practice: c.practice, prize: c.prize, event: c.event, places: c.places, size: c.size, gift: c.gift });
 
 // look: the friend match the player has opened from their diary, instead of whatever is on now
 export async function playOf({ q, tx }: Db, me: Who, look?: string | null): Promise<PlayView> {
@@ -54,7 +57,7 @@ export async function playOf({ q, tx }: Db, me: Who, look?: string | null): Prom
   const [came] = cup || on ? [] : await q<{ what: string; game: number; event: string | null; at: Date }>("select e.what, c.game, c.event, e.at from events e join cups c on c.id = e.cup_id where e.detail = $1 and e.what in ('entered', 'alone', 'called off') order by e.id desc limit 1", [me.id]), told = came && came.at > ago(12 * HOUR) ? came.what : '';
   return {
     air: canAir(), balance: await balance(q, purse(me.id)),
-    cup: cup && { ...cupView(cup), taken: people, captain: cup.seat === me.id },
+    cup: cup && { ...cupView(cup), taken: people, captain: cup.seat === me.id }, ticket: cup && !cup.practice ? (await ticketsOf(q, me.id, cup.id))[0] ?? null : null,
     match: on ? await asSeen(q, on, me.id) : null, last: last ? await asSeen(q, last, me.id) : null,
     later: await Promise.all(still.filter(m => m !== left).map(m => asSeen(q, m, me.id))),
     team: (await q('select 1 from members where player_id = $1', [me.id])).length > 0,
@@ -105,6 +108,23 @@ async function eventsOf(q: Q, me: Who | null, where: string, args: unknown[], mo
       (exists (select 1 from seats where cup_id = c.id and player_id = $1::uuid) or exists (select 1 from squads where cup_id = c.id and player_id = $1::uuid)) as yours, w.name as won_name, w.look as won_look, (select t.name from seats s join teams t on t.id = s.team_id where s.cup_id = c.id and s.player_id = c.winner) as won_team
     from cups c left join players w on w.id = c.winner where c.event is not null and (${where}) order by array_position(array['playing', 'open', 'won', 'off'], c.status), case when c.status = 'open' then c.starts_at end, c.starts_at desc limit ${most}`, [me?.id ?? null, ...args]);
   return rows.map((c): EventView & { kind: EventRow['gift_kind'] } => ({ ...cupView(c), event: c.event!, taken: c.taken, about: c.about ?? '', least: c.least, faces: c.faces ?? [], yours: c.yours, winner: c.won_name ? { name: c.won_team ?? c.won_name, look: c.won_look!, team: !!c.won_team } : null, kind: c.gift_kind }));
+}
+
+// One cup for anybody to look at: who has a place, and once it has started, who plays who
+export async function cupPage(db: Db, id: string, me: Who | null): Promise<DrawView> {
+  const { q, tx } = db; await sweep(db);
+  const find = async () => (await q<Cup>("select * from cups where id = $1 and not practice", [id]))[0]; let c = await find();
+  if (c?.status === 'open' && c.starts_at.getTime() <= now().getTime()) { await tx(t => refresh(t, id)); c = await find(); }
+  if (!c) throw new Stop(404, 'gone', 'We cannot find that cup.');
+  const seats = await q<{ id: string; name: string; look: string; kind: Who['kind'] | 'practice'; closed: boolean; team: string | null; yours: boolean }>(`select p.id, p.name, p.look, p.kind, p.closed_at is not null as closed, t.name as team, (p.id = $2::uuid or exists (select 1 from squads where cup_id = s.cup_id and captain = p.id and player_id = $2::uuid)) is true as yours
+    from seats s join players p on p.id = s.player_id left join teams t on t.id = s.team_id where s.cup_id = $1 order by s.at, s.id`, [id, me?.id ?? null]);
+  const by = new Map(seats.map(s => [s.id, { name: s.team ?? s.name, look: s.look, practice: s.kind === 'practice', you: s.yours, page: !s.team && !s.closed && s.kind !== 'practice' } satisfies DrawSide])), side = (p: string | null) => (p ? by.get(p) ?? null : null);
+  const ms = await q<Match & { live: boolean }>(`select m.*, (${shown('a', 2)} is not null or ${shown('b', 2)} is not null) as live from matches m where m.cup_id = $1 order by m.round, m.slot`, [id, answeredAfter()]);
+  const state: Record<Match['status'], DrawMatch['state']> = { waiting: 'waits', ready: 'on', disputed: 'judged', decided: 'over', void: 'off' };
+  return {
+    cup: { ...cupView(c), taken: seats.filter(s => s.kind !== 'practice').length, least: c.least }, yours: seats.some(s => s.yours), winner: side(c.winner), in: seats.filter(s => s.kind !== 'practice').map(s => by.get(s.id)!),
+    matches: ms.map(m => ({ id: m.id, round: m.round, slot: m.slot, a: side(m.a), b: side(m.b), state: state[m.status], won: m.winner ? (m.winner === m.a ? 'a' as const : 'b' as const) : null, walk: m.how === 'walkover' || m.how === 'practice', live: m.status === 'ready' && m.live, from: m.status === 'ready' && m.ready_at ? kickoff(m).toISOString() : null }))
+  };
 }
 
 export async function ranks(q: Q, game: number, me: Who | null): Promise<RanksView> {

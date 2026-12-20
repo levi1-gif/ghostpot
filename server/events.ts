@@ -83,7 +83,7 @@ export async function dropFromCups(q: Q, who: string) {
   for (const p of await q<{ id: string; seat: string; status: string }>(`select c.id, s.player_id as seat, c.status ${placeOf('$1')}`, [who])) {
     const c = await lock(q, p.id);
     if (c.status === 'open') await takeOut(q, c.id, p.seat, 'left');
-    else if (c.size > 1 && p.seat !== who) await q('delete from squads where cup_id = $1 and player_id = $2', [c.id, who]);
+    else if (c.size > 1 && p.seat !== who) { await q('delete from squads where cup_id = $1 and player_id = $2', [c.id, who]); await q('delete from tickets where cup_id = $1 and player_id = $2', [c.id, who]); }
   }
 }
 

@@ -11,7 +11,8 @@ import { balance, player as purse } from '../server/money.ts';
 import { guest, signIn, signUp, whoIs, type Who } from '../server/players.ts';
 import { shelf } from '../server/shelf.ts';
 import { goIn, leaveTeam, makeTeam, removeFromTeam, teamsNow } from '../server/teams.ts';
-import { cupsNow, ownerRoom, playOf, playerPage, ranks, wallet, watch } from '../server/views.ts';
+import { checkTicket, ticketsOf } from '../server/tickets.ts';
+import { cupPage, cupsNow, ownerRoom, playOf, playerPage, ranks, wallet, watch } from '../server/views.ts';
 
 let d: Db, boss: Who, made = 0;
 const LOOK = '0-1-0-0-0-7', PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
@@ -154,4 +155,37 @@ test('a new prize for evening cups never changes a cup somebody is in', async ()
   const me = await ghost(), cups = (await cupsNow(d, null)).cups, mine = cups.find(c => c.game === 0 && c.day === 2)!; assert.equal(mine.prize, PRIZE); await d.tx(q => enter(q, mine.id, me.id, 'x x'));
   for (const prize of [0, -1, 1.5, 'lots', 1e7, null]) await assert.rejects(d.tx(q => setPrizes(q, { prize })), no('prize')); await d.tx(q => setPrizes(q, { prize: 20000 }));
   const now_ = (await cupsNow(d, null)).cups; assert.equal(now_.find(c => c.id === mine.id)!.prize, PRIZE); assert.ok(now_.filter(c => c.id !== mine.id && !c.taken).every(c => c.prize === 20000)); assert.equal((await shelf(d.q)).prize, 20000); await d.tx(q => setPrizes(q, { prize: PRIZE }));
+});
+
+test('everybody who enters gets a ticket with a code of their own, and loses it when they leave', async () => {
+  const id = await make({ name: 'Ticket Night' }), [a, b, c] = await many(3); await go(id, a); await go(id, b);
+  const [ta] = await ticketsOf(d.q, a.id), [tb] = await ticketsOf(d.q, b.id), all = [ta, tb].map(t => t.code);
+  assert.ok(all.every(x => /^[A-HJKMNP-RT-Y346789]{8}$/.test(x)), all.join()); assert.notEqual(all[0], all[1]); assert.equal(ta.cup.event, 'Ticket Night'); assert.equal(ta.name, a.name); assert.equal(ta.state, 'in'); assert.equal(ta.cup.taken, 2);
+  assert.equal((await playOf(d, a)).ticket!.code, ta.code, 'it is on the Play screen'); assert.equal((await playOf(d, c)).ticket, null); assert.deepEqual(await ticketsOf(d.q, c.id), []);
+  for (const said of [JSON.stringify(await cupPage(d, id, b)), JSON.stringify(await cupsNow(d, b)), JSON.stringify(await playOf(d, b)), JSON.stringify(await watch(d, b)), JSON.stringify(await playerPage(d.q, a.name))]) assert.ok(!said.includes(ta.code), 'nobody else ever gets the code');
+  assert.equal((await checkTicket(d.q, ` ${ta.code.slice(0, 4).toLowerCase()}-${ta.code.slice(4)} `)).name, a.name, 'the owner can type it any way');
+  for (const x of ['', null, 'nope', 'AAAAAAAA', ta.code + 'A', { code: 1 }]) await assert.rejects(checkTicket(d.q, x), no('gone'));
+  await d.tx(q => leave(q, id, a.id)); assert.deepEqual(await ticketsOf(d.q, a.id), []); await assert.rejects(checkTicket(d.q, ta.code), no('gone'));
+  await go(id, a); const [again] = await ticketsOf(d.q, a.id); assert.notEqual(again.code, ta.code, 'a new place is a new ticket');
+  await begin(id); await playOut(id, a.id); assert.equal((await ticketsOf(d.q, a.id))[0].state, 'won'); assert.equal((await ticketsOf(d.q, b.id))[0].state, 'out');
+  const off = await make({ name: 'Never Happened' }); await go(off, c); await d.tx(q => callOff(q, off)); assert.equal((await ticketsOf(d.q, c.id))[0].state, 'off');
+  const [p] = await many(1); await d.tx(q => practise(q, 0, p.id)); assert.deepEqual(await ticketsOf(d.q, p.id), [], 'a practice cup has no tickets'); assert.equal((await playOf(d, p)).ticket, null);
+});
+
+test('in a team event everybody in the team has a ticket, and they go when the captain takes the team out', async () => {
+  const id = await make({ name: 'Team Tickets', size: 2 }), one = await team(2), two = await team(2); await go(id, one[0]); await go(id, two[0]);
+  const all = await Promise.all([...one, ...two].map(w => ticketsOf(d.q, w.id))); assert.ok(all.every(t => t.length === 1 && t[0].team)); assert.equal(new Set(all.map(t => t[0].code)).size, 4); assert.equal(all[0][0].team, all[1][0].team);
+  await d.tx(q => leave(q, id, one[0].id)); assert.deepEqual(await ticketsOf(d.q, one[1].id), []); assert.equal((await ticketsOf(d.q, two[1].id)).length, 1);
+  await go(id, one[0]); await begin(id); await playOut(id, two[0].id); assert.equal((await ticketsOf(d.q, two[1].id))[0].state, 'won', 'the whole team won it'); assert.equal((await ticketsOf(d.q, one[1].id))[0].state, 'out');
+});
+
+test('anybody can see who plays who in a cup, and never a match code or an in-game name', async () => {
+  const id = await make({ name: 'Open Draw', places: 8 }), all = await many(5), [a] = all; for (const w of all) await go(id, w);
+  const before = await cupPage(d, id, null); assert.equal(before.matches.length, 0); assert.deepEqual(before.in.map(p => p.name), all.map(w => w.name)); assert.equal(before.yours, false); assert.equal(before.cup.taken, 5); assert.equal(before.cup.least, 2);
+  await begin(id); const v = await cupPage(d, id, a), raw = await allOf(id), said = JSON.stringify(v);
+  assert.equal(v.matches.length, 7); assert.equal(v.yours, true); assert.equal(v.in.length, 5, 'empty places are not people'); assert.ok(raw.every(m => !said.includes(`"${m.code}"`)), 'no match codes'); assert.ok(!said.includes('Tag, PS5'), 'no in-game names'); assert.ok(all.every(w => !said.includes(w.id)), 'no account numbers');
+  const first = v.matches.filter(m => m.round === 2); assert.equal(first.length, 4); assert.equal(first.filter(m => m.walk && m.won).length, 3); assert.ok(first.filter(m => m.walk).every(m => [m.a!, m.b!].filter(s => s.practice).length === 1));
+  assert.ok(first.some(m => m.a!.you || m.b!.you)); assert.ok(v.matches.filter(m => m.state === 'on').every(m => m.from));
+  await playOut(id, a.id); const end = await cupPage(d, id, null); assert.equal(end.winner!.name, a.name); assert.ok(end.matches.every(m => m.state === 'over' && m.won));
+  const p = (await many(1))[0]; await d.tx(q => practise(q, 0, p.id)); const own = (await cupOf(d.q, p.id))!; await assert.rejects(cupPage(d, own.id, p), no('gone'), 'a practice cup is nobody else\'s business'); await assert.rejects(cupPage(d, a.id, null), no('gone'));
 });

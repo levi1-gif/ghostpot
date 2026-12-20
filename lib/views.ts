@@ -14,6 +14,14 @@ export type Start = { me: MeView | null; home: boolean; shelf: Shelf };
 export type CupView = { id: string; game: number; day: number; startsAt: string; status: 'open' | 'playing' | 'won' | 'off'; taken: number; practice: boolean; prize: number; event: string | null; title: string | null; places: number; size: number; gift: string | null };
 // least: how many must come. faces: the first few who are in. yours: you have a place in it. winner: a player or a team
 export type EventView = CupView & { event: string; about: string; least: number; faces: { name: string; look: string }[]; yours: boolean; winner: { name: string; look: string; team: boolean } | null };
+// A place in a cup, on paper. code: only the ghost it belongs to and the owner ever get it. state: still in it, out of it, won it, or it was called off
+export type TicketView = { cup: CupView; code: string; at: string; name: string; look: string; team: string | null; state: 'in' | 'out' | 'won' | 'off' };
+// Who plays who in a cup, for anybody to look at. Codes and in-game names are never in here. practice: nobody took this place. you: it is yours, or your team's. page: they have a page of their own to open
+export type DrawSide = Face & { you: boolean; page: boolean };
+// a and b: null until the match before it is over. state: waiting for somebody, on now, with the referee, over. won: who went through. walk: the other place was empty, so nobody had to play. from: when they start
+export type DrawMatch = { id: string; round: number; slot: number; a: DrawSide | null; b: DrawSide | null; state: 'waits' | 'on' | 'judged' | 'over' | 'off'; won: 'a' | 'b' | null; walk: boolean; live: boolean; from: string | null };
+// in: everybody who has a place, in the order they came
+export type DrawView = { cup: CupView & { least: number }; yours: boolean; winner: DrawSide | null; in: DrawSide[]; matches: DrawMatch[] };
 export type WaitingRow = Foe & { cup: string; game: number; day: number; taken: number };
 export type Said = 'won' | 'lost' | 'draw';
 export type End = Said | 'void';
@@ -31,7 +39,8 @@ export type MatchView = {
   id: string; friend: boolean; game: number; title: string | null; gifts: number; round: number; code: string; invite: string | null; again: number; why: string | null; status: 'waiting' | 'ready' | 'disputed' | 'decided' | 'void';
   // teams: everybody on both sides, when it is a match between teams. captain: you answer for yours
   teams: { mine: { name: string; mates: Mate[] }; theirs: { name: string; mates: Mate[] }; captain: boolean } | null;
-  them: Foe | null; said: Said | null; answered: boolean; score: boolean; recording: boolean; live: Stream | null; end: End | null; how: string | null; final: boolean;
+  // maybe: while there is nobody across from you yet, the two who are playing for that place
+  them: Foe | null; maybe: string[]; said: Said | null; answered: boolean; score: boolean; recording: boolean; live: Stream | null; end: End | null; how: string | null; final: boolean;
   playAt: string | null; asked: { at: string; mine: boolean } | null;
   // tag: the other player's in-game name, while the match is on. from and by: when to start, and when to have answered. prize: what this cup pays
   practice: boolean; tag: string | null; from: string | null; by: string | null; prize: number; event: string | null; gift: string | null;
@@ -41,8 +50,8 @@ export type MatchView = {
 export type ChatLine = { id: number; name: string; look: string; text: string; side: 'a' | 'b' | null; remove: boolean; gift: { coins: number; to: string } | null };
 export type ChatView = { open: boolean; lines: ChatLine[] };
 // air: this GhostCup can carry a stream by itself
-// team: they are in one. alone: the game of a cup nobody else joined. off: an event they were in that was called off. captain: the place in the cup is theirs to give up
-export type PlayView = { air: boolean; balance: number; cup: (CupView & { captain: boolean }) | null; match: MatchView | null; last: MatchView | null; later: MatchView[]; team: boolean; alone: number | null; off: string | null };
+// ticket: theirs, for that cup. A practice cup has none. team: they are in one. alone: the game of a cup nobody else joined. off: an event they were in that was called off. captain: the place in the cup is theirs to give up
+export type PlayView = { air: boolean; balance: number; cup: (CupView & { captain: boolean }) | null; ticket: TicketView | null; match: MatchView | null; last: MatchView | null; later: MatchView[]; team: boolean; alone: number | null; off: string | null };
 export type InviteView = { from: Face; game: number; title: string | null; mine: boolean; open: boolean; playAt: string | null };
 export type RankRow = { place: number; name: string; look: string; won: number; lost: number; waiting: boolean };
 export type RanksView = { top: RankRow[]; me: RankRow | null };

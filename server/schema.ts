@@ -371,4 +371,19 @@ create table settings (
   real_prizes boolean not null default false
 );
 insert into settings (one) values (true);
+`, `
+-- Everybody with a place in a cup has a ticket with a code of its own. In a team event everybody in the team has one.
+create table tickets (
+  code text primary key,
+  cup_id uuid not null references cups,
+  player_id uuid not null references players,
+  at timestamptz not null,
+  unique (cup_id, player_id)
+);
+create index tickets_player on tickets (player_id);
+-- People who were already in. The codes use the same letters as the new ones: nothing that looks alike
+insert into tickets (code, cup_id, player_id, at)
+  select translate(upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8)), '0125', 'XYWT'), x.cup_id, x.player_id, x.at
+  from (select s.cup_id, s.player_id, s.at from seats s union select k.cup_id, k.player_id, s.at from squads k join seats s on s.cup_id = k.cup_id and s.player_id = k.captain) x
+  join cups c on c.id = x.cup_id join players p on p.id = x.player_id where not c.practice and c.status in ('open', 'playing') and p.kind <> 'practice';
 `];

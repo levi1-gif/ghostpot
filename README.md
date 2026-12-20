@@ -34,6 +34,8 @@ To put it online, follow [docs/going-online.md](docs/going-online.md).
 - **Accounts** with an email and a password, or a guest ghost that can be turned into an account later.
 - **Cups.** The server draws the bracket, runs up to five rounds and gives the winner the whole prize. A cup starts with two people or more. If only one came, it moves to its next evening.
 - **Events.** The owner makes a cup with its own name, game, time, size and prize, for single players or for teams of up to five. Too few people, and it is called off and everybody is told. Anybody can see what is coming, and what the winner gets, on the home page and on `/events`, without signing in.
+- **Who plays who.** Every cup has a page at `/cup/:id` that anybody can open. Before the start it shows who is in, and after the draw it shows every match, round by round, and who went through.
+- **Tickets.** Everybody who enters gets a ticket with a code of their own, and everybody in a team gets one too. Only they and the owner can see the code, and the owner can type one in to see whose place it is.
 - **Games.** The owner can hide one of the five games, or add another one for events, friend matches and teams.
 - **Who won.** Both players answer without seeing the other's answer. From the quarter-finals on, each also needs a score screen. If the answers differ, recordings go to the owner. Nobody can win by getting friends to vote.
 - **Free matches with a friend**, from an invite link.
@@ -56,7 +58,7 @@ Next.js 16, React 19, TypeScript and GSAP, with Postgres behind it. Live video g
 | `components` | Each screen and its animation |
 | `server` | The rules: cups, matches, coins, players |
 | `lib` | What the pages and the server share |
-| `tests` | 53 tests. They play whole cups and events against a real database, and one keeps page styles apart |
+| `tests` | 56 tests. They play whole cups and events against a real database, and one keeps page styles apart |
 
 The parts I would point to first are in [docs/how-it-works.md](docs/how-it-works.md): a coin record that cannot be edited, what happens when forty people rush for three places, and how a cup moves on with no background worker.
 

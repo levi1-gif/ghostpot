@@ -7,11 +7,12 @@ import { SITES, linkTo, type Link, type Site } from '../lib/links';
 import { BACKS, EYES, fromCode, ownLook } from '../lib/look';
 import { api, me, next, pick, said, useShelf } from '../lib/me';
 import { pageFor } from '../lib/names';
-import type { PlayerView, Tally } from '../lib/views';
+import type { PlayerView, TicketView, Tally } from '../lib/views';
 import { Mask } from './Eyes';
 import Gift from './Gift';
 import Portrait from './Portrait';
 import Scene from './Scene';
+import Ticket, { STATE, cupName, inTwo } from './Ticket';
 
 // The scene behind a player is the background of their own card. A plain colour gets the city at night.
 const SCENES = { city: '/characters', arena: '/watch', night: '/join', bowl: '/leaderboard' } as const;
@@ -70,6 +71,8 @@ export default function Player({ v }: { v: PlayerView }) {
 
       {v.cups.length > 0 && <section className="bay"><h2>{v.cups.length === 1 ? 'One cup won' : `${v.cups.length} cups won`}</h2><ul className="others">{v.cups.slice(0, 10).map((c, i) => <li key={i} className="pop"><b>{c.event ?? `${gameName(c.game, c.title)} cup`}</b><strong>{day(c.at, { month: 'short' })}</strong><span>{gameName(c.game, c.title)}, {c.size > 1 ? `${sides(c.size)}, with a team` : 'alone'}</span></li>)}</ul></section>}
 
+      {mine && <Tickets />}
+
       <section className="bay"><h2>{their} games</h2>
         <ul className="lanes" style={{ ['--n' as string]: lanes.length }}>{lanes.map(g => { const i = g.i, r = v.games[i], n = played(r), a = ARENAS[i]; return <li key={g.name} className="pop" style={{ ['--at' as string]: a.at, background: a.ground }}>
           <span className="pane" aria-hidden="true">{a.layers.map(l => <img key={l} {...wide(`${a.art}-${l}`)} sizes="(max-width: 599px) 100vw, 60vw" width={1344} height={756} alt="" loading="lazy" decoding="async" />)}</span>
@@ -83,6 +86,19 @@ export default function Player({ v }: { v: PlayerView }) {
           : <div className="nothing pop"><p>{mine ? 'You have not finished a match yet. The first one shows up here.' : `${v.name} has not finished a match yet.`}</p><a className="cut" href="/play">{mine ? 'Play a match' : 'Play against them'}</a></div>}
         <p className="fine">Matches against real people, once both sides have said how they ended. Practice is not on here.</p></section>
     </main>
+  );
+}
+
+// Their own tickets, and nobody else's. The one they can still use stands in front, the old ones are kept below it.
+function Tickets() {
+  const [all, setAll] = useState<TicketView[]>([]); useEffect(() => { api<TicketView[]>('tickets').then(setAll, () => {}); }, []);
+  const now = all.filter(t => t.cup.status === 'open' || t.cup.status === 'playing'), old = all.filter(t => !now.includes(t));
+  if (!all.length) return null;
+  return (
+    <section className="bay stubs"><h2>{all.length === 1 ? 'Your ticket' : 'Your tickets'}</h2>
+      {now.map(t => <div key={t.code} className="in-hand"><Ticket t={t} /><div className="acts"><a className="cut" href={`/cup/${t.cup.id}`}>{t.cup.status === 'open' ? 'See who is in' : 'See who plays who'}</a><a className="plain" href="/play">Go to the Play screen</a></div></div>)}
+      {old.length > 0 && <ul className="others">{old.map(t => <li key={t.code}><b><a href={`/cup/${t.cup.id}`}>{cupName(t.cup)}</a></b><strong>{STATE[t.state]}</strong><span>{day(t.cup.startsAt, { month: 'short' })}, ticket {inTwo(t.code)}</span></li>)}</ul>}
+      <p className="fine">Only you see this part of your page.</p></section>
   );
 }
 

@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
 import { FIELDS, GAMES, OTHER, TEAM, amount, coins, gameName, sides } from '../lib/data';
-import { begin, api, clock, cups, forField } from '../lib/me';
-import type { OwnerView } from '../lib/views';
+import { begin, api, clock, cups, forField, said } from '../lib/me';
+import type { OwnerView, TicketView } from '../lib/views';
+import Ticket from './Ticket';
 
 // The owner's controls: events, real prizes to hand over, the games on the site, and what an evening cup pays.
 type Act = (work: () => Promise<unknown>) => Promise<boolean>;
@@ -62,6 +63,20 @@ export function Events({ v, busy, act }: { v: OwnerView; busy: boolean; act: Act
 }
 
 // Real prizes somebody won. The site cannot send them, so the owner does it and then says so here
+// Somebody says a place or a prize is theirs: the code on their ticket says whose it is.
+export function Check() {
+  const [code, setCode] = useState(''), [t, setT] = useState<TicketView | null>(null), [wrong, setWrong] = useState('');
+  const look = async (e: React.FormEvent) => { e.preventDefault(); setWrong(''); setT(null); try { setT(await api<TicketView>('owner/tickets', { code })); } catch (x) { setWrong(said(x)); } };
+  return (
+    <section className="sheet"><h2>Check a ticket</h2>
+      <p>Everybody who enters a cup or an event gets a ticket with a code of their own. Type the code to see whose place it is.</p>
+      <form className="check" onSubmit={look}><label className="field text"><span>Code</span><input value={code} onChange={e => { setCode(e.target.value); setT(null); setWrong(''); }} placeholder="Like: K7QM 4XRT" maxLength={12} autoComplete="off" autoCapitalize="characters" spellCheck={false} required /></label><button className="cut" type="submit">Check it</button></form>
+      {wrong && <p className="wrong" role="alert">{wrong}</p>}
+      {t && <div role="status"><Ticket t={t} /><p className="right">This place belongs to {t.name}{t.team ? `, who plays for ${t.team}` : ''}. They got it {clock(t.at)}.</p></div>}
+    </section>
+  );
+}
+
 export function Give({ v, busy, act, real, onEmail }: { v: OwnerView; busy: boolean; act: Act; real: Record<string, string>; onEmail: (id: string) => void }) {
   const left = v.give.filter(g => !g.given).length; if (!v.give.length) return null;
   return (

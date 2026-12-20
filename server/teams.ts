@@ -1,7 +1,7 @@
 import { TEAM, gameName } from '../lib/data.ts';
 import type { DoorView, TeamRow, TeamView, TeamsView } from '../lib/views.ts';
 import { MINUTE, SECOND, now } from './clock.ts';
-import { canTake, newCode, note, placeOf, sit } from './cups.ts';
+import { canTake, newCode, note, placeOf, sit, ticketFor } from './cups.ts';
 import type { Q } from './db.ts';
 import { goodGame, goodName, tagFor, type Who } from './players.ts';
 import { onShelf } from './shelf.ts';
@@ -165,7 +165,7 @@ export async function enterTeam(q: Q, id: string, me: string) {
   if (!sameGame(t, c as unknown as Team)) throw new Stop(400, 'game', `This event is ${gameName(c.game, c.title)}, and your team plays ${gameName(t.game, t.title)}.`);
   if (t.size !== c.size) throw new Stop(400, 'size', `This event is ${c.size}v${c.size}. Your team has ${t.size === 1 ? '1 player' : `${t.size} players`}.`);
   await ready(q, t); await sit(q, c, me, t.id);
-  await q('insert into squads (cup_id, player_id, captain) select $1, player_id, $2 from members where team_id = $3', [c.id, me, t.id]);
+  await q('insert into squads (cup_id, player_id, captain) select $1, player_id, $2 from members where team_id = $3', [c.id, me, t.id]); await ticketFor(q, c.id, mates);
   await q('update teams set looking_at = null, looking_since = null where id = $1', [t.id]);
 }
 

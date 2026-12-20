@@ -107,14 +107,17 @@ export async function sit(q: Q, c: Cup, who: string, team: string | null = null)
   const taken = (await q<{ n: number }>('select count(*)::int as n from seats where cup_id = $1', [c.id]))[0].n;
   if (c.status !== 'open' || taken >= c.places) throw new Stop(409, 'full', c.event ? 'This event is full.' : 'That cup has just filled up. Pick another one.');
   await q('insert into seats (cup_id, player_id, at, team_id) values ($1, $2, $3, $4)', [c.id, who, now(), team]);
-  await note(q, 'entered', c.id, null, who);
+  await note(q, 'entered', c.id, null, who); await ticketFor(q, c.id, [who]);
   return taken + 1 === c.places;
 }
+// A ticket for everybody who does not have one for this cup yet
+export const ticketFor = (q: Q, id: string, who: string[]) => q('insert into tickets (code, cup_id, player_id, at) select c, $1::uuid, p, $2::timestamptz from unnest($3::text[], $4::uuid[]) as x(c, p) on conflict (cup_id, player_id) do nothing', [id, now(), who.map(() => newCode(8)), who]);
 
 // Takes somebody out of a cup that has not started. why: they left, or nobody else came
 export async function takeOut(q: Q, id: string, who: string, why: 'left' | 'alone') {
   const [seat] = await q<{ id: string }>('delete from seats where cup_id = $1 and player_id = $2 returning id', [id, who]);
   if (!seat) throw new Stop(404, 'gone', 'You do not have a place in this cup.');
+  await q('delete from tickets where cup_id = $1 and (player_id = $2 or player_id in (select player_id from squads where cup_id = $1 and captain = $2))', [id, who]);
   await q('delete from squads where cup_id = $1 and captain = $2', [id, who]);
   await note(q, why, id, null, who);
 }

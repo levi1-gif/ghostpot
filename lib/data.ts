@@ -92,6 +92,7 @@ export const SCENE_OF: Record<string, { name: 'bowl' | 'arena' | 'city' | 'night
   '/play': { name: 'arena', fx: 0.5, alt: 'Two fighters facing each other in a stone arena chained between cliffs' },
   '/join': { name: 'night', fx: 0.56, alt: 'A city on the water at night, with a giant fallen mask in the lagoon' },
   '/events': { name: 'city', fx: 0.6, alt: 'A city on the water at dusk' },
+  '/cup': { name: 'night', fx: 0.56, alt: 'A city on the water at night, with a giant fallen mask in the lagoon' },
   '/watch': { name: 'arena', fx: 0.5, alt: 'A stone arena chained between cliffs above the clouds' },
   '/owner': { name: 'night', fx: 0.56, alt: 'A city on the water at night' },
   '/enter': { name: 'city', fx: 0.6, alt: 'A city on the water at dusk' },

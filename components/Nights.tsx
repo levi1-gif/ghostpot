@@ -16,7 +16,7 @@ export const prizeOf = (e: { prize: number; gift: string | null }) => (e.gift ? 
 export const whenOf = (e: EventView) => (e.status === 'playing' ? 'On now' : e.status === 'won' ? 'Over' : up(clock(e.startsAt)));
 const inIt = (e: EventView) => `${e.taken} of ${e.places} ${e.size > 1 ? 'teams' : 'players'}`;
 
-const Painting = ({ e, sizes }: { e: EventView; sizes: string }) => { const a = arena(e); return <span className="pane" aria-hidden="true" style={{ background: a.ground, ['--at' as string]: a.at }}>{a.layers.map(l => <img key={l} {...wide(`${a.art}-${l}`)} sizes={sizes} width={1344} height={756} alt="" decoding="async" />)}</span>; };
+export const Painting = ({ e, sizes }: { e: { game: number; title: string | null }; sizes: string }) => { const a = arena(e); return <span className="pane" aria-hidden="true" style={{ background: a.ground, ['--at' as string]: a.at }}>{a.layers.map(l => <img key={l} {...wide(`${a.art}-${l}`)} sizes={sizes} width={1344} height={756} alt="" decoding="async" />)}</span>; };
 const Crowd = ({ e }: { e: EventView }) => (e.faces.length ? <span className="crowd-in" aria-hidden="true">{e.faces.map((p, i) => { const l = face(p.look); return <Mask key={i} finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} />; })}</span> : null);
 
 export default function Nights({ list, onOpen }: { list: EventView[]; onOpen: (e: EventView) => void }) {
@@ -55,6 +55,7 @@ export function Night({ e, who, busy, wrong, tag, onEnter, onShut }: { e: EventV
         <div className="acts">
           {e.yours ? <a className="cut" href="/play">Go to the Play screen</a> : e.status === 'playing' ? <a className="cut" href="/watch">Watch</a>
             : open && (guest || !who ? <a className="cut" href="/enter" onClick={() => next.set(`/events?event=${e.id}`)}>{who ? 'Make an account' : 'Sign in to enter'}</a> : no ? (!t || !same || t.captain) && <button className="cut" type="button" onClick={toTeam}>{t ? 'Go to your team' : 'Make a team'}</button> : <button className="cut" type={team ? 'button' : 'submit'} form={team ? undefined : 'take'} disabled={busy || (team && t === undefined)} onClick={team ? onEnter : undefined}>{team ? 'Enter your team' : 'Enter for free'}</button>)}
+          {(e.taken > 0 || e.status !== 'open') && <a className="plain" href={`/cup/${e.id}`}>{e.status === 'open' ? 'See who is in' : e.status === 'playing' ? 'See who plays who' : 'See every match'}</a>}
           <button className="plain" type="button" onClick={onShut}>Close</button></div>
       </div>
     </div>
