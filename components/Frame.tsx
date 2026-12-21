@@ -11,7 +11,7 @@ import { Mask, Wordmark } from './Eyes';
 import Portrait from './Portrait';
 
 // The frame around every page: thin lines, a menu button, the name, and Play in the corner. Nothing is filled in, so the page shows
-// through. The menu holds every page: the four people use every day big on the left, the others next to them. This also runs the wandering eyes and the blinking.
+// through. The menu holds every page: the four people use every day big on the left, the others next to them. This also runs the eyes that follow the mouse and the blinking.
 export default function Frame() {
   const path = usePathname(), home = path === '/', bar = useRef<HTMLElement>(null), menu = useRef<HTMLDialogElement>(null), who = me.use();
   const mine = who ? pageFor(who.name) : '/profile', hrefOf = (h: string) => (h === '/profile' ? mine : h), guide = (i: number) => (PAGES[i].href === '/profile' && who ? who.look : DECK[i]);
@@ -26,8 +26,8 @@ export default function Frame() {
     gsap.matchMedia().add(MOVE, () => {
       const look = (e: PointerEvent) => { if (e.pointerType === 'mouse') { x((e.clientX / innerWidth - 0.5) * 2); y((e.clientY / innerHeight - 0.5) * 2); } };
       addEventListener('pointermove', look, { passive: true });
-      // with no mouse to follow, the eyes look around on their own
-      const wander = matchMedia('(hover: hover)').matches ? null : gsap.timeline({ repeat: -1 }).call(() => { if (still()) { x(gsap.utils.random(-1, 1)); y(gsap.utils.random(-1, 1)); } }, [], 1.6).to({}, { duration: 1.8 });
+      // With no mouse to follow, everything stays where it is. On a phone these two numbers used to move by themselves: every painting and ghost
+      // drifted every few seconds, which looked like shaking, and each move restyled the whole page thirty times
       // every ghost on the page blinks now and then
       const blink = gsap.timeline({ repeat: -1, repeatDelay: 4.2 }).call(() => { if (still()) root.classList.add('blink'); }, [], 1).call(() => root.classList.remove('blink'), [], 1.6);
       if (home) {
@@ -35,7 +35,7 @@ export default function Frame() {
         const q = gsap.utils.selector(bar), draw = gsap.timeline({ paused: true, defaults: { duration: 1.1, ease: 'expo.inOut' } }).from(q('.ln.h'), { scaleX: 0 }, 0).from(q('.ln.v'), { scaleY: 0 }, 0.1).from(q('.more, .home, .go, .you'), { autoAlpha: 0, y: -14, duration: 0.6, stagger: 0.06, ease: 'power3.out' }, 0.35);
         opened.then(() => draw.play());
       }
-      return () => { removeEventListener('pointermove', look); removeEventListener('scroll', note); wander?.kill(); blink.kill(); root.classList.remove('blink'); };
+      return () => { removeEventListener('pointermove', look); removeEventListener('scroll', note); blink.kill(); root.classList.remove('blink'); };
     });
   });
 

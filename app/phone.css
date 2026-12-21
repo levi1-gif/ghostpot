@@ -68,10 +68,11 @@
 .easy .fans .window.dusk::after { opacity: 1; }
 /* the crowd never stands still */
 @keyframes sway { to { transform: translateY(var(--up)) rotate(var(--tip)); } }
-.easy .tier { --up: -6px; --tip: -.6deg; }
-.easy .moving .tier { animation: sway 1.5s ease-in-out infinite alternate; }
-.easy .moving .tier:nth-child(2) { --up: -11px; --tip: .6deg; animation-duration: 1.3s; }
-.easy .moving .tier:nth-child(3) { --up: -15px; animation-duration: 1.1s; }
+.easy .tier { --up: -2px; --tip: -.2deg; }
+/* slow and small: a crowd that bobbed fast on a small screen looked like it was shaking */
+.easy .moving .tier { animation: sway 3.4s ease-in-out infinite alternate; }
+.easy .moving .tier:nth-child(2) { --up: -3px; --tip: .2deg; animation-duration: 3s; }
+.easy .moving .tier:nth-child(3) { --up: -4px; animation-duration: 2.6s; }
 
 /* the lines in the plain colour draw themselves once, as you come to them */
 .inks .ln { transition: scale 1s cubic-bezier(.2, .7, .2, 1); } .inks .h { transition-delay: .1s; } .inks .cross { transition: scale .5s .5s, rotate .5s .5s; }
