@@ -18,16 +18,16 @@
 .easy .cuts > :nth-child(4) { --cut: cut-thin; } .easy .cuts > :nth-child(5) { --cut: cut-small; }
 .easy :where(.track [data-deep], .opening, .yard > [data-deep], .town) > .cuts { visibility: visible; }
 @supports (animation-timeline: view()) {
-  .easy :is(.hero, .games, .track, .stay) { view-timeline: --card; }
-  .easy .moving :where(.track [data-deep]) { animation: linear card-comes, linear card-goes; animation-timeline: --card, --card; animation-range: entry 0% entry 100%, exit 0% exit 100%; }
-  .easy .moving :where(.opening, .yard > [data-deep]) { animation: linear card-goes; animation-timeline: --card; animation-range: exit 0% exit 100%; }
-  .easy .moving :where(.town) { animation: linear card-comes; animation-timeline: --card; animation-range: entry 0% entry 100%; }
-  .easy .moving :where(.track [data-deep]) > .cuts > i { animation: linear both var(--cut), linear forwards reverse var(--cut); animation-timeline: --card, --card; animation-range: entry 64% entry 100%, exit 0% exit 36%; }
-  .easy .moving :where(.opening, .yard > [data-deep]) > .cuts > i { animation: linear both reverse var(--cut); animation-timeline: --card; animation-range: exit 0% exit 36%; }
-  .easy .moving :where(.town) > .cuts > i { animation: linear both var(--cut); animation-timeline: --card; animation-range: entry 64% entry 100%; }
+  .easy:not(.hand) :is(.hero, .games, .track, .stay) { view-timeline: --card; }
+  .easy:not(.hand) .moving :where(.track [data-deep]) { animation: linear card-comes, linear card-goes; animation-timeline: --card, --card; animation-range: entry 0% entry 100%, exit 0% exit 100%; }
+  .easy:not(.hand) .moving :where(.opening, .yard > [data-deep]) { animation: linear card-goes; animation-timeline: --card; animation-range: exit 0% exit 100%; }
+  .easy:not(.hand) .moving :where(.town) { animation: linear card-comes; animation-timeline: --card; animation-range: entry 0% entry 100%; }
+  .easy:not(.hand) .moving :where(.track [data-deep]) > .cuts > i { animation: linear both var(--cut), linear forwards reverse var(--cut); animation-timeline: --card, --card; animation-range: entry 64% entry 100%, exit 0% exit 36%; }
+  .easy:not(.hand) .moving :where(.opening, .yard > [data-deep]) > .cuts > i { animation: linear both reverse var(--cut); animation-timeline: --card; animation-range: exit 0% exit 36%; }
+  .easy:not(.hand) .moving :where(.town) > .cuts > i { animation: linear both var(--cut); animation-timeline: --card; animation-range: entry 64% entry 100%; }
 }
-/* an older phone cannot do this by itself: folds and hang in lib/motion.ts do it, for the parts that are near the screen */
-@supports not (animation-timeline: view()) { .easy .moving .hung { will-change: transform !important; } }
+/* an older phone, and an iPhone, does not do this by itself: folds and hang in lib/motion.ts do it, for the parts that are near the screen (.hand) */
+.easy.hand .moving .hung { will-change: transform !important; }
 .easy .cuts > b { display: none; }
 
 /* the frame's thin lines are pieces of their own, or the frame is a sheet as big as the screen that only holds four lines */

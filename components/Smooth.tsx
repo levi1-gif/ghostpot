@@ -22,8 +22,9 @@ export default function Smooth() {
     if (matchMedia('(hover: hover) and (min-width: 600px)').matches && matchMedia(MOVE).matches) ScrollSmoother.create({ wrapper: '#smooth-wrapper', content: '#smooth-content', smooth: 0.9, effects: false });
     // before the sections set themselves up: a phone has its own styles for their scenes (app/phone.css)
     const page = document.getElementById('smooth-content')!; let gone = false;
-    if (own()) { page.classList.add('easy'); ahead(page, () => gone); }
-    return () => { gone = true; page.classList.remove('easy'); };
+    // .hand: the script moves the scenes, not the browser (native in lib/motion.ts)
+    if (own()) { page.classList.add('easy'); if (!native()) page.classList.add('hand'); ahead(page, () => gone); }
+    return () => { gone = true; page.classList.remove('easy', 'hand'); };
   });
   useGSAP((_, safe) => {
     let off = () => {};

@@ -16,8 +16,11 @@ export const PIN = MOVE;
 export const PHONE = `${MOVE} and (max-width: 599px) and (min-height: 501px), ${MOVE} and (max-width: 479px), ${MOVE} and (hover: none) and (max-height: 500px)`;
 // A phone gets the same scenes as a computer in a lighter form (ride, below, and app/phone.css).
 export const own = () => matchMedia(PHONE).matches && 'animate' in Element.prototype;
+// Every browser on an iPhone is Safari inside, and until Safari 26.4 it worked out animations that hang on the scrolling on the page's own thread, a moment
+// after the one that moves the page: the pictures shook while the thumb moved them. So on an iPhone the small script tells them too, and lets them glide (hang).
+export const apple = () => /iP(hone|od|ad)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 // Can it hang them on the scrolling by itself? Newer ones can. On an older one (an iPhone X, say) a small script moves them along, see hang.
-export const native = () => 'ViewTimeline' in window && CSS.supports('animation-timeline', 'view()');
+export const native = () => !apple() && 'ViewTimeline' in window && CSS.supports('animation-timeline', 'view()');
 // tall and narrow screens stack things, everything else sits side by side
 export const SMALL = `${MOVE} and (max-width: 599px) and (min-height: 501px), ${MOVE} and (max-width: 479px)`;
 
@@ -91,11 +94,26 @@ export function hold(stage: HTMLElement, far: number, thumb = far): { trigger: H
 type Hung = { part: Element; start: () => void; stop: () => void; a?: Animation; ends: [string, string]; from: number; far: number; at: number };
 const NEAR = 1.6, hung = new Map<Element, Set<Hung>>(), awake = new Set<Hung>();
 const ways = new WeakMap<Element, AnimationTimeline>();   // one for each part of the page, shared by all that moves in it: the phone works every one of them out on every frame
-let frame = 0, watch: IntersectionObserver | undefined, eyes: ResizeObserver | undefined;
-const tellAll = () => { frame = 0; const y = scrollY; awake.forEach(h => { const at = Math.max(-0.01, Math.min(1.01, (y - h.from) / h.far)); if (at !== h.at) { h.at = at; h.a!.currentTime = at * 1000; } }); };
+let frame = 0, watch: IntersectionObserver | undefined, eyes: ResizeObserver | undefined, glides: boolean | undefined, shown = -1, then = 0, probe: HTMLElement | undefined;
+// An iPhone tells the script where the page is in uneven steps, and told straight the pictures stepped back and forth with them. There they follow a place
+// that glides after the real one (GLIDE is how many seconds it takes to come most of the way), and after a long jump, a link say, it starts again from there.
+const GLIDE = 0.12;
+const tellAll = (now = performance.now()) => {
+  frame = 0; const want = scrollY, dt = Math.min(0.034, Math.max(0, now - then) / 1000); then = now;
+  if (!(glides ??= apple()) || shown < 0 || Math.abs(want - shown) > innerHeight * 3) shown = want;
+  else { shown += (want - shown) * (1 - Math.exp(-dt / GLIDE)); if (Math.abs(want - shown) < 0.5) shown = want; }
+  const y = shown;
+  awake.forEach(h => { const at = Math.max(-0.01, Math.min(1.01, (y - h.from) / h.far)); if (at !== h.at) { h.at = at; h.a!.currentTime = at * 1000; } });
+  if (shown !== want) frame = requestAnimationFrame(tellAll);
+};
 const soon = () => { frame ||= requestAnimationFrame(tellAll); };
+// The height of a held scene (--screen). The address bar slides away and back as you scroll, and the scenes must not jump when it does.
+const steady = () => {
+  if (!probe) { probe = document.createElement('i'); probe.setAttribute('aria-hidden', 'true'); probe.style.cssText = 'position: fixed; top: 0; left: 0; width: 0; height: var(--screen); visibility: hidden; pointer-events: none'; document.body.append(probe); }
+  return probe.offsetHeight || innerHeight;
+};
 const size = () => {
-  const tall = innerHeight, known = new Map<Element, (end: string) => number>();
+  const tall = steady(), known = new Map<Element, (end: string) => number>();
   awake.forEach(h => {
     let spot = known.get(h.part);
     if (!spot) {
