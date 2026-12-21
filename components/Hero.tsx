@@ -57,15 +57,19 @@ export default function Hero() {
         .fromTo(q('.about .ln.h'), { scaleX: 0 }, { scaleX: 1, duration: 0.3, stagger: 0.05, ease: 'power2.out' }, 0.64).fromTo(q('.about .ln.v'), { scaleY: 0 }, { scaleY: 1, duration: 0.3, ease: 'power2.out' }, 0.68).fromTo(q('.about .cross'), { scale: 0 }, { scale: 1, duration: 0.1 }, 0.86)
         .fromTo(q('.about > :not(.lines)'), { y: 60, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.2, stagger: 0.05, ease: 'power3.out' }, 0.72).to({}, { duration: 0.22 });
       // on a phone the fan keeps dealing itself round until you scroll, so only its closing is still done here
-      const shut = gsap.parseEase('power2.inOut'), off = mine ? ride(t, held.trigger) : () => {};
-      if (mine) follow(held.trigger, p => { const at = p * t.duration(), open = 1 - shut(gsap.utils.clamp(0, 1, (at - 0.04) / 0.36)); el.current?.classList.toggle('city-in', at > 0.2); if (open !== s.open) { s.open = open; draw(); } });
+      const off = mine ? ride(t, held.trigger) : () => {};
+      // On a phone the page scrolls ahead of the script, so cards redrawn on every step of the scroll arrive a moment late each time and seem to shake.
+      // There the fan closes in one move of its own once the page starts to go, and opens again back at the top (a small gap between the two, so a wobbling thumb does not set it going)
+      let closed = false;
+      const fold = (to: boolean) => { if (to === closed) return; closed = to; gsap.to(s, { open: to ? 0 : 1, duration: 0.6, ease: 'power2.inOut', overwrite: 'auto', onUpdate: draw }); };
+      if (mine) follow(held.trigger, p => { const at = p * t.duration(); el.current?.classList.toggle('city-in', at > 0.2); if (at > 0.06) fold(true); else if (at < 0.02) fold(false); });
 
       // every few seconds the next ghost steps forward, until you start scrolling
       const next = gsap.delayedCall(2.8, () => { if ((mine ? scrollY < 8 : t.scrollTrigger!.progress < 0.01) && !document.hidden) turn(Math.round(s.at) + 1); next.restart(true); }).pause();
       const seen = ScrollTrigger.create({ trigger: el.current, start: 'top bottom', end: 'bottom top', onToggle: v => next.paused(!v.isActive) });
       const intro = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } })
         .from(q('.hand'), { yPercent: 60, scale: 0.8, duration: 1.1 }, 0).from(q('.hand'), { autoAlpha: 0, duration: 0.2, ease: 'none' }, 0)
-        .fromTo(s, { open: 0 }, { open: 1, duration: 1.3, onUpdate: draw, immediateRender: false }, 0.15)
+        .fromTo(s, { open: 0 }, { open: () => (closed ? 0 : 1), duration: 1.3, onUpdate: draw, immediateRender: false }, 0.15)
         .from(q('h1 i'), { yPercent: 110, duration: 1, stagger: 0.09 }, 0.1).from(q('.lede > :not(.ln)'), { y: 24, autoAlpha: 0, duration: 0.8, stagger: 0.07 }, 0.35)
         .from(q('.opening > .lines .ln'), { scaleX: 0, duration: 1.1, ease: 'expo.inOut' }, 0.2).from(q('.lede > .ln'), { scaleY: 0, duration: 0.9, ease: 'expo.inOut' }, 0.4);
       opened.then(() => { if (alive) { intro.play(); if (seen.isActive) next.paused(false); } });
