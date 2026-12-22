@@ -703,6 +703,11 @@ h2[tabindex]:focus { outline: 0; }
 .door { width: min(100%, 640px); display: grid; gap: 12px; }
 .desk { width: min(100%, 1120px); display: grid; gap: 26px; padding-bottom: 30px; }
 .desk .sheet { display: grid; gap: 14px; padding: 28px 32px 32px; }
+/* 2-step sign-in: the picture code stays square and sharp, the typed key breaks anywhere on a phone */
+.two .qr { display: block; width: min(232px, 100%); height: auto; shape-rendering: crispEdges; }
+.two .key { font-weight: 800; letter-spacing: .06em; overflow-wrap: anywhere; }
+.two form { display: grid; gap: 14px; justify-items: start; }
+.two form .field { width: min(100%, 360px); }
 .sums { display: flex; flex-wrap: wrap; gap: 14px 44px; }
 .sums dt { font-size: 14px; font-weight: 650; }
 .sums dd { margin: 0; font-size: clamp(27px, 2.8vw, 42px); font-weight: 900; font-stretch: 62%; line-height: 1; font-variant-numeric: tabular-nums; }

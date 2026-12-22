@@ -12,7 +12,7 @@ import Scene from './Scene';
 import Terms from './Terms';
 
 type Mode = 'new' | 'back' | 'forgot';
-const TITLE: Record<Mode | 'in' | 'code', [string, string]> = { new: ['Start', 'playing'], back: ['Welcome', 'back'], forgot: ['New', 'password'], in: ['You are', 'in'], code: ['Save', 'this code'] };
+const TITLE: Record<Mode | 'in' | 'code' | 'two', [string, string]> = { new: ['Start', 'playing'], back: ['Welcome', 'back'], forgot: ['New', 'password'], in: ['You are', 'in'], code: ['Save', 'this code'], two: ['Your', 'code'] };
 
 // Create an account with an email and a password, or sign in. The site gives a new player a ghost and a name, so there is nothing to decide first:
 // the name can be changed right here, and the ghost on the Skins page at any time.
@@ -20,8 +20,10 @@ export default function Enter({ air }: { air: boolean }) {
   const el = useRef<HTMLElement>(null), terms = useRef<HTMLDialogElement>(null), who = me.use(), { name: scene, fx, alt } = SCENE_OF['/enter'];
   const [mode, setMode] = useState<Mode>('new'), [name, setName] = useState(''), [look, setLook] = useState<Look>({ ...ownLook(0), back: 7 }), [agree, setAgree] = useState(false), [naming, setNaming] = useState(false);
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [seen, setSeen] = useState(false), [code, setCode] = useState('');
+  // 2-step sign-in: after a right password, the code from their phone, or for the owner who lost it, the owner's key
+  const [two, setTwo] = useState(false), [otp, setOtp] = useState(''), [lost, setLost] = useState(false), [ownerKey, setOwnerKey] = useState('');
   const [fresh, setFresh] = useState(''), [copied, setCopied] = useState(false), [wrong, setWrong] = useState(''), [busy, setBusy] = useState<'' | 'go'>(''), [leaving, setLeaving] = useState(false), [sure, setSure] = useState(false), [adding, setAdding] = useState(false), [changing, setChanging] = useState(false), [was, setWas] = useState(''), [changed, setChanged] = useState(false);   // fresh: a recovery code that is shown this one time
-  const mask = look.mask, f = FIGHTERS[mask], eye = EYES[look.eye].c, skin = SKINS[look.skin].art, at = fresh ? 'code' : who && !leaving ? 'in' : mode, isNew = at === 'new';
+  const mask = look.mask, f = FIGHTERS[mask], eye = EYES[look.eye].c, skin = SKINS[look.skin].art, at = fresh ? 'code' : who && !leaving ? 'in' : two ? 'two' : mode, isNew = at === 'new';
   useEffect(() => { setName(ghostName()); const made = draft.get(); if (made) setLook(made); }, []);
   useEffect(() => { if (who) { setName(who.name); setLook(who.look); } }, [who?.id]);   // eslint-disable-line
 
@@ -46,7 +48,11 @@ export default function Enter({ air }: { air: boolean }) {
   useGSAP(() => { if (matchMedia(MOVE).matches) gsap.from('.gate .sheet > *', { y: 26, autoAlpha: 0, duration: 0.5, stagger: 0.05, ease: 'power3.out', clearProps: 'transform,opacity,visibility' }); }, { dependencies: [at], scope: el });
 
   const n = tidy(name), form = () => ({ name: n, look: toCode(look), adult: agree, terms: agree });
-  const turn = (m: Mode) => { setMode(m); setWrong(''); setPassword(''); setSeen(false); };
+  const turn = (m: Mode) => { setMode(m); setWrong(''); setPassword(''); setSeen(false); setTwo(false); setOtp(''); setLost(false); setOwnerKey(''); };
+  // the password was right and the account has 2-step sign-in on: ask for the code next, on its own screen
+  const second = () => (at === 'two' ? (lost ? { key: ownerKey } : { otp }) : {});
+  const needsCode = (e: unknown) => { if (e instanceof No && e.code === 'two') { setTwo(true); setOtp(''); return true; } return false; };
+  const through = () => { setTwo(false); setOtp(''); setLost(false); setOwnerKey(''); };
   const ready = () => {
     const no = !NAME.test(n) ? 'Your ghost name needs 3 to 16 letters or numbers.' : !agree ? 'Tick the box first. You must be 18 or older to play.' : '';
     setWrong(no); return !no;
@@ -61,8 +67,8 @@ export default function Enter({ air }: { air: boolean }) {
       let r: { recovery: string } | null = null, mine = n;
       for (let i = 0; !r; i++) try { r = await api<{ recovery: string }>('auth/up', { ...form(), name: mine, email, password }); } catch (e) { if (!(e instanceof No && e.code === 'taken' && !naming && i < 6)) throw e; mine = ghostName(); setName(mine); }
       setFresh(r.recovery); draft.set(null); setPassword(''); await me.refresh(); }); }
-    else if (at === 'back') go('go', async () => { await api('auth/in', { email, password }); await walkIn(); });
-    else if (at === 'forgot') go('go', async () => { const r = await api<{ recovery: string }>('auth/forgot', { email, code, password }); setFresh(r.recovery); setPassword(''); setCode(''); await me.refresh(); });
+    else if (at === 'back' || (at === 'two' && mode === 'back')) go('go', async () => { try { await api('auth/in', { email, password, ...second() }); } catch (e) { if (needsCode(e)) return; throw e; } through(); await walkIn(); });
+    else if (at === 'forgot' || at === 'two') go('go', async () => { let r: { recovery: string }; try { r = await api<{ recovery: string }>('auth/forgot', { email, code, password, ...second() }); } catch (e) { if (needsCode(e)) return; throw e; } through(); setFresh(r.recovery); setPassword(''); setCode(''); await me.refresh(); });
     else if (changing) go('go', async () => { await api('auth/password', { old: was, password }); setPassword(''); setWas(''); setSeen(false); setChanging(false); setChanged(true); });
     else go('go', async () => { const r = await api<{ recovery: string }>('auth/keep', { email, password }); setFresh(r.recovery); setPassword(''); setAdding(false); await me.refresh(); });
   };
@@ -94,6 +100,13 @@ export default function Enter({ air }: { air: boolean }) {
           {changed && <p className="right" role="status">Your password is changed, and every other phone and computer is signed out.</p>}
           {oops}
           {!adding && !changing && <div className="acts"><a className={who.kind === 'guest' ? 'cut dark' : 'cut'} href="/play">Play a match</a>{who.kind !== 'guest' && <a className="cut dark" href="/join">See who is waiting</a>}<a className="plain" href={pageFor(who.name)}>Your profile</a><a className="plain" href="/characters">Change your ghost</a>{who.kind !== 'guest' && <button className="plain" type="button" onClick={() => { setChanged(false); setChanging(true); }}>Change your password</button>}{who.owner && <a className="plain" href="/owner">Owner&rsquo;s page</a>}<button className="plain" type="button" onClick={out}>{sure ? 'Sign out and lose this ghost' : 'Sign out'}</button></div>}
+        </form> : at === 'two' ? <form className="sheet" onSubmit={e => { e.preventDefault(); submit(); }}>
+          <p>{lost ? 'Type the owner’s key instead. It turns 2-step sign-in off, so turn it on again in your room.' : 'Open the app on your phone that keeps your GhostCup code, and type the 6 numbers it shows now.'}</p>
+          {lost ? <label className="field text"><span>Owner&rsquo;s key</span><input value={ownerKey} onChange={e => setOwnerKey(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} required /></label>
+            : <label className="field text"><span>6-digit code</span><input value={otp} onChange={e => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={7} required /></label>}
+          {oops}
+          <button className="cut big" type="submit" disabled={!!busy || leaving}>{leaving ? 'Welcome' : busy ? 'Checking' : mode === 'forgot' ? 'Save the new password' : 'Sign in'}</button>
+          <div className="ways"><button className="plain" type="button" onClick={() => { setLost(!lost); setWrong(''); }}>{lost ? 'Use the code instead' : 'Lost your phone?'}</button><button className="plain" type="button" onClick={() => turn(mode)}>Back</button></div>
         </form> : <form className="sheet" onSubmit={e => { e.preventDefault(); submit(); }}>
           {door && <p className="tell"><b>{door.team}</b> {door.kind === 'join' ? `wants you in their ${gameName(door.game, door.title)} team` : `wants to play your team at ${gameName(door.game, door.title)}`}. {isNew ? 'Make an account and you go straight there. It is free.' : 'Sign in and you go straight there.'}</p>}
           {asked && <p className="tell"><b>{asked.from.name}</b> wants to play you at {gameName(asked.game, asked.title)}. {isNew ? 'Make an account and you go straight to the match. It is free.' : 'Sign in and you go straight to the match.'}</p>}

@@ -77,7 +77,7 @@ export default function Match() {
         .fromTo(q('.s-win .shade'), { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'none' }, 3.36)
         .fromTo(q('.s-win .foe'), { yPercent: 105, scale: 1.25 }, { yPercent: 0, scale: 1, duration: 0.65, ease: 'power3.out' }, 3.38)
         .fromTo(q('.won'), { yPercent: 60, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.3, ease: 'power3.out' }, 3.56)
-        .fromTo(q('.rain i'), { y: () => -H() * 0.2, rotation: 0 }, { y: () => H() * 1.2, rotation: 260, duration: 0.9, stagger: { each: 0.035, from: 'random' }, ease: 'power1.in' }, 3.5);
+        .fromTo(q('.rain i'), { y: () => -H() * 0.2 }, { y: () => H() * 1.2, duration: 0.9, stagger: { each: 0.035, from: 'random' }, ease: 'power1.in' }, 3.5);
       on(win, 3.36);
       words('.s-win', 3.66); note('.s-win', 3.9);
       tl.to({}, { duration: 0.5 }, 4.4);

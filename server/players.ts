@@ -6,6 +6,7 @@ import { DAY, now } from './clock.ts';
 import type { Q } from './db.ts';
 import { OTHER, gameName } from '../lib/data.ts';
 import { Stop } from './stop.ts';
+import { isOwnerKey, secondStep } from './two.ts';
 
 export type Who = { id: string; kind: 'account' | 'guest' | 'practice'; name: string; look: string; owner: boolean };
 export type Form = { name: string; look: string; adult: boolean; terms: boolean; email: string; password: string };
@@ -116,23 +117,26 @@ export async function keepGhost(tx: Tx, me: Who, f: Partial<Form>) {
   const email = goodEmail(f.email), recovery = newRecovery(), [pass, code] = await Promise.all([scramble(goodPassword(f.password, email, me.name)), scramble(plainCode(recovery))]);
   return tx(async q => { await attach(q, me.id, email, pass, code); await q("update players set kind = 'account' where id = $1", [me.id]); return { recovery }; });
 }
-const known = async (q: Q, email: string) => (await q<{ player_id: string; password: string | null; recovery: string | null; closed_at: Date | null; closed_until: Date | null }>('select e.player_id, e.password, e.recovery, p.closed_at, p.closed_until from people e join players p on p.id = e.player_id where lower(e.email) = $1', [email]))[0];
+const known = async (q: Q, email: string) => (await q<{ player_id: string; password: string | null; recovery: string | null; closed_at: Date | null; closed_until: Date | null; two: string | null }>('select e.player_id, e.password, e.recovery, e.two, p.closed_at, p.closed_until from people e join players p on p.id = e.player_id where lower(e.email) = $1', [email]))[0];
 const shutOut = (until: Date | null) => new Stop(403, 'shut', until ? `This account is suspended until ${until.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })}.` : 'This account is banned.');
 // Suspended accounts whose time is up open again
 export const lift = (q: Q) => q('update players set closed_at = null, closed_until = null where closed_until <= $1', [now()]);
-export async function logIn(q: Q, f: Partial<Form>) {
+// An account with 2-step sign-in on needs the code from its phone as well (otp), or for the owner, the owner's key
+export async function logIn(q: Q, f: Partial<Form> & { otp?: unknown; key?: unknown }) {
   await lift(q);
   const p = await known(q, goodEmail(f.email));
   if (!(await matches(String(f.password ?? '').slice(0, 200), p?.password))) throw new Stop(401, 'wrong', 'That email and password do not go together. Check both and try again.');
   if (p.closed_at) throw shutOut(p.closed_until);
+  if (p.two) await secondStep(q, p.player_id, p.two, f);
   return signIn(q, p.player_id);
 }
 // Forgot the password: the recovery code lets them set a new one. It signs out everywhere else and gives a new code.
-export async function recover(tx: Tx, q: Q, f: { email?: unknown; code?: unknown; password?: unknown }) {
+export async function recover(tx: Tx, q: Q, f: { email?: unknown; code?: unknown; password?: unknown; otp?: unknown; key?: unknown }) {
   await lift(q);
   const email = goodEmail(f.email), p = await known(q, email), password = goodPassword(f.password, email);
   if (!(await matches(plainCode(f.code), p?.recovery))) throw new Stop(401, 'wrong', 'That email and recovery code do not go together. Check both and try again.');
   if (p.closed_at) throw shutOut(p.closed_until);
+  if (p.two) await secondStep(q, p.player_id, p.two, f);   // the recovery code alone does not get past 2-step sign-in
   const recovery = newRecovery(), [pass, code] = await Promise.all([scramble(password), scramble(plainCode(recovery))]);
   return tx(async t => {
     const [done] = await t('update people set password = $2, recovery = $3 where player_id = $1 and recovery = $4 returning player_id', [p.player_id, pass, code, p.recovery]);   // a code works once
@@ -183,10 +187,9 @@ export const dropLinks = async (q: Q, id: string) => { await q('delete from link
 // ---- The owner ----
 // Whoever runs GhostCup signs up like everybody else, then types the owner's key once. Only its fingerprint is here, so reading this file opens nothing.
 // Running your own copy? Make a key with docs/going-online.md and put its fingerprint in OWNER_KEY_PRINT.
-const KEY = () => process.env.OWNER_KEY_PRINT || '56s9MvxsRCmiVDJh8vsoLQ_QeqyJ5GG2_cSigIUeE8o';
 export async function claimOwner(q: Q, me: Who, key: unknown) {
   if (me.kind !== 'account') throw new Stop(403, 'guest', 'Make an account first. A guest ghost can be lost with this browser.');
-  if (!timingSafeEqual(createHash('sha256').update(print(plainCode(key))).digest(), createHash('sha256').update(KEY()).digest())) throw new Stop(403, 'key', 'That is not the owner’s key.');
+  if (!isOwnerKey(key)) throw new Stop(403, 'key', 'That is not the owner’s key.');
   await q('lock table players in share row exclusive mode');
   if ((await q('select 1 from players where owner')).length) throw new Stop(409, 'taken', 'GhostCup already has an owner, so this key no longer works.');
   await q('update players set owner = true where id = $1', [me.id]);

@@ -118,7 +118,7 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
   // the prize drops into the cup from above, and the cup takes the hit
   const fling = (t: gsap.core.Timeline, when: number) => {
     const q = gsap.utils.selector(el);
-    (['.fly.l', '.fly.r'] as const).forEach((s, n) => t.fromTo(q(s), { left: n ? '53%' : '47%', top: '-30%', autoAlpha: 1, rotation: 0 }, { left: n ? '51%' : '49%', top: '42%', rotation: n ? -400 : 400, duration: 0.5, ease: 'power2.in', immediateRender: false }, when + n * 0.12).set(q(s), { autoAlpha: 0 }));
+    (['.fly.l', '.fly.r'] as const).forEach((s, n) => t.fromTo(q(s), { left: n ? '53%' : '47%', top: '-30%', autoAlpha: 1 }, { left: n ? '51%' : '49%', top: '42%', duration: 0.5, ease: 'power2.in', immediateRender: false }, when + n * 0.12).set(q(s), { autoAlpha: 0 }));
     return t.to(q('.jar'), { keyframes: { scaleY: [1, 0.9, 1], scaleX: [1, 1.07, 1] }, duration: 0.36, ease: 'none', transformOrigin: '50% 100%' }, when + 0.46).fromTo(q('.pile b'), { scale: 1.4 }, { scale: 1, duration: 0.6, ease: 'elastic.out(1,.45)' }, when + 0.5);
   };
 
@@ -158,7 +158,7 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
       if (paid) t.to(q('.jar'), { keyframes: { rotation: [0, -5, 5, -4, 3, 0], scale: [1, 1.08, 1] }, duration: 0.5, ease: 'none', transformOrigin: '50% 100%' }, 0);
       if (paid) q('.burst i').forEach((c, i) => {
         const x = to, up = gsap.utils.random(-70, -10);
-        t.fromTo(c, { left: '50%', top: '40%', autoAlpha: 1, scale: 0.8 }, { keyframes: { left: ['50%', `${(50 + x) / 2 + gsap.utils.random(-9, 9)}%`, `${x + gsap.utils.random(-11, 11)}%`], top: ['40%', `${up}%`, `${gsap.utils.random(20, 70)}%`], autoAlpha: [1, 1, 0] }, scale: 1.2, rotation: gsap.utils.random(-300, 300), duration: gsap.utils.random(0.7, 1.05), ease: 'none' }, 0.4 + i * 0.035);
+        t.fromTo(c, { left: '50%', top: '40%', autoAlpha: 1, scale: 0.8 }, { keyframes: { left: ['50%', `${(50 + x) / 2 + gsap.utils.random(-9, 9)}%`, `${x + gsap.utils.random(-11, 11)}%`], top: ['40%', `${up}%`, `${gsap.utils.random(20, 70)}%`], autoAlpha: [1, 1, 0] }, scale: 1.2, duration: gsap.utils.random(0.7, 1.05), ease: 'none' }, 0.4 + i * 0.035);
       });
       if (end === 'won' || end === 'lost') t.to(q(W), { scale: 1.1, y: -14, duration: 0.7, ease: 'back.out(1.8)' }, when).to(q(L), { y: 26, rotation: end === 'won' ? 9 : -9, scale: 0.88, duration: 0.8, ease: 'power3.out' }, when);
     }

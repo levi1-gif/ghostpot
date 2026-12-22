@@ -64,8 +64,6 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 .lasts::after { content: ''; display: block; height: calc(var(--screen) * var(--far)); }
 .lasts.lasts > :first-child { position: sticky; top: 0; }
 .stay.stays { position: sticky; top: 0; }
-/* coins only spin where somebody can see them */
-#smooth-content section:not(.moving) .coin, .shot[style*='hidden'] .coin { animation-play-state: paused; }
 /* room to breathe: plain colour first, then the painting comes up as a card and opens (arrive in lib/motion.ts) */
 :is(.match, .fans, .fighters, .board, .foot) { --gap: 27svh; padding-top: var(--gap); scroll-margin-top: calc(var(--gap) * -1); }
 
@@ -209,8 +207,6 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 .s-bowl .coin { width: 46px; height: 46px; margin: -23px; opacity: 0; }
 .rain { position: absolute; inset: 0; z-index: 1; }
 .rain .coin { width: 60px; height: 60px; top: 0; }
-.rain .coin:nth-child(3n) { animation-duration: .95s; animation-direction: reverse; }
-.rain .coin:nth-child(3n + 1) { animation-delay: -.4s; }
 .match:not(.pinned) .rain { display: none; }
 .fire { position: absolute; left: 53%; top: -14%; width: 26%; height: 42%; background: radial-gradient(closest-side, #ffce6bb3, #ff8a2b4d 45%, #ff8a2b00); mix-blend-mode: screen; }
 .sum { position: absolute; left: 70.5%; top: 42%; translate: -50% -50%; font-size: calc(var(--w) * .054); font-weight: 900; font-stretch: 62%; line-height: 1; color: #ffe2ab; text-shadow: 0 0 .12em #ff8a2b, 0 0 .4em #ff7a1f; }
@@ -577,8 +573,8 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 .ground::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0e0b1126, #0e0b1100 30%, #0e0b11b3 80%); }
 .falling { position: absolute; inset: 0; }
 .falling .coin { width: min(9svh, 74px); height: min(9svh, 74px); left: 58%; top: 27%; }
-.falling .coin:nth-child(2) { left: 76%; top: 39%; scale: .72; animation-delay: -.3s; }
-.falling .coin:nth-child(3) { left: 38%; top: 17%; scale: .58; animation-delay: -.5s; animation-direction: reverse; }
+.falling .coin:nth-child(2) { left: 76%; top: 39%; scale: .72; }
+.falling .coin:nth-child(3) { left: 38%; top: 17%; scale: .58; }
 .sum-up { position: relative; display: grid; justify-items: start; }
 .sum-up small { font-size: clamp(15px, 1.2vw, 18px); font-weight: 650; }
 .sum-up b { color: #ffc24d; font-size: min(7.4vw, 13.5svh); font-weight: 900; font-stretch: 62%; line-height: .9; font-variant-numeric: tabular-nums; }

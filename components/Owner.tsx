@@ -6,7 +6,7 @@ import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, begin, clock, me, next, said } from '../lib/me';
 import { SITES, linkTo } from '../lib/links';
 import { pageOf } from '../lib/stream';
-import type { OwnerView, Said } from '../lib/views';
+import type { OwnerRoom, OwnerView, Said, TwoStart } from '../lib/views';
 import { Check, Events, Give, Prizes, Shelf } from './Desk';
 import { Mask } from './Eyes';
 import Scene from './Scene';
@@ -48,9 +48,48 @@ function Asked({ v, busy, act }: { v: OwnerView; busy: boolean; act: (work: () =
   );
 }
 
+// The picture a phone scans, drawn square by square with a white edge around it so a camera can find it
+const Qr = ({ rows }: { rows: string[] }) => {
+  const n = rows.length, d = rows.flatMap((r, y) => [...r].map((c, x) => (c === '1' ? `M${x} ${y}h1v1h-1z` : ''))).join('');
+  return <svg className="qr" viewBox={`-4 -4 ${n + 8} ${n + 8}`} role="img" aria-label="A picture code to scan with your phone"><rect x={-4} y={-4} width={n + 8} height={n + 8} fill="#fff" /><path d={d} fill="#000" /></svg>;
+};
+
+// 2-step sign-in for this account: the password and a code from the owner's phone. One question at a time
+function Two({ on, reload }: { on: boolean; reload: () => Promise<unknown> }) {
+  const [setup, setSetup] = useState<TwoStart | null>(null), [off, setOff] = useState(false), [otp, setOtp] = useState(''), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [done, setDone] = useState('');
+  const go = async (work: () => Promise<unknown>) => { if (busy) return; setBusy(true); setWrong(''); try { await work(); } catch (e) { setWrong(said(e)); } finally { setBusy(false); } };
+  const stop = () => { setSetup(null); setOff(false); setOtp(''); setWrong(''); };
+  const code = <label className="field text"><span>The 6-digit code on your phone</span><input value={otp} onChange={e => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={7} required /></label>;
+  const oops = wrong && <p className="wrong" role="alert">{wrong}</p>;
+  if (setup) return (
+    <section className="sheet two"><h2>Scan this with your phone</h2>
+      <p>Point your iPhone&rsquo;s camera at it, or an app like Google Authenticator. Your phone then shows a new 6-digit code for GhostCup every 30 seconds.</p>
+      <Qr rows={setup.qr} />
+      <p className="tip">Already on your phone? <a className="plain" href={setup.uri}>Add it to this phone</a>. Cannot scan? Type this key into the app: <code className="key">{setup.secret.match(/.{1,4}/g)!.join(' ')}</code></p>
+      <form onSubmit={e => { e.preventDefault(); go(async () => { await api('owner/two', { otp }); stop(); setDone('2-step sign-in is on. Every other phone and computer signed in to this account is now signed out.'); await reload(); }); }}>
+        {code}{oops}
+        <div className="acts"><button className="cut" type="submit" disabled={busy}>Turn it on</button><button className="plain" type="button" onClick={stop}>Not now</button></div>
+      </form>
+    </section>);
+  if (!on) return (
+    <section className="sheet two"><h2>2-step sign-in is off</h2>
+      <p>Turn it on, so a stolen password alone cannot open this room. Signing in will then need your password and a code from your phone.</p>{oops}
+      <div className="acts"><button className="cut" type="button" disabled={busy} onClick={() => go(async () => { setDone(''); setSetup(await api<TwoStart>('owner/two', {})); })}>Turn it on</button></div>
+    </section>);
+  return (
+    <section className="sheet two"><h2>2-step sign-in is on</h2>
+      {done ? <p className="right" role="status">{done}</p> : <p>Signing in to this account needs your password and the code from your phone.</p>}
+      <p className="tip">Lost your phone? Sign in with your password, press Lost your phone, and type the owner&rsquo;s key instead of the code. Keep the key file safe.</p>
+      {off ? <form onSubmit={e => { e.preventDefault(); go(async () => { await api('owner/two', { otp }, 'DELETE'); stop(); setDone(''); await reload(); }); }}>
+        {code}{oops}
+        <div className="acts"><button className="cut dark" type="submit" disabled={busy}>Turn it off</button><button className="plain" type="button" onClick={stop}>Keep it on</button></div>
+      </form> : <div className="acts"><button className="plain" type="button" onClick={() => { setDone(''); setOff(true); }}>Turn it off</button></div>}
+    </section>);
+}
+
 function Room() {
-  const [v, setV] = useState<OwnerView | null>(null), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [real, setReal] = useState<Record<string, string>>({});
-  const load = useCallback(() => api<OwnerView>('owner').then(o => { setV(o); return o; }, e => { setWrong(said(e)); return null; }), []);
+  const [v, setV] = useState<OwnerRoom | null>(null), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [real, setReal] = useState<Record<string, string>>({});
+  const load = useCallback(() => api<OwnerRoom>('owner').then(o => { setV(o); return o; }, e => { setWrong(said(e)); return null; }), []);
   useEffect(() => pace(load, 10000, 30000), [load]);
   const act = async (work: () => Promise<unknown>) => { setBusy(true); setWrong(''); try { await work(); await load(); return true; } catch (e) { setWrong(said(e)); return false; } finally { setBusy(false); } };
   const email = (id: string) => act(async () => { const r = await api<{ email: string }>(`owner/people/${id}`, {}); setReal(o => ({ ...o, [id]: r.email })); });
@@ -59,6 +98,7 @@ function Room() {
   return (
     <div className="desk">
       {wrong && <p className="wrong said" role="alert">{wrong}</p>}
+      <Two on={v.two} reload={load} />
       <Give v={v} busy={busy} act={act} real={real} onEmail={email} />
       <Asked v={v} busy={busy} act={act} />
       <Events v={v} busy={busy} act={act} />

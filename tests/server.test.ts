@@ -18,6 +18,7 @@ import { balance, move, player as purse } from '../server/money.ts';
 import { claimOwner, closeAccount, dropLinks, goodName, goodPassword, guest, keepGhost, logIn, newPassword, recover, showLinks, signIn, signUp, tagFor, usedIn, whoIs, type Who } from '../server/players.ts';
 import { doorOf, goIn, leaveTeam, look, makeTeam, pickRival, removeFromTeam, setAgainst, teamsNow } from '../server/teams.ts';
 import { askHost, doneHost, reachable } from '../server/hosts.ts';
+import { codeAt, toB32, twoIsOn, twoOff, twoOn, twoStart } from '../server/two.ts';
 import { cupsNow, inviteOf, ownerRoom, playOf, playerPage, ranks, unmask, wallet, watch } from '../server/views.ts';
 
 let d: Db;
@@ -288,6 +289,38 @@ test('two accounts in one browser are shown to the owner, and to nobody else', a
   const seen = new Map((await ownerRoom(d.q)).people.map(p => [p.id, p.twins]));
   assert.deepEqual(seen.get(all[0]!.id), [all[1]!.name]); assert.deepEqual(seen.get(all[1]!.id), [all[0]!.name]); assert.deepEqual(seen.get(all[2]!.id), []); assert.deepEqual(seen.get(g.id), [], 'a guest is not a second account');
   assert.ok(!(await d.q('select 1 from browsers where mark = $1', [mark])).length, 'only a fingerprint of the number is kept');
+});
+
+test('2-step sign-in: the codes match the standard, a password alone is not enough, a code works once, and the owner key stands in for a lost phone', async () => {
+  // the sample codes from RFC 6238, the standard every authenticator app follows
+  const sample = toB32(Buffer.from('12345678901234567890')); assert.equal(sample, 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
+  assert.equal(codeAt(sample, 1), '287082'); assert.equal(codeAt(sample, 37037036), '081804'); assert.equal(codeAt(sample, 41152263), '005924');
+
+  process.env.OWNER_KEY_PRINT = createHash('sha256').update('ABCDEFGH').digest('base64url'); await d.q('update players set owner = false');
+  const f = form(), { token, recovery } = await signUp(d.tx, f), other = await logIn(d.q, f), me = { ...(await whoIs(d.q, token))!, owner: true };
+  await d.tx(q => claimOwner(q, me, 'ABCDEFGH'));
+  const s = await twoStart(d.q, me), right = () => codeAt(s.secret, Math.floor(now().getTime() / 30000)), wrong = () => String((Number(right()) + 500000) % 1000000).padStart(6, '0');
+  assert.match(s.uri, /^otpauth:\/\/totp\/GhostCup%3ATester%20\d+\?secret=[A-Z2-7]{32}&issuer=GhostCup/); assert.ok(s.qr.length >= 21 && s.qr.every(r => /^[01]+$/.test(r) && r.length === s.qr.length));
+  assert.equal(await twoIsOn(d.q, me), false, 'not on until a code shows the phone has it'); await logIn(d.q, f);
+  await assert.rejects(twoOn(d.q, me, token, wrong()), no('two-wrong')); await twoOn(d.q, me, token, right());
+  assert.ok(await twoIsOn(d.q, me)); assert.ok(await whoIs(d.q, token), 'still in here'); assert.equal(await whoIs(d.q, other), null, 'out everywhere else');
+
+  await assert.rejects(logIn(d.q, f), no('two'), 'the password alone'); await assert.rejects(logIn(d.q, { ...f, password: 'not the password', otp: right() }), no('wrong'));
+  await assert.rejects(logIn(d.q, { ...f, otp: wrong() }), no('two-wrong')); await assert.rejects(logIn(d.q, { ...f, otp: right() }), no('two-wrong'), 'the code that turned it on was used up');
+  jump(30 * SECOND); assert.ok(await whoIs(d.q, await logIn(d.q, { ...f, otp: right() })));
+  await assert.rejects(logIn(d.q, { ...f, otp: right() }), no('two-wrong'), 'a code works once');
+  await assert.rejects(recover(d.tx, d.q, { email: f.email, code: recovery, password: 'a new long password' }), no('two'), 'the recovery code alone does not get past it');
+  jump(30 * SECOND); await recover(d.tx, d.q, { email: f.email, code: recovery, password: 'a new long password', otp: right() }); f.password = 'a new long password';
+
+  // the owner lost their phone: the owner's key, with the password, turns it off. Nobody else's key works, and nobody else can use it
+  await assert.rejects(logIn(d.q, { ...f, key: 'ABCDEFGX' }), no('two-wrong')); await logIn(d.q, { ...f, key: 'abcd-efgh' }); assert.equal(await twoIsOn(d.q, me), false);
+  const g = form(), b = (await whoIs(d.q, (await signUp(d.tx, g)).token))!, t = await twoStart(d.q, b); await twoOn(d.q, b, 'x', codeAt(t.secret, Math.floor(now().getTime() / 30000)));
+  await assert.rejects(logIn(d.q, { ...g, key: 'ABCDEFGH' }), no('two-wrong'), 'the key only stands in for the owner');
+
+  // turning it off takes a code from the phone too
+  const again = await twoStart(d.q, me); jump(30 * SECOND); const now2 = () => codeAt(again.secret, Math.floor(now().getTime() / 30000));
+  await twoOn(d.q, me, token, now2()); await assert.rejects(twoOff(d.q, me, '123'), no('two-wrong')); jump(30 * SECOND); await twoOff(d.q, me, now2()); assert.equal(await twoIsOn(d.q, me), false); await logIn(d.q, f);
+  await d.q('update players set owner = false');
 });
 
 test('passwords: the easy ones are refused, and changing it signs out everywhere else', async () => {

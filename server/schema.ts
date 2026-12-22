@@ -405,4 +405,10 @@ create table hosts (
   done_at timestamptz
 );
 create index hosts_at on hosts (at desc);
+`, `
+-- 2-step sign-in. "two" is the secret the account's phone app also has, kept once a code from that app has shown it works.
+-- "two_new" waits while it is being set up. "two_step" is the last 30 seconds a code was used for, so one code cannot sign in twice
+alter table people add column two text;
+alter table people add column two_new text;
+alter table people add column two_step bigint;
 `];

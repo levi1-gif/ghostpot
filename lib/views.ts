@@ -70,6 +70,10 @@ export type WalletView = { balance: number; gifts: GiftPurse | null; lines: { wh
 // teams: how many play on each side, in a match between teams. a and b carry the teams' names then
 export type Show = { id: string; match: string; game: number; title: string | null; teams: [number, number] | null; round: number; friend: boolean; live: boolean; stream: Stream; from: 'a' | 'b'; both: boolean; a: Face; b: Face; winner: 'a' | 'b' | null };
 export type WatchView = { air: boolean; gifts: boolean; shows: Show[]; champions: (Face & { game: number; title: string | null; event: string | null; team: boolean; at: string })[]; cups: CupView[]; events: EventView[] };
+// The owner's room, and whether 2-step sign-in is on for the owner's own account
+export type OwnerRoom = OwnerView & { two: boolean };
+// Turning 2-step sign-in on: the secret, the link a phone opens, and the picture to scan as rows of 1s and 0s
+export type TwoStart = { secret: string; uri: string; qr: string[] };
 export type OwnerView = {
   fights: { id: string; game: number; title: string | null; event: string | null; round: number; code: string; a: string; b: string; again: number; since: string; proofs: { id: string; side: 'a' | 'b'; kind: string; link: string | null }[] }[];
   money: { made: number; fees: number; cups: number; entries: number; players: number; gifts: number; bank: number; off: number };

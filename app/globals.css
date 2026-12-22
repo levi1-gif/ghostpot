@@ -42,8 +42,8 @@ section > header p { max-width: 34ch; }
 .mask img { width: 100%; }
 .mask svg, .duelist svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the gold coin: eight pictures side by side, from the mask on the front round to the great cup on the back */
-.coin { position: absolute; width: 30px; height: 30px; background: url(/art/coin.webp) 0 0 / 800% 100%; animation: spin .72s steps(8) infinite; }
-@keyframes spin { to { background-position-x: 114.2857%; } }
+/* a coin, always face on: it falls, pours and flies, but does not spin */
+.coin { position: absolute; width: 30px; height: 30px; background: url(/art/coin.webp) 0 0 / 800% 100%; }
 .wordmark { display: inline-block; position: relative; white-space: nowrap; font-weight: 900; font-stretch: 62%; letter-spacing: 0; line-height: 1; }
 .eyeo { display: inline-block; height: .74em; width: auto; max-width: none; vertical-align: -.02em; margin-inline: .035em; overflow: visible; }
 .wordmark .glass { stroke: currentColor; stroke-width: 5; }
