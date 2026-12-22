@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+
 // What the browser is told about every page. Scripts, styles, pictures and data only come from GhostCup itself, only YouTube and Twitch may play
 // inside our pages, and nobody may put ours inside theirs. Next's own start-up scripts are written into the page, so those are allowed.
 const DEV = process.env.NODE_ENV !== 'production';
@@ -18,7 +20,9 @@ const headers = [
 ];
 // Pictures and the trailer stay on a visitor's phone for a week, so coming back costs no data and no waiting. After that the old one still shows at once
 // while the phone looks for a new one. So a picture that changes needs a new file name, or people who have been here keep seeing the old one.
-const WEEK = 7 * 24 * 60 * 60, keep = DEV ? [] : ['/art/:path*', '/video/:path*'].map(source => ({ source, headers: [{ key: 'cache-control', value: `public, max-age=${WEEK}, stale-while-revalidate=${WEEK}` }] }));
+// Only files that are really there are named, a few at a time: Vercel puts the same rule on a "not found" answer, and a gap must not stay for a week.
+const WEEK = 7 * 24 * 60 * 60, few = (all, n) => Array.from({ length: Math.ceil(all.length / n) }, (_, i) => all.slice(i * n, i * n + n));
+const keep = DEV ? [] : ['art', 'video'].flatMap(dir => few(readdirSync(new URL(`./public/${dir}`, import.meta.url)).filter(f => /^[\w@.-]+$/.test(f)), 40).map(names => `/${dir}/:file(${names.map(f => f.replace(/[.-]/g, '\\$&')).join('|')})`)).map(source => ({ source, headers: [{ key: 'cache-control', value: `public, max-age=${WEEK}, stale-while-revalidate=${WEEK}` }] }));
 export default {
   // Next's own floating badge sat on top of the Menu button while designing
   devIndicators: false,
