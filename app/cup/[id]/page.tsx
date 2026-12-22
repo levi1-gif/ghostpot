@@ -19,7 +19,7 @@ const find = cache(async (id: string) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const v = await find((await params).id); if (!v) return { title: 'Nobody here yet | GhostCup', robots: { index: false } };
   const name = v.cup.event ?? `${gameName(v.cup.game, v.cup.title)} cup`;
-  return { title: `${name}: who plays who | GhostCup`, description: `Everybody in the ${name} on GhostCup, who plays who in every round, and who goes through.`, robots: { index: !!v.cup.event } };
+  return { title: `${name}: who plays who | GhostCup`, description: `Everybody in the ${name} on GhostCup, who plays who in every round, and who goes through.`, robots: { index: !!v.cup.event }, alternates: { canonical: `/cup/${v.cup.id}` } };
 }
 // One cup, for anybody to look at
 export default async function Page({ params }: Props) {

@@ -11,6 +11,9 @@ import Board from '../components/Board';
 import Foot from '../components/Foot';
 import { TRAILER } from '../lib/data';
 
+// the title and the line under it come from app/layout.tsx; this says which address is the real one
+export const metadata = { alternates: { canonical: '/' } };
+
 export default function Page() {
   return (
     <>

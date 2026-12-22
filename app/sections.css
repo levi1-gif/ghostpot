@@ -329,6 +329,7 @@ section.turned { --behind: var(--after); background: var(--after); box-shadow: 0
 .small p { align-self: center; }
 .missing { min-height: 100svh; display: grid; justify-items: center; align-content: center; gap: 22px; text-align: center; padding: var(--top) 24px 24px; background: var(--mauve); color: #fff; }
 .missing h1 { font-size: clamp(44px, 8vw, 110px); }
+.missing .home-link { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .missing .mask { width: 190px; }
 
 /* white, because the red of the last part slides up right under it */
