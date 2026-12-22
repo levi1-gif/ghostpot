@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { pace } from '../lib/pace';
 import { calm, roll } from '../lib/cinema';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
 import { FIGHTERS, GAMES, PLACES, ROUNDS, SCENE_OF, TRAILER, TRAILER_LOOP, dayIn, gameName, sides } from '../lib/data';
@@ -37,12 +38,12 @@ function Trailer() {
 export default function Watch() {
   const el = useRef<HTMLElement>(null), who = me.use(), { name, fx, alt } = SCENE_OF['/watch'];
   const [now, setNow] = useState<WatchView | null | undefined>(undefined), [picked, setPicked] = useState(''), [on, setOn] = useState(''), [small, setSmall] = useState(false), [host, setHost] = useState('');
-  const refresh = useCallback(() => api<WatchView>('watch').then(setNow, () => setNow(n => n ?? null)), []);
+  const refresh = useCallback(() => api<WatchView>('watch').then(w => { setNow(w); return w; }, () => { setNow(n => n ?? null); return null; }), []);
   useEffect(() => {
-    refresh(); setHost(location.hostname);
-    const t = setInterval(() => { if (!document.hidden) refresh(); }, 10000), m = matchMedia('(max-width: 480px), (max-height: 500px)'), size = () => setSmall(m.matches);
+    setHost(location.hostname);
+    const stop = pace(refresh, 10000, 40000), m = matchMedia('(max-width: 480px), (max-height: 500px)'), size = () => setSmall(m.matches);
     size(); m.addEventListener('change', size);
-    return () => { clearInterval(t); m.removeEventListener('change', size); };
+    return () => { stop(); m.removeEventListener('change', size); };
   }, [refresh]);
 
   const shows = now?.shows ?? [], show = shows.find(s => s.id === picked) ?? shows[0] ?? null, rest = shows.filter(s => s !== show), known = now !== undefined;

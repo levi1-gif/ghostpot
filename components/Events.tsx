@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, travel, MOVE } from '../lib/motion';
-import { DAYS, GAMES, PLACES, SCENE_OF, coins, gameName } from '../lib/data';
+import { DAYS, GAMES, PLACES, SCENE_OF, coins, fullness, gameName } from '../lib/data';
 import { api, cups, hour, me, pick, said, useCups, useShelf } from '../lib/me';
 import type { CupView, EventView } from '../lib/views';
 import { Tag } from './Asks';
@@ -45,7 +45,7 @@ export default function Events() {
     try { await api(`cups/${one.id}/enter`, { tag, fee: one.fee }); pick.set(null); me.refresh(); cups.refresh(); box.current?.close(); travel('/play'); }
     catch (e) { setWrong(said(e)); cups.refresh(); } finally { setBusy(false); }
   };
-  const row = (c: CupView) => <li key={c.id}><a href="/play" onClick={() => pick.set({ game: c.game, day: c.day })}><b>{GAMES[c.game].name}</b><span>{c.taken} of {PLACES} in</span><strong>{coins(c.prize)}</strong></a></li>;
+  const row = (c: CupView) => <li key={c.id}><a href="/play" onClick={() => pick.set({ game: c.game, day: c.day })}><b>{GAMES[c.game].name}</b><span>{fullness(c)}</span><strong>{coins(c.prize)}</strong></a></li>;
 
   return (
     <main ref={el} className="app join all-events city-ground">

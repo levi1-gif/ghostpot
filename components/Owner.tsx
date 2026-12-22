@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { pace } from '../lib/pace';
 import { FIGHTERS, HOST_BUDGETS, HOST_SIZES, ROUNDS, SCENE_OF, coins, gameName } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, begin, clock, me, next, said } from '../lib/me';
@@ -49,8 +50,8 @@ function Asked({ v, busy, act }: { v: OwnerView; busy: boolean; act: (work: () =
 
 function Room() {
   const [v, setV] = useState<OwnerView | null>(null), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [real, setReal] = useState<Record<string, string>>({});
-  const load = useCallback(() => api<OwnerView>('owner').then(setV, e => setWrong(said(e))), []);
-  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 10000); return () => clearInterval(t); }, [load]);
+  const load = useCallback(() => api<OwnerView>('owner').then(o => { setV(o); return o; }, e => { setWrong(said(e)); return null; }), []);
+  useEffect(() => pace(load, 10000, 30000), [load]);
   const act = async (work: () => Promise<unknown>) => { setBusy(true); setWrong(''); try { await work(); await load(); return true; } catch (e) { setWrong(said(e)); return false; } finally { setBusy(false); } };
   const email = (id: string) => act(async () => { const r = await api<{ email: string }>(`owner/people/${id}`, {}); setReal(o => ({ ...o, [id]: r.email })); });
   if (!v) return <div className="sheet door"><p>{wrong || 'Opening.'}</p></div>;

@@ -27,6 +27,8 @@ export const ARENAS: { art: string; layers: string[]; at: string; flip?: boolean
 // A cup: up to 20 players enter for free, they knock each other out in 1v1 matches, and the last one standing gets the prize.
 // GhostCup puts the prize up itself. It is set before anybody enters and stays the same however many come, so nobody ever plays for what the others paid.
 export const PLACES = 20;
+// How full a cup is, in words. Once somebody is in, it says how many places are left, so a cup that is filling up looks like it
+export const fullness = (c: { places: number; taken: number }) => { const left = c.places - c.taken; return !c.taken ? `Up to ${c.places} players` : left <= 0 ? 'Full' : `${left} ${left === 1 ? 'place' : 'places'} left`; };
 export const PRIZE = 10000;   // until the owner sets another one in their room
 // An event is a cup the owner sets up: how many players or teams can enter, and how many on each side
 export const FIELDS = [4, 8, 16, 32];

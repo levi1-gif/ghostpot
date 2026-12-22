@@ -45,19 +45,31 @@ export async function limitGuesses(q: Q, req: Request, what: string, email: unkn
   await limit(q, `${what}:${who}`, 40, 15 * MINUTE);
 }
 
+// Counted in the memory of this one copy of the server, before anything else happens, so it costs nothing: a script that asks hundreds of times a minute
+// is turned away before it reaches the database, and cannot use up the free allowance of the site. Many people can share one address on a phone
+// network, so that limit is high; one signed-in player is counted on their own. It starts again every minute.
+const SEEN = new Map<string, number>(); let seenIn = 0;
+function glance(req: Request, token: string | undefined) {
+  const minute = Math.floor(Date.now() / MINUTE); if (minute !== seenIn || SEEN.size > 50000) { SEEN.clear(); seenIn = minute; }
+  const count = (key: string, most: number) => { const n = (SEEN.get(key) ?? 0) + 1; SEEN.set(key, n); if (n > most) throw new Stop(429, 'slow', 'That is a lot at once. Wait a little and try again.'); };
+  const from = origin(req); if (from) count(`from:${from}`, 3000);
+  if (token) count(`one:${token.slice(-24)}`, 240);
+}
+
 export type Ask = Db & { req: Request; who: Who | null; me: Who; at: Record<string, string>; body: Record<string, unknown>; query: URLSearchParams };
 
 // Wraps every endpoint: who is asking, are they allowed, what did they send, and one way to say no.
 export function on(need: 'anyone' | 'player' | 'owner', work: (a: Ask) => Promise<unknown>) {
   return async (req: Request, ctx: { params: Promise<Record<string, string>> }) => {
     try {
+      const token = await pass.read(); glance(req, token);
       const d = await db(), changes = req.method !== 'GET';
       if (changes) {
         // another website cannot press our buttons with a player's cookie
         const from = req.headers.get('origin'); let host = ''; try { host = from ? new URL(from).host : ''; } catch { /* not an address */ }
         if (!host || host !== (req.headers.get('x-forwarded-host') ?? req.headers.get('host'))) throw new Stop(403, 'origin', 'That did not come from GhostCup.');
       }
-      const who = await whoIs(d.q, await pass.read());
+      const who = await whoIs(d.q, token);
       if (need !== 'anyone' && !who) throw new Stop(401, 'out', 'Put on a mask first.');
       if (need === 'owner' && !who!.owner) throw new Stop(404, 'gone', 'There is nothing here.');
       if (changes && who) await limit(d.q, `does:${who.id}`, 90, MINUTE);

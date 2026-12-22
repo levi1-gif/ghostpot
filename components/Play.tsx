@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { pace } from '../lib/pace';
 import { useRouter } from 'next/navigation';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
 import { DAYS, GAMES, FIGHTERS, OTHER, PLACES, PROOF_FROM, ROUNDS, SCENE_OF, amount, coins, dayIn, gameName, ruleOf, sides } from '../lib/data';
@@ -48,13 +49,8 @@ function usePlay(open: string | null) {   // open: a match from the diary, inste
     try { const p = await api<PlayView>(`play${asked ? `?match=${asked}` : ''}`); if (look.current === asked) { setNow(p); setLost(''); } return p; }
     catch (e) { setLost(told(e)); return null; }
   }, []);
-  useEffect(() => {
-    let off = false, t = 0;
-    const go = async () => { if (!document.hidden) await refresh(); if (!off) t = window.setTimeout(go, 2000); };
-    const back = () => { if (!document.hidden) refresh(); };
-    go(); document.addEventListener('visibilitychange', back);
-    return () => { off = true; clearTimeout(t); document.removeEventListener('visibilitychange', back); };
-  }, [refresh, open]);
+  // every two seconds while something is happening, up to every ten while nothing is (lib/pace.ts)
+  useEffect(() => pace(refresh, 2000, 10000), [refresh, open]);
   return { now, lost, refresh, look };
 }
 

@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { pace } from '../lib/pace';
 import { FIGHTERS } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, next, said, type Me } from '../lib/me';
@@ -8,15 +9,15 @@ import type { ChatView } from '../lib/views';
 import { Mask } from './Eyes';
 import Gift, { GiftArt, giftName } from './Gift';
 
-// Talking next to the big screen. Everybody reads, accounts write. It asks for new lines every four seconds while the page is in front.
+// Talking next to the big screen. Everybody reads, accounts write. It asks for new lines every four seconds while the page is in front and people are talking, slower while they are not (lib/pace.ts).
 // gifts: the two sides, when somebody can send them one.
 export default function Talk({ match, who, gifts }: { match: string; who: Me | null | undefined; gifts: { key: string; name: string }[] }) {
   const [giving, setGiving] = useState(false);
   const [now, setNow] = useState<ChatView | null>(null), [text, setText] = useState(''), [busy, setBusy] = useState(false), [wrong, setWrong] = useState(''), list = useRef<HTMLOListElement>(null), low = useRef(true);
-  const read = useCallback(() => api<ChatView>(`matches/${match}/chat`).then(setNow, () => {}), [match]);
+  const read = useCallback(() => api<ChatView>(`matches/${match}/chat`).then(c => { setNow(c); return c; }, () => null), [match]);
   useEffect(() => {
     setNow(null); low.current = true; read();
-    const t = setInterval(() => { if (!document.hidden) read(); }, 4000); return () => clearInterval(t);
+    return pace(read, 4000, 15000);
   }, [read]);
   const lines = now?.lines ?? [], last = lines.length ? `${lines.at(-1)!.gift ? 'g' : ''}${lines.at(-1)!.id}` : '';
   // the newest line stays in view, unless somebody has scrolled up to read

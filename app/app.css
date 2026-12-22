@@ -34,7 +34,8 @@ button { cursor: pointer; }
 .play h1 { text-align: center; font-size: min(4.8vw, 9.4svh); }
 .play h1 i { animation: rise .55s var(--out); }
 /* the painting always melts into the page's own colour, for screens where the page is longer than it */
-.back::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 88%, var(--ground)), linear-gradient(#0e0b1100 45%, #0e0b11b3); }
+/* Every fade here eases in and out over a few steps: one straight from colour to clear leaves a line where it starts */
+.back::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 88%, color-mix(in srgb, var(--ground) 10%, transparent) 90.4%, color-mix(in srgb, var(--ground) 35%, transparent) 92.8%, color-mix(in srgb, var(--ground) 65%, transparent) 95.2%, color-mix(in srgb, var(--ground) 90%, transparent) 97.6%, var(--ground) 100%), linear-gradient(#0e0b1100 45%, #0e0b1113 56%, #0e0b113f 67%, #0e0b1174 78%, #0e0b11a0 89%, #0e0b11b3 100%); }
 .play { --ground: #1d1828; background: var(--ground); }
 .table { --w: min(21vw, 26svh); position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2.6svh; padding-top: 15svh; }
 .pair { position: relative; display: grid; grid-template-columns: var(--w) minmax(0, 1fr) var(--w); align-items: end; width: min(100%, 840px); }
@@ -152,7 +153,7 @@ button { cursor: pointer; }
 
 /* sign up and sign in */
 .enter { --ground: #2b1d36; justify-content: center; background: var(--ground); }
-.enter .back::after { inset: 0; background: linear-gradient(transparent 90%, var(--ground)), linear-gradient(90deg, #2b1d36cc, #2b1d3640 55%, #2b1d3600 75%); }
+.enter .back::after { inset: 0; background: linear-gradient(transparent 90%, color-mix(in srgb, var(--ground) 10%, transparent) 92%, color-mix(in srgb, var(--ground) 35%, transparent) 94%, color-mix(in srgb, var(--ground) 65%, transparent) 96%, color-mix(in srgb, var(--ground) 90%, transparent) 98%, var(--ground) 100%), linear-gradient(90deg, #2b1d36cc, #2b1d3640 55%, #2b1d3639 59%, #2b1d3629 63%, #2b1d3617 67%, #2b1d3607 71%, #2b1d3600 75%); }
 .figure { --g: min(108svh, 72vw); position: absolute; z-index: 1; width: var(--g); height: var(--g); left: 73%; margin-left: calc(var(--g) * -.46); top: calc(100svh - var(--g) * .95); transform-origin: 43% 40%; }
 .app > .figure { pointer-events: none; }
 /* the form is longer than a low window, so the city and the fighter stay while it scrolls */
@@ -409,8 +410,8 @@ h2[tabindex]:focus { outline: 0; }
   .terms h1 { font-size: min(12.5vw, 9svh); }
   .terms > .sheet { margin-top: 36svh; padding: 34px 18px 40px; }
   .enter { justify-content: flex-end; }
-  .figure { --g: min(62svh, 120vw); mask-image: linear-gradient(#000 70%, transparent 96%); left: 50%; margin-left: calc(var(--g) * -.43); top: calc(var(--top) + 3.5svh + min(10.4vw, 7.4svh) + 4px); }
-  .enter .back::after { background: linear-gradient(transparent 80%, var(--ground)), linear-gradient(#2b1d3600 30%, #2b1d36cc); }
+  .figure { --g: min(62svh, 120vw); mask-image: linear-gradient(#000000ff 70%, #000000e4 75.2%, #000000a5 80.4%, #0000005a 85.6%, #0000001b 90.8%, #00000000 96%); left: 50%; margin-left: calc(var(--g) * -.43); top: calc(var(--top) + 3.5svh + min(10.4vw, 7.4svh) + 4px); }
+  .enter .back::after { background: linear-gradient(transparent 80%, color-mix(in srgb, var(--ground) 10%, transparent) 84%, color-mix(in srgb, var(--ground) 35%, transparent) 88%, color-mix(in srgb, var(--ground) 65%, transparent) 92%, color-mix(in srgb, var(--ground) 90%, transparent) 96%, var(--ground) 100%), linear-gradient(#2b1d3600 30%, #2b1d3615 44%, #2b1d3648 58%, #2b1d3684 72%, #2b1d36b7 86%, #2b1d36cc 100%); }
   .gate { position: static; width: min(100%, 600px); margin: 0 auto; padding-top: 40svh; }
   .gate > * { position: relative; z-index: 2; }
   .gate h1 { position: absolute; top: calc(var(--top) + 3.5svh); left: var(--pad); }
@@ -439,7 +440,7 @@ h2[tabindex]:focus { outline: 0; }
   .ranks .picks { align-self: stretch; padding-bottom: 10px; }
   .podium { --w: min((100vw - var(--pad) * 2 - 12px) / 3, 21svh); column-gap: 6px; }
   .podium figcaption b { font-size: clamp(15px, 4.4vw, 28px); }
-  .podium figcaption span { font-size: 11.5px; line-height: 1.15; }
+  .podium figcaption span { font-size: 12px; line-height: 1.15; }
   .step b { font-size: 10svh; }
   .p0 .step { height: calc(var(--low) + 17svh); }
   .p1 .step { height: calc(var(--low) + 11svh); }
@@ -765,7 +766,7 @@ h2[tabindex]:focus { outline: 0; }
 .player { --ground: #17142c; --h: min(calc(100vw / var(--long)), calc(8svh + 17svh / var(--rows))); background: var(--ground); }
 .player .back::after { background: linear-gradient(#17142c00 45%, #17142ccc 84%, var(--ground)), radial-gradient(70% 62% at 0 100%, #17142cb3, #17142c00); }
 .player h1 { font-size: var(--h); }
-.player .figure { mask-image: linear-gradient(#000 76%, transparent 95%); }
+.player .figure { mask-image: linear-gradient(#000000ff 76%, #000000e4 79.8%, #000000a5 83.6%, #0000005a 87.4%, #0000001b 91.2%, #00000000 95%); }
 .player .figure > .duelist { position: relative; aspect-ratio: 1; }
 .dossier { position: relative; z-index: 2; display: grid; align-content: end; justify-items: start; gap: 20px; width: min(100%, 46vw); min-height: calc(100svh - var(--top) - 8px - var(--low)); padding-bottom: 2svh; }
 .dossier { padding-top: calc(4.5svh + var(--h) * .9 * var(--rows) + 18px); }
@@ -1511,7 +1512,7 @@ a.tie-side:focus-visible { outline-offset: -4px; }
 }
 /* run your cup: a school, company or group asks us to run theirs. The same door as signing up, with one question a screen */
 .host { --ground: #251d2c; justify-content: center; background: var(--ground); }
-.host .back::after { inset: 0; background: linear-gradient(transparent 90%, var(--ground)), linear-gradient(90deg, #251d2ccc, #251d2c40 55%, #251d2c00 75%); }
+.host .back::after { inset: 0; background: linear-gradient(transparent 90%, color-mix(in srgb, var(--ground) 10%, transparent) 92%, color-mix(in srgb, var(--ground) 35%, transparent) 94%, color-mix(in srgb, var(--ground) 65%, transparent) 96%, color-mix(in srgb, var(--ground) 90%, transparent) 98%, var(--ground) 100%), linear-gradient(90deg, #251d2ccc, #251d2c40 55%, #251d2c39 59%, #251d2c29 63%, #251d2c17 67%, #251d2c07 71%, #251d2c00 75%); }
 @media (min-width: 600px) and (min-height: 501px) { .host > .back { position: fixed; } }
 .pitch { max-width: 46ch; font-size: 16px; line-height: 1.45; font-weight: 550; text-shadow: 0 1px 4px #0e0b11; }
 .host .sheet { gap: 14px; }
@@ -1522,7 +1523,7 @@ a.tie-side:focus-visible { outline-offset: -4px; }
 .asked li.done { opacity: .55; }
 .asked .does { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; font-size: 14px; }
 @media (max-width: 599px) and (min-height: 501px), (max-width: 479px) {
-  .host .back::after { background: linear-gradient(transparent 80%, var(--ground)), linear-gradient(#251d2c00 30%, #251d2ccc); }
+  .host .back::after { background: linear-gradient(transparent 80%, color-mix(in srgb, var(--ground) 10%, transparent) 84%, color-mix(in srgb, var(--ground) 35%, transparent) 88%, color-mix(in srgb, var(--ground) 65%, transparent) 92%, color-mix(in srgb, var(--ground) 90%, transparent) 96%, var(--ground) 100%), linear-gradient(#251d2c00 30%, #251d2c15 44%, #251d2c48 58%, #251d2c84 72%, #251d2cb7 86%, #251d2ccc 100%); }
   .pitch { font-size: 15px; }
   /* the choices sit in tidy rows: games three to a row, sizes two, budgets one */
   .host .sheet .chips { flex-wrap: wrap; }

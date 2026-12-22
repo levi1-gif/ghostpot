@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { pace } from '../lib/pace';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
 import { FIGHTERS, ROUNDS, SCENE_OF, coins, gameName, sides } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
@@ -22,8 +23,7 @@ export default function Draw({ first }: { first: DrawView }) {
   useEffect(() => setHere(true), []);   // times are in the visitor's own clock, which only their browser knows
   useEffect(() => {
     if (over) return;
-    const t = setInterval(() => { if (!document.hidden) api<DrawView>(`cups/${c.id}`).then(setV, () => {}); }, 8000);
-    return () => clearInterval(t);
+    return pace(() => api<DrawView>(`cups/${c.id}`).then(d => { setV(d); return d; }, () => null), 8000, 30000);
   }, [c.id, over]);
 
   // where the two sides of a match come from. Only in the first round of an evening cup does a winner go straight across

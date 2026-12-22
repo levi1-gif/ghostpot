@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { pace } from '../lib/pace';
 import { FIGHTERS, TEAM, gameName } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, dare } from '../lib/me';
@@ -9,15 +10,13 @@ import { Mask } from './Eyes';
 export const people = (n: number) => (n === 1 ? '1 player' : `${n} players`);
 const face = (code: string) => fromCode(code) ?? ownLook(0);
 
-// The player's team, asked for every three seconds while it is on screen. While the captain is looking for a match, their page keeps saying so.
+// The player's team, asked for every three seconds while it is on screen and changing (slower while it is not, lib/pace.ts). While the captain is looking for a match, their page keeps saying so.
 export function useSquad(on: boolean) {
   const [v, setV] = useState<TeamsView | null>(null), looking = on && !!v?.team?.looking && v.team.captain;
-  const read = useCallback(() => api<TeamsView>('teams').then(setV, () => {}), []);
+  const read = useCallback(() => api<TeamsView>('teams').then(t => { setV(t); return t; }, () => null), []);
   useEffect(() => {
     if (!on) return;
-    let off = false, t = 0;
-    const go = async () => { if (!document.hidden) await read(); if (!off) t = window.setTimeout(go, 3000); };
-    go(); return () => { off = true; clearTimeout(t); };
+    return pace(read, 3000, 12000);
   }, [on, read]);
   useEffect(() => { if (!looking) return; const t = setInterval(() => api<TeamsView>('teams/look', {}).then(setV, () => {}), 9000); return () => clearInterval(t); }, [looking]);
   return { v, setV };
