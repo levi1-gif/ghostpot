@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { wide } from '../lib/art';
-import { ARENAS, FIGHTERS, GAMES, amount, coins, entryOf, gameName, ruleOf, sides } from '../lib/data';
+import { ARENAS, FIGHTERS, GAMES, amount, coins, entryOf, gameName, prizeOf, ruleOf, sides } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, clock, next, pick, useShelf, type Me } from '../lib/me';
 import { travel } from '../lib/motion';
@@ -12,7 +12,7 @@ import { Mask } from './Eyes';
 const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), face = (code: string) => fromCode(code) ?? ownLook(0);
 // a game that is not on our list borrows one of the paintings, always the same one for the same name
 export const arena = (e: { game: number; title: string | null }) => ARENAS[e.game < GAMES.length ? e.game : [...(e.title ?? '')].reduce((n, c) => n + c.charCodeAt(0), 0) % ARENAS.length];
-export const prizeOf = (e: { prize: number; gift: string | null }) => (e.gift ? (e.prize ? `${e.gift} and ${coins(e.prize)}` : e.gift) : coins(e.prize));
+export { prizeOf };
 export const whenOf = (e: EventView) => (e.status === 'playing' ? 'On now' : e.status === 'won' ? 'Over' : up(clock(e.startsAt)));
 const inIt = (e: EventView) => (e.taken ? `${e.taken} of ${e.places} ${e.size > 1 ? 'teams' : 'players'} ${e.taken === 1 ? 'is' : 'are'} in.` : `Nobody is in yet, and there are ${e.places} places.`);
 

@@ -11,7 +11,8 @@ import Scene from './Scene';
 const KINDS = ['All events', 'Coins', 'Real prizes'];
 
 // Every event and every evening cup, with its prize. Anybody can look, and only entering asks for an account.
-export default function Events() {
+// plain: the same list for browsers that run no scripts, written by the server
+export default function Events({ plain }: { plain?: React.ReactNode }) {
   const el = useRef<HTMLElement>(null), box = useRef<HTMLDialogElement>(null), who = me.use(), now = useCups(), { hidden } = useShelf(), { name, fx, alt } = SCENE_OF['/events'];
   const [kind, setKind] = useState(0), [open, setOpen] = useState<EventView | null>(null), [gone, setGone] = useState(''), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [typed, setTyped] = useState<string | null>(null);
   const events = now?.events ?? [], real = events.some(e => e.gift), list = real && kind ? events.filter(e => !!e.gift === (kind === 2)) : events, one = open && (events.find(e => e.id === open.id) ?? open);
@@ -59,6 +60,7 @@ export default function Events() {
         <p className="after-all">Coins are what you win here. You can use them to enter some events. Nobody can buy them, and nobody can withdraw them.</p>
       </section>}
       {now === null && <p className="tell lost-it" role="alert">We cannot reach the list right now. Try again in a moment.</p>}
+      {plain}
       <dialog ref={box} className="facing" aria-label={one?.event ?? 'Event'} onClose={clear} onClick={e => e.target === box.current && shut()}>
         {one && <Night e={one} who={who ?? null} busy={busy} wrong={wrong} onEnter={enter} onShut={shut} tag={<form id="take" onSubmit={x => { x.preventDefault(); enter(); }}><Tag game={gameName(one.game, one.title)} value={tag} onValue={setTyped} /></form>} />}
       </dialog>

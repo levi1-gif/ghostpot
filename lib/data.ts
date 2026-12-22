@@ -38,6 +38,17 @@ export const GIFTS: { name: string; coins: number; mask?: Finish }[] = [{ name: 
 // Coins are what you win. Nobody can buy them, and nobody can withdraw them. Some events take them as the price to enter
 export const amount = (n: number) => Math.round(n).toLocaleString('en-US');
 export const coins = (n: number) => amount(n) + ' coins';
+export const prizeOf = (e: { prize: number; gift: string | null }) => (e.gift ? (e.prize ? `${e.gift} and ${coins(e.prize)}` : e.gift) : coins(e.prize));
+// One event as a few plain sentences: for search engines, AI tools, shared links and anybody whose browser runs no scripts.
+// The server writes it and cannot know the reader's own clock, so the time is Lagos time and says so
+export const inWords = (e: { game: number; title: string | null; size: number; places: number; startsAt: string; status: string; prize: number; gift: string | null; fee: number }) => {
+  const at = new Date(e.startsAt), day = at.toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '');
+  const hour = at.toLocaleTimeString('en-US', { timeZone: 'Africa/Lagos', hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(/\s/g, ' ').toLowerCase();
+  const what = `${gameName(e.game, e.title)}, ${sides(e.size)}, up to ${e.places} players.`, prize = `${e.size > 1 ? 'Each winner' : 'The winner'} ${e.status === 'won' ? 'got' : 'gets'} ${prizeOf(e)}.`;
+  if (e.status === 'off') return `${what} This event was called off.`;
+  if (e.status === 'won') return `${what} Played on ${day}. ${prize}`;
+  return `${what} ${e.status === 'playing' ? `On now, since ${day} at ${hour}` : `Starts ${day} at ${hour}`}, Lagos time. ${prize} ${e.fee ? `It costs ${coins(e.fee)} to enter.` : 'Free to enter.'}`;
+};
 export const entryOf = (fee: number) => (fee ? coins(fee) : 'Free');
 // How many won coins stand for one naira of a registration fee: 100,000 for ₦1,000. Only the owner sees this, to pick a price. Players never swap one for the other
 export const PER_NAIRA = 100;

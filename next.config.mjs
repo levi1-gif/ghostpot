@@ -16,11 +16,15 @@ const headers = [
   { key: 'permissions-policy', value: `camera=(), microphone=(${AIR ? 'self' : ''}), geolocation=(), payment=()` },
   { key: 'content-security-policy', value: rules.join('; ') }
 ];
+// Pictures and the trailer stay on a visitor's phone for a week, so coming back costs no data and no waiting. After that the old one still shows at once
+// while the phone looks for a new one. So a picture that changes needs a new file name, or people who have been here keep seeing the old one.
+const WEEK = 7 * 24 * 60 * 60, keep = DEV ? [] : ['/art/:path*', '/video/:path*'].map(source => ({ source, headers: [{ key: 'cache-control', value: `public, max-age=${WEEK}, stale-while-revalidate=${WEEK}` }] }));
 export default {
   // Next's own floating badge sat on top of the Menu button while designing
   devIndicators: false,
   poweredByHeader: false,
   serverExternalPackages: ['@electric-sql/pglite'],
   // a picture sent as proof brings its own, stricter rules, and these would replace them
-  headers: async () => [{ source: '/((?!api/owner/proofs).*)', headers }]
+  // and the server's answers are for our own pages to show, never a search result of their own
+  headers: async () => [{ source: '/((?!api/owner/proofs).*)', headers }, { source: '/api/:path*', headers: [{ key: 'x-robots-tag', value: 'noindex' }] }, ...keep]
 };

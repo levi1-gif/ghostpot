@@ -114,6 +114,9 @@ async function eventsOf(q: Q, me: Who | null, where: string, args: unknown[], mo
   return rows.map((c): EventView & { kind: EventRow['gift_kind'] } => ({ ...cupView(c), event: c.event!, taken: c.taken, about: c.about ?? '', least: c.least, faces: c.faces ?? [], yours: c.yours, winner: c.won_name ? { name: c.won_team ?? c.won_name, look: c.won_look!, team: !!c.won_team } : null, kind: c.gift_kind }));
 }
 
+// The same events for search engines: on now, coming up, and the ones that ended this month. Never one that was called off
+export const eventsListed = (q: Q) => eventsOf(q, null, "c.status in ('open', 'playing') or (c.status = 'won' and c.won_at > $2)", [ago(30 * DAY)], 100);
+
 // One cup for anybody to look at: who has a place, and once it has started, who plays who
 export async function cupPage(db: Db, id: string, me: Who | null): Promise<DrawView> {
   const { q, tx } = db; await sweep(db);

@@ -1538,3 +1538,7 @@ a.tie-side:focus-visible { outline-offset: -4px; }
 }
 /* a short phone: the questions start right under the title, so Next never sits on the bottom line */
 @media (max-width: 599px) and (min-height: 501px) and (max-height: 680px) { .host .gate { padding-top: calc(var(--top) + 3.5svh + min(10.4vw, 7.4svh) + 5svh); } }
+/* the events as plain words, only seen by a browser that runs no scripts */
+@media (scripting: enabled) { noscript { display: none !important; } }
+.plain-words { width: min(100%, 760px); display: grid; gap: 16px; }
+.plain-words ul { display: grid; gap: 18px; padding: 0; list-style: none; }

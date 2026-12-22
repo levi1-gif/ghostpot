@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
-import { OTHER, PLACES, PRIZE, PROOF_FROM, TEAM, gameName } from '../lib/data.ts';
+import { OTHER, PLACES, PRIZE, PROOF_FROM, TEAM, gameName, inWords } from '../lib/data.ts';
 import { linkTo, readName } from '../lib/links.ts';
 import { nameIn, pageFor } from '../lib/names.ts';
 import { readLink } from '../lib/stream.ts';
@@ -19,7 +19,7 @@ import { claimOwner, closeAccount, dropLinks, goodName, goodPassword, guest, kee
 import { doorOf, goIn, leaveTeam, look, makeTeam, pickRival, removeFromTeam, setAgainst, teamsNow } from '../server/teams.ts';
 import { askHost, doneHost, reachable } from '../server/hosts.ts';
 import { codeAt, toB32, twoIsOn, twoOff, twoOn, twoStart } from '../server/two.ts';
-import { cupsNow, inviteOf, ownerRoom, playOf, playerPage, ranks, unmask, wallet, watch } from '../server/views.ts';
+import { cupsNow, eventsListed, inviteOf, ownerRoom, playOf, playerPage, ranks, unmask, wallet, watch } from '../server/views.ts';
 
 let d: Db;
 before(async () => { process.env.PGLITE_DIR = 'memory'; d = await db(); });
@@ -571,4 +571,12 @@ test('a school asks GhostCup to run its cup, and only the owner sees it', async 
   await d.tx(q => doneHost(q, mine[0].id, true));
   const after = (await ownerRoom(d.q)).hosts; assert.deepEqual(after.map(h => [h.id, h.done]), [[mine[1].id, false], [mine[0].id, true]]);
   await d.tx(q => doneHost(q, mine[0].id, false)); assert.ok(!(await ownerRoom(d.q)).hosts.some(h => h.done));
+});
+
+test('an event in plain words: Lagos time, the prize, and what it costs, for search engines and shared links', async () => {
+  const e = { game: 0, title: null, size: 1, places: 32, startsAt: '2027-01-30T18:00:00.000Z', status: 'open', prize: 50000, gift: null, fee: 0 }, name = gameName(0);
+  assert.equal(inWords(e), `${name}, 1v1, up to 32 players. Starts Saturday 30 January 2027 at 7 pm, Lagos time. The winner gets 50,000 coins. Free to enter.`);
+  assert.equal(inWords({ ...e, startsAt: '2027-01-30T23:30:00.000Z', size: 2, gift: 'A gold mask', prize: 0, fee: 1000 }), `${name}, 2v2, up to 32 players. Starts Sunday 31 January 2027 at 12:30 am, Lagos time. Each winner gets A gold mask. It costs 1,000 coins to enter.`);
+  assert.match(inWords({ ...e, status: 'playing' }), /On now, since Saturday 30 January 2027 at 7 pm/); assert.match(inWords({ ...e, status: 'won' }), /Played on Saturday 30 January 2027\. The winner got 50,000 coins\.$/); assert.match(inWords({ ...e, status: 'off' }), /called off\.$/);
+  const all = await eventsListed(d.q); assert.ok(all.every(x => x.event && x.status !== 'off' && !x.practice && !x.yours));
 });
