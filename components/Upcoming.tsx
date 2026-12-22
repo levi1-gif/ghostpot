@@ -2,7 +2,7 @@
 import { useRef, useState } from 'react';
 import { gsap, useGSAP, close, own, ride, MOVE } from '../lib/motion';
 import { wide } from '../lib/art';
-import { GAMES, coins, fullness, gameName, sides } from '../lib/data';
+import { GAMES, coins, fullness, onWhat, playsOn, sides } from '../lib/data';
 import { pick, startsAt, useCups, useShelf } from '../lib/me';
 import type { CupView, EventView } from '../lib/views';
 import { arena, prizeOf, whenOf } from './Nights';
@@ -17,7 +17,7 @@ type Row = { c: CupView; name: string; what: string; when: string; href: string 
 export default function Upcoming() {
   const el = useRef<HTMLElement>(null), now = useCups(), { hidden } = useShelf(), [at, setAt] = useState(0);
   const events = (now?.events ?? []).filter((e): e is EventView => e.status === 'open' || e.status === 'playing'), cups = (now?.cups ?? []).filter(c => !hidden.includes(c.game)).sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.game - b.game);
-  const rows: Row[] = [...events.map(e => ({ c: e, name: e.event, what: `${gameName(e.game, e.title)}, ${sides(e.size)}${e.fee ? `, ${coins(e.fee)} to enter` : ''}${e.status === 'open' ? `, ${fullness(e).toLowerCase()}` : ''}`, when: whenOf(e), href: `/events?event=${e.id}` })), ...cups.map(c => ({ c, name: `${GAMES[c.game].name} cup`, what: `${fullness(c)}, 1v1`, when: up(startsAt(c)), href: '/play' }))].slice(0, ROOM);
+  const rows: Row[] = [...events.map(e => ({ c: e, name: e.event, what: `${playsOn(e)}, ${sides(e.size)}${e.fee ? `, ${coins(e.fee)} to enter` : ''}${e.status === 'open' ? `, ${fullness(e).toLowerCase()}` : ''}`, when: whenOf(e), href: `/events?event=${e.id}` })), ...cups.map(c => ({ c, name: `${GAMES[c.game].name} cup`, what: `${fullness(c)}, 1v1${onWhat(c.device)}`, when: up(startsAt(c)), href: '/play' }))].slice(0, ROOM);
   const on = rows[Math.min(at, rows.length - 1)], go = (r: Row) => () => { if (!r.c.event) pick.set({ game: r.c.game, day: r.c.day }); };
 
   useGSAP(() => {

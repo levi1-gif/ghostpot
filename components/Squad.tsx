@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { pace } from '../lib/pace';
-import { FIGHTERS, TEAM, gameName } from '../lib/data';
+import { FIGHTERS, TEAM, gameName, onWhat } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { api, dare } from '../lib/me';
 import type { DoorView, TeamsView } from '../lib/views';
@@ -35,7 +35,7 @@ export default function Squad({ v, setV, busy, act, wrong, onLeave }: { v: Teams
     <div className="sheet squad">
       <div className="in">
         <h2>{t.name}</h2>
-        <p>{game}. {t.size} of {TEAM} places taken.{t.won + t.lost > 0 ? ` ${t.won} won, ${t.lost} lost.` : ''}</p>
+        <p>{game}{onWhat(t.device)}. {t.size} of {TEAM} places taken.{t.won + t.lost > 0 ? ` ${t.won} won, ${t.lost} lost.` : ''}</p>
         <ul className="mates">{t.mates.map(p => { const l = face(p.look); return <li key={p.name}><Mask finish={FIGHTERS[l.mask].mask} eye={EYES[l.eye].c} /><b>{p.name}</b><span>{[p.you && 'You', p.captain && 'Captain', p.tag].filter(Boolean).join(', ')}</span>
           {t.captain && !p.you && <button type="button" disabled={busy} onClick={() => send('teams', { out: p.name }, 'DELETE')}>Take out</button>}</li>; })}</ul>
         {t.size < TEAM && <div className="bring"><p>This link puts people straight into your team.</p><button className="cut dark" type="button" onClick={() => copy(t.join)}>{copied === t.join ? 'Copied' : 'Copy the team link'}</button></div>}

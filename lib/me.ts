@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
 import { fromCode, ownLook, type Look } from './look.ts';
-import { PRIZE } from './data.ts';
+import { HERE_MINUTES, PRIZE } from './data.ts';
 import type { CupView, EventView, MeView, RanksView, Shelf, Start, WaitingRow } from './views.ts';
 
 // The server said no, in words a player can read.
@@ -45,6 +45,8 @@ export type Me = Omit<MeView, 'look'> & { look: Look };
 type Begin = { me: Me | null; home: boolean; shelf?: Shelf };
 const read = (m: MeView | null): Me | null => m && { ...m, look: fromCode(m.look) ?? ownLook(0) };
 export const begin = remote<Begin>(async () => { const s = await api<Start>('me'); return { ...s, me: read(s.me) }; });
+// The in-game name to fill in for them. on: what this cup is played on, because the name they use on a phone is not the one on their console
+export const nameFor = (who: Me | null | undefined, game: number, on = 0) => (!who || (on && who.tagOn[game] !== on) ? '' : who.tags[game] ?? '');
 export const me = {
   // undefined: not known yet. null: nobody is signed in
   get: () => { const b = begin.get(); return b === undefined ? undefined : b?.me ?? null; },
@@ -98,6 +100,8 @@ export const clock = (iso: string) => {
   return `${days === 0 ? 'today' : days === 1 ? 'tomorrow' : days > 1 && days < 7 ? d.toLocaleDateString('en-GB', { weekday: 'long' }) : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long' })} at ${t}`;
 };
 // when a cup starts. Tonight stays tonight, even when it starts after midnight
+// from when somebody can say they are here
+export const hereAt = (iso: string) => new Date(new Date(iso).getTime() - HERE_MINUTES * 6e4).toISOString();
 export const startsAt = (c: { day: number; startsAt: string }) => (c.day ? clock(c.startsAt) : clock(c.startsAt).replace(/^.* at /, 'tonight at '));
 // only the hour, when it is today
 export const hour = (iso: string) => clock(iso).replace(/^today at /, '');

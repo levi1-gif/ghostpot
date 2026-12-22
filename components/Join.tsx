@@ -2,9 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { gsap, useGSAP, travel, MOVE } from '../lib/motion';
-import { DAYS, FIGHTERS, GAMES, PLACES, RANKS, SCENE_OF, TEAM, coins, dayIn, gameName, ruleOf } from '../lib/data';
+import { FIGHTERS, GAMES, PLACES, RANKS, SCENE_OF, TEAM, coins, dayIn, gameName, onWhat, ruleOf } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
-import { api, clock, cups, dare, me, next, pick, said, startsAt, useCups, useShelf, type Me } from '../lib/me';
+import { api, clock, cups, dare, me, nameFor, next, pick, said, startsAt, useCups, useShelf, type Me } from '../lib/me';
 import { pageFor } from '../lib/names';
 import type { DoorView, InviteView, WaitingRow } from '../lib/views';
 import { Tag } from './Asks';
@@ -40,7 +40,7 @@ function Room({ who }: { who: Me }) {
   const [typed, setTyped] = useState<string | null>(null), list = (now?.waiting ?? []).filter(w => game < 0 || w.game === game), here = now !== undefined;
   const shown = GAMES.map((g, i) => ({ name: g.name, i })).filter(g => !shelf.hidden.includes(g.i));
   const bots = BOTS.filter(b => !shelf.hidden.includes(b.game)).map((b, i) => ({ ...b, game: game < 0 ? b.game : game, i })).slice(0, list.length > 4 ? 4 : 7), lines: (WaitingRow | Bot)[][] = [bots.slice(0, 4), bots.slice(4), list.filter(w => w.taken < NEAR), list.filter(w => w.taken >= NEAR)];
-  const playing = open && ('invite' in open ? open.invite.game : 'door' in open ? open.door.game : 'at' in open ? open.at.game : open.bot.game), tag = typed ?? (playing === null ? '' : who.tags[playing] ?? '');
+  const playing = open && ('invite' in open ? open.invite.game : 'door' in open ? open.door.game : 'at' in open ? open.at.game : open.bot.game), device = open && 'door' in open ? open.door.device : open && 'at' in open ? now?.cups.find(c => c.id === open.at.cup)?.device ?? GAMES[open.at.game].on : 0, tag = typed ?? (playing === null ? '' : nameFor(who, playing, device));
 
   // a friend's invite link opens straight on their challenge, and a team's link on the team
   useEffect(() => {
@@ -86,8 +86,9 @@ function Room({ who }: { who: Me }) {
     } catch (e) { setWrong(said(e)); cups.refresh(); } finally { setBusy(false); }
   };
   const door = open && 'door' in open ? open.door : null, joins = door?.kind === 'join', sameGame = !!door?.yours && door.yours.game === door.game && (door.yours.title ?? '').toLowerCase() === (door.title ?? '').toLowerCase();
+  const apart = !!door?.yours?.device && !!door.device && door.yours.device !== door.device;   // phones against consoles
   // can this link do its work right now, with one press
-  const go = !!door && door.open && (joins ? !door.yours : !!door.yours?.captain && sameGame && door.yours.size === door.against), plays = gameName(playing ?? 0, open && ('invite' in open ? open.invite.title : door?.title));
+  const go = !!door && door.open && (joins ? !door.yours : !!door.yours?.captain && sameGame && !apart && door.yours.size === door.against), plays = gameName(playing ?? 0, open && ('invite' in open ? open.invite.title : door?.title));
   const them = open && ('door' in open ? { ...open.door.captain, sub: `Captain of ${open.door.team}` } : 'invite' in open ? { ...open.invite.from, sub: 'Invited you' } : 'bot' in open ? { ...open.bot, sub: 'Practice ghost' } : { ...open.at, sub: `${open.at.won} won, ${open.at.lost} lost` });
   const cup = open && 'at' in open ? now?.cups.find(c => c.id === open.at.cup) : null;
 
@@ -120,16 +121,16 @@ function Room({ who }: { who: Me }) {
         {open && them && <div className="sheet">
           <div className="duo"><Ghost className="mine" look={who.look} name={who.name} sub="You" lit mood="angry" /><b className="versus" aria-hidden="true">{joins ? '+' : 'VS'}</b><Ghost className="theirs" look={face(them.look)} name={them.name} sub={them.sub} lit mood="angry" /></div>
           <div className="deal">
-            {door ? (joins ? <><h2>{door.team} wants you</h2><p>{them.name} is the captain. They play {plays}, and {door.size} of {TEAM} places are taken. Team matches are free.</p>
+            {door ? (joins ? <><h2>{door.team} wants you</h2><p>{them.name} is the captain. They play {plays}{onWhat(door.device)}, and {door.size} of {TEAM} places are taken. Team matches are free.</p>
                 {door.yours ? <p className="tell">You are already in {door.yours.name}. Leave that team on the Play screen first, then open this link again.</p> : !door.open && <p className="tell">This team is full.</p>}</>
-              : <><h2>{door.team} wants a match</h2><p>{plays}, {door.size} against {door.against}. {ruleOf(door.game, true, door.title, shelf.added)} It is free, and the captains say who won.</p>
-                {!go && <p className="tell">{!door.open ? 'They are playing right now. Try again when they are done.' : !door.yours ? `You need ${door.against === 1 ? 'a team, and a team of one is fine' : `a team of ${door.against}`}. Make yours first, and we keep this match ready for you.` : !sameGame ? `Your team plays ${gameName(door.yours.game, door.yours.title)}, so this is not a match for you.` : !door.yours.captain ? 'Only your captain can say yes. Send them this link.' : `They want to play ${people(door.against)}, and you are ${door.yours.size}. Change that on the Play screen, and the match is waiting there.`}</p>}</>)
+              : <><h2>{door.team} wants a match</h2><p>{plays}{onWhat(door.device)}, {door.size} against {door.against}. {ruleOf(door.game, true, door.title, shelf.added)} It is free, and the captains say who won.</p>
+                {!go && <p className="tell">{!door.open ? 'They are playing right now. Try again when they are done.' : !door.yours ? `You need ${door.against === 1 ? 'a team, and a team of one is fine' : `a team of ${door.against}`}. Make yours first, and we keep this match ready for you.` : !sameGame ? `Your team plays ${gameName(door.yours.game, door.yours.title)}, so this is not a match for you.` : apart ? `They play${onWhat(door.device)}, and your team plays${onWhat(door.yours.device)}, so you cannot meet in the game.` : !door.yours.captain ? 'Only your captain can say yes. Send them this link.' : `They want to play ${people(door.against)}, and you are ${door.yours.size}. Change that on the Play screen, and the match is waiting there.`}</p>}</>)
               : 'invite' in open ? <><h2>{them.name} wants {plays}</h2><p>{open.invite.playAt ? `You would play ${clock(open.invite.playAt)}. ` : ''}{ruleOf(open.invite.game, false, open.invite.title, shelf.added)} This is a free match between the two of you, so there is no prize.</p></>
               : 'bot' in open ? <><h2>Practise {GAMES[open.bot.game].name}</h2><p>A whole cup against {open.bot.name} and 18 other practice ghosts, starting now. It costs nothing, pays nothing and does not count on the leaderboard.</p><p>Nobody is behind them, so there is no game to play. You say how each match ended and see how a cup works.</p></>
-              : 'at' in open && <><h2>{them.name} is in the {GAMES[open.at.game].name} cup</h2><p>{open.at.taken} of {PLACES} places are taken. It starts when it is full, or {cup ? startsAt(cup) : DAYS[open.at.day]}. It is free to enter, and the winner gets {coins(cup?.prize ?? shelf.prize)}.</p><p>The draw decides who you meet, so you may not play {them.name}.</p></>}
-            {!('bot' in open) && (!door || (joins && go)) && <form id="take" onSubmit={e => { e.preventDefault(); take(); }}><Tag game={plays} team={!!door} value={tag} onValue={setTyped} /></form>}
+              : 'at' in open && <><h2>{them.name} is in the {GAMES[open.at.game].name} cup</h2><p>{open.at.taken} of {PLACES} places are taken. It starts {cup ? startsAt(cup) : dayIn(open.at.day)}, and everybody plays{onWhat(device)}. It is free to enter, and the winner gets {coins(cup?.prize ?? shelf.prize)}.</p><p>The draw decides who you meet, so you may not play {them.name}.</p></>}
+            {!('bot' in open) && (!door || (joins && go)) && <form id="take" onSubmit={e => { e.preventDefault(); take(); }}><Tag game={plays} team={!!door} on={device} value={tag} onValue={setTyped} /></form>}
             {wrong && <p className="wrong" role="alert">{wrong}</p>}
-            <div className="acts">{door ? (go ? <button className="cut" type={joins ? 'submit' : 'button'} form={joins ? 'take' : undefined} disabled={busy} onClick={joins ? undefined : take}>{joins ? 'Join the team' : 'Play them now'}</button> : door.open && (joins ? <a className="cut" href="/play">Go to your team</a> : (!door.yours || (door.yours.captain && sameGame)) && <button className="cut" type="button" onClick={take}>{door.yours ? 'Go to your team' : 'Make your team'}</button>)) : 'bot' in open ? <button className="cut" type="button" disabled={busy} onClick={take}>Start practising</button> : <button className="cut" type="submit" form="take" disabled={busy}>{'invite' in open ? 'Play for free' : 'Enter for free'}</button>}{!('bot' in open) && <a className="plain" href={pageFor(them.name)}>See their page</a>}<button className="plain" type="button" onClick={shut}>Not this one</button></div>
+            <div className="acts">{door ? (go ? <button className="cut" type={joins ? 'submit' : 'button'} form={joins ? 'take' : undefined} disabled={busy} onClick={joins ? undefined : take}>{joins ? 'Join the team' : 'Play them now'}</button> : door.open && (joins ? <a className="cut" href="/play">Go to your team</a> : (!door.yours || (door.yours.captain && sameGame && !apart)) && <button className="cut" type="button" onClick={take}>{door.yours ? 'Go to your team' : 'Make your team'}</button>)) : 'bot' in open ? <button className="cut" type="button" disabled={busy} onClick={take}>Start practising</button> : <button className="cut" type="submit" form="take" disabled={busy}>{'invite' in open ? 'Play for free' : 'Enter for free'}</button>}{!('bot' in open) && <a className="plain" href={pageFor(them.name)}>See their page</a>}<button className="plain" type="button" onClick={shut}>Not this one</button></div>
           </div>
         </div>}
       </dialog>

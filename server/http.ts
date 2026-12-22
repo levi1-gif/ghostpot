@@ -1,7 +1,8 @@
-import { createHmac, randomBytes, randomInt } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { DAY, HOUR, MINUTE, now } from './clock.ts';
 import { db, type Db, type Q } from './db.ts';
+import { limit } from './limit.ts';
 import { STAYS, usedIn, whoIs, type Who } from './players.ts';
 import { Stop } from './stop.ts';
 
@@ -23,12 +24,7 @@ export async function remember(q: Q, token: string) {
 }
 export const letIn = async (q: Q, token: string) => { await pass.give(token); await remember(q, token); };
 
-// Counts how often somebody does something, and says no when it is too much.
-export async function limit(q: Q, key: string, most: number, ms: number) {
-  const slot = Math.floor(now().getTime() / ms) * ms, [r] = await q<{ n: number }>('insert into tries (key, slot, n) values ($1, $2, 1) on conflict (key, slot) do update set n = tries.n + 1 returning n', [key, slot]);
-  if (!randomInt(200)) await q('delete from tries where slot < $1', [now().getTime() - 2 * HOUR]);
-  if (r.n > most) throw new Stop(429, 'slow', 'That is a lot at once. Wait a little and try again.');
-}
+export { limit };
 // A fingerprint nobody can work backwards, not even with a copy of the database: the key to it is never stored there
 const blur = (s: string) => createHmac('sha256', process.env.DATABASE_URL ?? 'at home').update(s).digest('base64url').slice(0, 22);
 // where a request comes from, as a fingerprint that changes every day. Nobody's address is kept
@@ -56,6 +52,14 @@ function glance(req: Request, token: string | undefined) {
   if (token) count(`one:${token.slice(-24)}`, 240);
 }
 
+// Reads what somebody sends, and stops as soon as it is more than allowed, whatever size they said it was
+export async function sent(req: Request, most: number, no = 'That is too much to send.') {
+  const big = () => new Stop(413, 'big', no), parts: Uint8Array[] = []; let n = 0;
+  if (Number(req.headers.get('content-length')) > most) throw big();
+  if (req.body) for await (const p of req.body as unknown as AsyncIterable<Uint8Array>) { n += p.length; if (n > most) throw big(); parts.push(p); }
+  return Buffer.concat(parts);
+}
+
 export type Ask = Db & { req: Request; who: Who | null; me: Who; at: Record<string, string>; body: Record<string, unknown>; query: URLSearchParams };
 
 // Wraps every endpoint: who is asking, are they allowed, what did they send, and one way to say no.
@@ -72,11 +76,12 @@ export function on(need: 'anyone' | 'player' | 'owner', work: (a: Ask) => Promis
       const who = await whoIs(d.q, token);
       if (need !== 'anyone' && !who) throw new Stop(401, 'out', 'Put on a mask first.');
       if (need === 'owner' && !who!.owner) throw new Stop(404, 'gone', 'There is nothing here.');
-      if (changes && who) await limit(d.q, `does:${who.id}`, 90, MINUTE);
+      // nobody playing comes near these. The one for a whole day keeps a script from slowly filling the database
+      if (changes && who) await Promise.all([limit(d.q, `does:${who.id}`, 90, MINUTE), limit(d.q, `day:${who.id}`, 4000, DAY)]);
       let body: Record<string, unknown> = {};
       if (changes && req.headers.get('content-type')?.includes('application/json')) {
-        if (Number(req.headers.get('content-length')) > 40000) throw new Stop(413, 'big', 'That is too much to send.');
-        const text = await req.text(); if (text.length > 10000) throw new Stop(413, 'big', 'That is too much to send.');
+        const text = (await sent(req, 40000)).toString('utf8'); if (text.length > 10000) throw new Stop(413, 'big', 'That is too much to send.');
+        if (/\\u0000/i.test(text)) throw new Stop(400, 'json', 'We could not read that.');   // a letter no database can keep
         try { const b = JSON.parse(text || '{}'); if (b && typeof b === 'object' && !Array.isArray(b)) body = b; } catch { throw new Stop(400, 'json', 'We could not read that.'); }
       }
       const at = (await ctx.params) ?? {};   // Next gives nothing at all when the address has no [part] in it

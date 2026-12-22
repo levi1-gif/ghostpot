@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, travel, MOVE } from '../lib/motion';
-import { DAYS, GAMES, PLACES, SCENE_OF, coins, fullness, gameName } from '../lib/data';
-import { api, cups, hour, me, pick, said, useCups, useShelf } from '../lib/me';
+import { DAYS, GAMES, PLACES, SCENE_OF, coins, fullness, gameName, onWhat } from '../lib/data';
+import { api, cups, hour, me, nameFor, pick, said, useCups, useShelf } from '../lib/me';
 import type { CupView, EventView } from '../lib/views';
 import { Tag } from './Asks';
 import Nights, { Night } from './Nights';
@@ -17,7 +17,7 @@ export default function Events({ plain }: { plain?: React.ReactNode }) {
   const [kind, setKind] = useState(0), [open, setOpen] = useState<EventView | null>(null), [gone, setGone] = useState(''), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), [typed, setTyped] = useState<string | null>(null);
   const events = now?.events ?? [], real = events.some(e => e.gift), list = real && kind ? events.filter(e => !!e.gift === (kind === 2)) : events, one = open && (events.find(e => e.id === open.id) ?? open);
   const evenings = DAYS.map((d, day) => ({ d, cups: (now?.cups ?? []).filter(c => c.day === day && !hidden.includes(c.game)).sort((a, b) => a.game - b.game) })).filter(e => e.cups.length), here = !!now;
-  const tag = typed ?? (one ? who?.tags[one.game] ?? '' : '');
+  const tag = typed ?? (one ? nameFor(who, one.game, one.device) : '');
 
   // a link to an event opens it, once the list is here
   useEffect(() => {
@@ -46,7 +46,7 @@ export default function Events({ plain }: { plain?: React.ReactNode }) {
     try { await api(`cups/${one.id}/enter`, { tag, fee: one.fee }); pick.set(null); me.refresh(); cups.refresh(); box.current?.close(); travel('/play'); }
     catch (e) { setWrong(said(e)); cups.refresh(); } finally { setBusy(false); }
   };
-  const row = (c: CupView) => <li key={c.id}><a href="/play" onClick={() => pick.set({ game: c.game, day: c.day })}><b>{GAMES[c.game].name}</b><span>{fullness(c)}</span><strong>{coins(c.prize)}</strong></a></li>;
+  const row = (c: CupView) => <li key={c.id}><a href="/play" onClick={() => pick.set({ game: c.game, day: c.day })}><b>{GAMES[c.game].name}</b><span>{fullness(c)}{onWhat(c.device)}</span><strong>{coins(c.prize)}</strong></a></li>;
 
   return (
     <main ref={el} className="app join all-events city-ground">
@@ -62,7 +62,7 @@ export default function Events({ plain }: { plain?: React.ReactNode }) {
       {now === null && <p className="tell lost-it" role="alert">We cannot reach the list right now. Try again in a moment.</p>}
       {plain}
       <dialog ref={box} className="facing" aria-label={one?.event ?? 'Event'} onClose={clear} onClick={e => e.target === box.current && shut()}>
-        {one && <Night e={one} who={who ?? null} busy={busy} wrong={wrong} onEnter={enter} onShut={shut} tag={<form id="take" onSubmit={x => { x.preventDefault(); enter(); }}><Tag game={gameName(one.game, one.title)} value={tag} onValue={setTyped} /></form>} />}
+        {one && <Night e={one} who={who ?? null} busy={busy} wrong={wrong} onEnter={enter} onShut={shut} tag={<form id="take" onSubmit={x => { x.preventDefault(); enter(); }}><Tag game={gameName(one.game, one.title)} on={one.device} value={tag} onValue={setTyped} /></form>} />}
       </dialog>
     </main>
   );

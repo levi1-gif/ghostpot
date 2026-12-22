@@ -1335,7 +1335,7 @@ a.tie-side:focus-visible { outline-offset: -4px; }
 .day-of { padding: 34px 26px 22px; background: #17142cf2; color: #fff; clip-path: polygon(0 0, 46% 0, calc(46% + 16px) 14px, 100% 14px, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%); }
 .day-of h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; margin-bottom: 14px; font-size: clamp(28px, 2.8vw, 42px); font-weight: 900; font-stretch: 62%; text-transform: uppercase; line-height: .9; }
 .day-of h3 small { font-size: 17px; font-weight: 650; font-stretch: 100%; text-transform: none; }
-.day-of a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 3px 12px; min-height: 66px; border-top: 1px solid #ffffff33; transition: padding .35s var(--out); }
+.day-of a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 3px 12px; min-height: 66px; padding-block: 11px; border-top: 1px solid #ffffff33; transition: padding .35s var(--out); }
 .day-of a:is(:hover, :focus-visible) { padding-left: 10px; box-shadow: inset 0 2px #ffc24d; }
 .day-of a b { font-size: 21px; font-weight: 900; font-stretch: 66%; text-transform: uppercase; line-height: 1; }
 .day-of a span { grid-row: 2; font-size: 14.5px; font-weight: 600; }
@@ -1542,3 +1542,6 @@ a.tie-side:focus-visible { outline-offset: -4px; }
 @media (scripting: enabled) { noscript { display: none !important; } }
 .plain-words { width: min(100%, 760px); display: grid; gap: 16px; }
 .plain-words ul { display: grid; gap: 18px; padding: 0; list-style: none; }
+
+/* the line under the day buttons in the cup form needs air above it */
+.tray fieldset > .chips + .aside { margin-top: 12px; }

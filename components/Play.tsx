@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { pace } from '../lib/pace';
 import { useRouter } from 'next/navigation';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
-import { DAYS, GAMES, FIGHTERS, OTHER, PLACES, PROOF_FROM, ROUNDS, SCENE_OF, amount, coins, dayIn, gameName, ruleOf, sides } from '../lib/data';
+import { DAYS, DEVICES, GAMES, FIGHTERS, HERE_MINUTES, OTHER, PLACES, PROOF_FROM, REPLAYS, ROUNDS, SCENE_OF, amount, coins, gameName, onWhat, playsOn, ruleOf, sides } from '../lib/data';
 import { fromCode } from '../lib/look';
-import { api, clock, cups, hour, me, next, pick, placesIn, said as told, shown, startsAt, useCups, useShelf, wantLive, type Me } from '../lib/me';
+import { api, clock, cups, hour, me, nameFor, next, pick, placesIn, said as told, shown, startsAt, useCups, useShelf, wantLive, type Me } from '../lib/me';
 import type { MatchView, PlayView, Said, TeamsView } from '../lib/views';
 import { Field, GoLive, MyTag, OnAir, Proof, Tag, WhenToPlay } from './Asks';
 import Ghost from './Ghost';
@@ -57,7 +57,9 @@ function usePlay(open: string | null) {   // open: a match from the diary, inste
 function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
   const el = useRef<HTMLDivElement>(null), first = useRef(pick.get()).current, open = useCups(), saw = shown.use(), shelf = useShelf(), front = Math.max(0, GAMES.findIndex((_, i) => !shelf.hidden.includes(i)));
   const [opened, setOpened] = useState<string | null>(null), { now, lost, refresh, look } = usePlay(opened);
-  const [game, setGame] = useState(first?.game ?? 0), [day, setDay] = useState(first?.day ?? 0), [how, setHow] = useState<How>(first?.how ?? 'cup'), [at, setAt] = useState(''), [typed, setTyped] = useState<string | null>(null), [own, setOwn] = useState(first?.title ?? ''), friend = how === 'friend', team = how === 'team', tag = typed ?? who.tags[game] ?? '';
+  const [game, setGame] = useState(first?.game ?? 0), [day, setDay] = useState(first?.day ?? 0), [how, setHow] = useState<How>(first?.how ?? 'cup'), [at, setAt] = useState(''), [typed, setTyped] = useState<string | null>(null), [own, setOwn] = useState(first?.title ?? ''), friend = how === 'friend', team = how === 'team';
+  // what it is played on: a cup says it, and a team says it once
+  const [gear, setGear] = useState<number | null>(null), chosen = open?.cups.find(c => c.game === game && c.day === day), device = how === 'cup' ? chosen?.device ?? GAMES[game]?.on ?? 0 : team ? (GAMES[game]?.only ? GAMES[game].on : gear ?? GAMES[game]?.on ?? 1) : 0, tag = typed ?? nameFor(who, game, device);
   const [face, setFace] = useState(0), [copied, setCopied] = useState(false), [finished, setFinished] = useState(''), [bot, setBot] = useState<'agree' | 'disagree'>('agree');
   const [filling, setFilling] = useState<number | null>(null), [busy, setBusy] = useState(false), [wrong, setWrong] = useState(''), [purse, setPurse] = useState(false);
   // what: the three big choices. game: which game. go: the last question and the button. Somebody who comes from a button elsewhere has answered already
@@ -73,16 +75,16 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
   const again = !last && m && m.again > 0 && m.status === 'ready' && !m.said && saw?.again !== turn(m) ? m : null;
   const end = last ? last.end! : again ? 'draw' : null, D = last ?? again;   // D: the match whose result is on screen
   const step: Step = filling !== null ? 'wait' : D ? 'done' : m ? (m.status === 'waiting' ? 'wait' : m.status === 'disputed' ? (m.recording ? 'referee' : 'clash') : m.said ? 'check' : finished === turn(m) ? 'claim' : 'play') : cup ? 'wait' : 'set';
-  const on = D ?? m, duel = on ? on.friend : step === 'set' && (friend || team), drill = on ? on.practice : cup ? cup.practice : step === 'set' && how === 'practice', gi = on?.game ?? cup?.game ?? game, g = { name: gameName(gi, on ? on.title : cup ? cup.title : own || (gi === OTHER ? 'in-game' : null)), rule: ruleOf(gi, !!on?.teams, on ? on.title : own, shelf.added) }, round = on?.round ?? 0, d = cup?.day ?? day;
-  const them = step === 'wait' ? null : on?.them ?? null, theirName = them?.name ?? (duel ? (team && !on ? 'The other team' : 'Your friend') : 'The others'), paid = !!last?.final && end !== 'draw', through = !!last && !last.friend && end === 'won' && !last.final;
-  const places = cup?.places ?? PLACES, coming = (open?.events ?? []).find(e => e.status === 'open' && !e.yours), taken = filling ?? cup?.taken ?? placesIn(open, game, day), seated = ['play', 'claim', 'check', 'clash', 'referee', 'done'].includes(step), late = !!m?.playAt && new Date(m.playAt).getTime() > Date.now() + 6e5;
+  const on = D ?? m, duel = on ? on.friend : step === 'set' && (friend || team), drill = on ? on.practice : cup ? cup.practice : step === 'set' && how === 'practice', gi = on?.game ?? cup?.game ?? game, g = { name: gameName(gi, on ? on.title : cup ? cup.title : own || (gi === OTHER ? 'in-game' : null)), rule: ruleOf(gi, !!on?.teams, on ? on.title : own, shelf.added) }, round = on?.round ?? 0;
+  const them = step === 'wait' ? null : on?.them ?? null, theirName = them?.name ?? (duel ? (team && !on ? 'The other team' : 'Your friend') : 'The others'), paid = !!last?.final && (end === 'won' || end === 'lost'), through = !!last && !last.friend && end === 'won' && !last.final, ahead = ROUNDS[m && !m.friend ? m.round : Math.min(round + 1, ROUNDS.length - 1)].toLowerCase();   // ahead: the round they play next, which is a later one when the place across stayed empty
+  const places = cup?.places ?? PLACES, coming = (open?.events ?? []).find(e => e.status === 'open' && !e.yours), taken = filling ?? cup?.taken ?? placesIn(open, game, day), full = how === 'cup' && taken >= PLACES, seated = ['play', 'claim', 'check', 'clash', 'referee', 'done'].includes(step), late = !!m?.playAt && new Date(m.playAt).getTime() > Date.now() + 6e5;
   const { v: squad, setV: setSquad } = useSquad(!!now && step === 'set' && team), mine = step === 'set' && team ? squad?.team ?? null : null, T = on?.teams ?? null, captain = !T || T.captain, says = T ? TEAM_SAID : SAID;
   // who stands behind you, and behind them. Seats nobody has taken yet are empty
   const hand = (l: { look: string; you?: boolean; captain: boolean }[] | undefined, front: 'you' | 'captain') => (l ?? []).filter(p => (front === 'you' ? !p.you : !p.captain)).map(p => p.look as string | null);
   const ours = hand(T?.mine.mates ?? mine?.mates, 'you'), theirs = T ? hand(T.theirs.mates, 'captain') : mine ? Array.from({ length: mine.against - 1 }, () => null) : [];
   const key = `${step}:${D ? turn(D) : m ? turn(m) : ''}`;   // a new match, or a replay, is a new scene
 
-  useEffect(() => { if (now) onTitle(step === 'done' ? (again && !last && again.why === 'referee' ? 'Play again' : OVER[end!]) : step === 'play' ? (duel ? (late ? 'Coming up' : 'Play now') : ROUNDS[round]) : step === 'set' && !(team && now.team) && ask === 'what' ? 'What now?' : step === 'set' && !(team && now.team) && ask === 'game' ? 'Pick a game' : step === 'set' && team ? (now.team ? 'Your team' : 'Make a team') : step === 'set' && duel ? (live ? 'Go live' : 'Play a friend') : step === 'set' && drill ? 'Practise' : step === 'wait' && (duel || (m && filling === null)) ? 'Waiting' : TITLE[step]); }, [now, step, ask, live, end, round, duel, team, drill, late, last, again, m, filling, onTitle]);
+  useEffect(() => { if (now) onTitle(step === 'done' ? (again && !last && again.why === 'referee' ? 'Play again' : OVER[end!]) : step === 'play' ? (duel ? (late ? 'Coming up' : 'Play now') : ROUNDS[round]) : step === 'set' && !(team && now.team) && ask === 'what' ? 'What now?' : step === 'set' && !(team && now.team) && ask === 'game' ? 'Pick a game' : step === 'set' && team ? (now.team ? 'Your team' : 'Make a team') : step === 'set' && duel ? (live ? 'Go live' : 'Play a friend') : step === 'set' && drill ? 'Practise' : step === 'wait' && (duel || (m && filling === null)) ? 'Waiting' : step === 'wait' && cup?.asks ? 'Are you here?' : step === 'wait' && cup?.here ? 'Nearly time' : TITLE[step]); }, [now, step, ask, live, end, round, duel, team, drill, late, last, again, m, filling, cup?.asks, cup?.here, onTitle]);
 
   // a new ticket is handed over once, while there is still time to look at it
   useEffect(() => { if (ticket && step === 'wait' && ticket.cup.status === 'open' && filling === null && shown.get()?.ticket !== ticket.code) { shown.set({ ...shown.get(), ticket: ticket.code }); setPass('new'); } }, [ticket, step, filling]);
@@ -90,11 +92,11 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
   // ---- what the buttons do ----
   // everything that changes something goes through here: one at a time, then look again
   const act = async (work: () => Promise<unknown>) => { if (busy) return false; setBusy(true); setWrong(''); try { await work(); await refresh(); return true; } catch (e) { setWrong(told(e)); await refresh(); return false; } finally { setBusy(false); } };
-  // the cup has started: the places fill up one by one before the draw is shown
+  // a practice cup starts at once: the places fill up one by one before the draw is shown
   const started = (p: PlayView | null, from: number) => { if (p?.cup?.status === 'playing') setFilling(from); };
   const enter = () => act(async () => {
     if (how === 'practice') { await api('cups/practice', { game }); started(await refresh(), 1); return; }
-    if (team) { setSquad(await api<TeamsView>('teams', { game, title: own, name, tag })); me.refresh(); return; }
+    if (team) { setSquad(await api<TeamsView>('teams', { game, title: own, name, tag, device })); me.refresh(); return; }
     if (friend) {
       const { invite } = await api<{ invite: string }>('friendlies', { game, title: own, tag, at: at ? new Date(at).toISOString() : undefined });
       me.refresh();
@@ -104,7 +106,7 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
     }
     await cups.refresh();
     const c = cups.get()?.cups.find(x => x.game === game && x.day === day); if (!c) return;
-    await api(`cups/${c.id}/enter`, { tag }); started(await refresh(), c.taken + 1); cups.refresh(); me.refresh();
+    await api(`cups/${c.id}/enter`, { tag }); cups.refresh(); me.refresh();
   });
   const answer = (s: Said) => act(() => api(`matches/${m!.id}/claim`, { said: s, practice: bot }));
   const seen = () => { shown.set({ ...saw, ...(last ? { last: last.id } : { again: turn(again!) }) }); setFinished(''); setBot('agree'); setWrong(''); };
@@ -167,7 +169,9 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
   const link = m?.invite && typeof location !== 'undefined' ? `${location.origin}/join?invite=${m.invite}` : '';
   const beat = end === 'lost', won = end === 'won', even = end === 'draw' || end === 'void', big = !!m && !m.friend && m.round >= PROOF_FROM;
   const wait = !!m?.from && new Date(m.from).getTime() > Date.now(), stop = cup?.practice && <button className="plain" type="button" disabled={busy} onClick={() => act(() => api(`cups/${cup.id}/leave`, {}))}>Stop practising</button>;
-  const why = last?.how === 'referee' ? ' The referee checked the recordings.' : last?.how === 'proof' ? (won ? ' They sent no recording, so it went to you.' : ' You sent no recording, so it went to them.') : last?.how === 'coin' ? ' Nobody could prove it after two replays, so the server tossed a coin.' : last?.how === 'late' ? (won ? ' They never answered in time.' : ' You did not answer in time.') : last?.how === 'walkover' ? ' Nobody was left to play in the final.' : '';
+  const why = last?.how === 'referee' ? ' The referee checked the recordings.' : last?.how === 'proof' ? (won ? ' They sent no recording, so it went to you.' : ' You sent no recording, so it went to them.') : last?.how === 'coin' ? ' Nobody could prove it after two replays, so the server tossed a coin.' : last?.how === 'late' ? (won ? ' They never answered in time.' : ' You did not answer in time.') : last?.how === 'walkover' ? ' Nobody was left to play in the final.' : last?.how === 'banned' ? ' They were taken out of GhostCup.' : '';
+  // a cup match that ended level and is played again. The last time, there is no other one after it
+  const lastTry = !!again && again.again >= REPLAYS, level = !!again && !!GAMES[again.game]?.level;
 
   return (
     <div ref={el} className={`table at-${step}`} aria-busy={!now}>
@@ -194,10 +198,12 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
         {!now ? <div className="sheet row"><p>{lost || 'Finding your seat.'}</p></div> : <>
         {step !== 'play' && <OnAir busy={busy} gifts={m?.gifts} act={act} />}
         {step === 'set' && team && now.team && now.off && <div className="sheet"><p className="tell">{now.off} was called off, so nobody won it. Your captain can enter something else.</p></div>}
+        {step === 'set' && team && now.team && now.missed && <div className="sheet"><p className="tell">{now.missed} started without your team, because your captain did not press I&rsquo;m here in time. If it cost coins, they came back.</p></div>}
         {step === 'set' && team && now.team ? (mine ? <Squad v={squad!} setV={setSquad} busy={busy} act={act} wrong={wrong} onLeave={() => { setWrong(''); setHow('cup'); }} /> : <div className="sheet row"><p>Finding your team.</p></div>)
         : step === 'set' && ask === 'what' ? <div className="sheet what">
           {now.off && <p className="tell">{now.off} was called off, so nobody won it. You can enter something else.</p>}
-          {now.alone !== null && <p className="tell">Nobody else joined the {GAMES[now.alone].name} cup in time. Pick another evening, or play a friend.</p>}
+          {now.missed && <p className="tell">{now.missed} started without you, because you did not press I&rsquo;m here in time. If it cost coins, they came back. You can enter something else.</p>}
+          {now.alone !== null && <p className="tell">Nobody else was there for the {GAMES[now.alone].name} cup. Pick another evening, or play a friend.</p>}
           <button type="button" onClick={() => begin('cup')}><b>Join a cup</b><span>Win {amount(shelf.prize)} coins. It is free.</span></button>
           <button type="button" onClick={() => begin('friend')}><b>Play a friend</b><span>Send a link and start now.</span></button>
           <button type="button" onClick={() => begin('friend', true)}><b><i className="rec-dot" />Go live</b><span>Let people watch your game.</span></button>
@@ -211,12 +217,13 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
         : step === 'set' && <form className="sheet go-on" onSubmit={e => { e.preventDefault(); wantLive.set(live || null); enter(); }}>
           <p className="so-far"><b>{how === 'practice' ? 'Practice' : team ? 'A team' : live ? 'Go live' : friend ? 'A friend' : 'A cup'}, {g.name}</b><button type="button" onClick={() => setAsk('game')}>Change</button></p>
           {live && <p className="tell">You stream a match while you play it. So send your friend the link first, and Go live opens when they join.</p>}
-          {team ? <label className="known"><span>Your team&rsquo;s name</span><input className="time" type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Like: Lagos Tigers" minLength={3} maxLength={16} autoComplete="off" required /><small>Next you get a link that brings your people in. Up to 5 players.</small></label>
+          {team ? <><label className="known"><span>Your team&rsquo;s name</span><input className="time" type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Like: Lagos Tigers" minLength={3} maxLength={16} autoComplete="off" required /><small>Next you get a link that brings your people in. Up to 5 players.</small></label>
+              {!GAMES[game]?.only && <fieldset><legend>You all play on</legend><div className="chips nums">{DEVICES.map((x, i) => i > 0 && <label key={x}><input type="radio" name="gear" checked={device === i} onChange={() => { setGear(i); setTyped(null); }} /><span>{x}</span></label>)}</div></fieldset>}</>
             : friend ? <WhenToPlay at={at} onAt={setAt} />
             : how === 'practice' ? <p className="aside">A whole cup against practice ghosts, starting now. You say how each match ended, to see how it works.</p>
-            : <fieldset><legend>{taken} of {PLACES} places taken</legend><div className="chips nums">{DAYS.map((x, i) => <label key={x}><input type="radio" name="day" checked={day === i} onChange={() => setDay(i)} /><span>{x}</span></label>)}</div></fieldset>}
-          {how !== 'practice' && <Tag game={g.name} team={team} value={tag} onValue={setTyped} />}
-          <button className="cut big" type="submit" disabled={busy}>{how === 'practice' ? 'Start practising' : team ? 'Make the team' : friend ? 'Make the link' : 'Join the cup'}</button>
+            : <fieldset><legend>{taken} of {PLACES} places taken</legend><div className="chips nums">{DAYS.map((x, i) => <label key={x}><input type="radio" name="day" checked={day === i} onChange={() => setDay(i)} /><span>{x}</span></label>)}</div>{chosen && <p className="aside">It starts {startsAt(chosen)}{onWhat(device) && `, and everybody plays${onWhat(device)}`}. Come back in the {HERE_MINUTES} minutes before and press I&rsquo;m here, or you lose your place.</p>}</fieldset>}
+          {how !== 'practice' && <Tag game={g.name} team={team} on={device} value={tag} onValue={setTyped} />}
+          <button className="cut big" type="submit" disabled={busy || full}>{how === 'practice' ? 'Start practising' : team ? 'Make the team' : friend ? 'Make the link' : full ? 'Full. Pick another evening' : 'Join the cup'}</button>
           {wrong && <p className="wrong" role="alert">{wrong}</p>}
           <button className="plain" type="button" onClick={() => setAsk('what')}>Start again</button>
         </form>}
@@ -225,14 +232,16 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
           {m && m.friend ? <div><h2>Send your friend this link</h2><p className="link"><code>{link.replace(/^https?:\/\//, '')}</code></p>{m.playAt && <p>You play {clock(m.playAt)}.</p>}</div>
             : m && filling === null ? <div><h2>You are through</h2><p>{m.maybe.length > 1 ? `${m.maybe.join(' and ')} are still playing. You meet the winner` : 'The other match is still being played. You meet whoever wins it'}, so stay close.</p></div>
             : drill ? <div><h2>Here they come</h2><p>{taken < PLACES ? 'Practice ghosts are taking the other 19 places.' : 'All the places are taken. The draw is picking who you meet.'}</p></div>
-            : cup?.event ? <div><h2>You are in {cup.event}</h2><p>{g.name}, {sides(cup.size)}. {taken} of {places} {cup.size > 1 ? 'teams' : 'players'} are in. It starts {clock(cup.startsAt)}. If too few come, it is called off and you see that here.</p><p className="tell">Be on this page when it starts. We do not send reminders, and you get about 20 minutes for each match.</p></div>
-            : <div><h2>You are in</h2><p>{g.name} cup, {dayIn(d)}. {taken < PLACES ? `${taken} of ${PLACES} places are taken. It starts when it is full, or ${cup ? startsAt(cup) : 'in the evening'} if at least two of you are in.` : 'All the places are taken. The draw is picking who you meet.'}</p>{taken < PLACES && <p className="tell">Be on this page when it starts. We do not send reminders, and you get about 20 minutes for each match.</p>}</div>}
+            : !cup ? null
+            : cup.asks ? <div><h2>{cup.captain ? 'Press I’m here' : 'Your captain has to press I’m here'}</h2><p>{cup.event ?? `The ${g.name} cup`} starts {clock(cup.startsAt)}. {cup.captain ? `This is how we know ${cup.size > 1 ? 'your team' : 'you'} came. Whoever does not press it is left out of the draw.` : 'They do it on this page. If they do not, your team is left out of the draw.'}</p></div>
+            : cup.here ? <div><h2>{cup.size > 1 ? 'Your team is in the draw' : 'You are in the draw'}</h2><p>{cup.event ?? `The ${g.name} cup`} starts {clock(cup.startsAt)}. Keep this page open, and you see who you play. You get about 20 minutes for each match.</p></div>
+            : <div><h2>You are in {cup.event ?? 'the cup'}</h2><p>{playsOn(cup)}, {sides(cup.size)}. {taken} of {places} {cup.size > 1 ? 'teams' : 'players'} {taken === 1 ? 'is' : 'are'} in. It starts {cup.event ? clock(cup.startsAt) : startsAt(cup)}.{cup.event ? ' If too few come, it is called off and you see that here.' : ''}</p><p className="tell">Come back {clock(cup.hereFrom)}{cup.captain ? ` and press I’m here. If you do not, ${cup.size > 1 ? 'your team loses its place' : 'you lose your place'}.` : '. Your captain has to press I’m here then, or your team loses its place.'} We do not send reminders.</p></div>}
           {filling === null && !(m && !m.friend) && <div className="acts">
             {m ? <><button className="cut" type="button" onClick={() => { navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false)); }}>{copied ? 'Copied' : 'Copy the link'}</button>
                 <button className="cut dark" type="button" disabled={busy} onClick={() => act(async () => { await api(`friendlies/${m.invite}`, { practice: true }); setOpened(null); })}>Play a practice ghost</button>
                 {opened && <button className="plain" type="button" onClick={() => setOpened(null)}>Back to the cups</button>}
                 <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { await api(`matches/${m.id}/quit`, {}); setOpened(null); })}>Cancel the match</button></>
-              : <>{ticket && <button className="cut" type="button" onClick={() => setPass('old')}>Show my ticket</button>}{cup && !cup.practice && <a className={ticket ? 'cut dark' : 'cut'} href={`/cup/${cup.id}`}>See who is in</a>}
+              : <>{cup?.asks && cup.captain && <button className="cut big" type="button" disabled={busy} onClick={() => act(() => api(`cups/${cup.id}/here`, {}))}>I&rsquo;m here</button>}{ticket && !cup?.asks && <button className="cut" type="button" onClick={() => setPass('old')}>Show my ticket</button>}{cup && !cup.practice && <a className={cup.asks ? 'plain' : ticket ? 'cut dark' : 'cut'} href={`/cup/${cup.id}`}>See who is in</a>}
                 {cup && !cup.captain ? <p>Your captain can take the team out.</p> : <button className="plain" type="button" disabled={busy} onClick={() => act(async () => { await api(`cups/${cup!.id}/leave`, {}); cups.refresh(); })}>{!cup?.event ? 'Leave the cup' : cup.size > 1 ? 'Take the team out' : 'Leave the event'}</button>}{cup?.captain && cup.fee > 0 && <p>If you leave before it starts, your {coins(cup.fee)} come back.</p>}</>}
           </div>}
           {m && !m.friend && filling === null && cup && !cup.practice && <div className="acts"><a className="cut" href={`/cup/${cup.id}`}>See who plays who</a></div>}
@@ -282,12 +291,12 @@ function Table({ who, onTitle }: { who: Me; onTitle: (t: string) => void }) {
 
         {step === 'done' && D && <div className="sheet row">
           {D.friend ? <div><h2>{won ? `You beat ${theirName}` : beat ? `${theirName} beat you` : end === 'void' ? 'This one does not count' : 'Nobody won'}</h2><p>{end === 'void' ? (D.how === 'late' ? 'One of you never said how it ended.' : 'Your answers were different.') : 'This one was free, so no coins move.'}</p></div>
-            : <div><h2>{paid ? (drill ? `${won ? 'You win' : `${theirName} wins`} the practice cup` : D.gift ? (won ? `You won ${D.event}` : `${theirName} won ${D.event}`) : won ? `${T ? 'Each of you gets' : 'You get'} ${coins(D.prize)}` : `${theirName} ${T ? 'get' : 'gets'} ${coins(D.prize)}${T ? ' each' : ''}`) : through ? `Next: the ${ROUNDS[round + 1].toLowerCase()}` : beat ? 'You are out of the cup' : again?.why === 'referee' ? 'The referee wants a replay' : 'A cup match needs a winner'}</h2>
-              <p>{paid ? (drill ? 'There are no coins in this one. Enter a real cup to play people for a prize.' : D.gift && won ? `The prize: ${D.gift}${D.prize ? `, and ${coins(D.prize)} you already have` : ''}. GhostCup writes to the email on your account about it.` : 'The whole prize goes to the winner. Nobody paid to enter.') : through ? (m?.them ? `You are through. The draw has picked ${m.them.name}.` : m && m.maybe.length > 1 ? `You are through. Next you meet ${m.maybe.join(' or ')}.` : 'You are through. Your next match starts when the other one is over.') : beat ? `${theirName} goes through to the ${ROUNDS[round + 1].toLowerCase()}.` : again?.why === 'referee' ? 'The recordings did not settle it. Play once more, with a new code.' : 'Play them again as a decider. The winner goes through.'}{why}</p></div>}
+            : <div><h2>{paid ? (drill ? `${won ? 'You win' : `${theirName} wins`} the practice cup` : D.gift ? (won ? `You won ${D.event}` : `${theirName} won ${D.event}`) : won ? `${T ? 'Each of you gets' : 'You get'} ${coins(D.prize)}` : `${theirName} ${T ? 'get' : 'gets'} ${coins(D.prize)}${T ? ' each' : ''}`) : through ? `Next: the ${ahead}` : end === 'void' ? (last?.final ? 'Nobody won this cup' : 'You are both out') : beat ? 'You are out of the cup' : again?.why === 'referee' ? 'The referee wants a replay' : 'A cup match needs a winner'}</h2>
+              <p>{paid ? (drill ? 'There are no coins in this one. Enter a real cup to play people for a prize.' : D.gift && won ? `The prize: ${D.gift}${D.prize ? `, and ${coins(D.prize)} you already have` : ''}. GhostCup writes to the email on your account about it.` : 'The whole prize goes to the winner. Nobody paid to enter.') : through ? (m?.them ? `You are through. The draw has picked ${m.them.name}.` : m && m.maybe.length > 1 ? `You are through. Next you meet ${m.maybe.join(' or ')}.` : 'You are through. Your next match starts when the other one is over.') : end === 'void' ? (last?.how === 'level' ? 'You were level every time, so neither of you goes through.' : 'Neither of you said how it ended in time, so nobody goes through.') : beat ? `${theirName} goes through to the ${ROUNDS[round + 1].toLowerCase()}.` : again?.why === 'referee' ? 'The recordings did not settle it. Play once more, with a new code.' : `${level ? 'Play it again, and turn penalties on this time.' : 'Play them again as a decider.'} ${!lastTry ? 'The winner goes through.' : again?.gift ? 'This is the last time. If you are level again, the referee decides.' : 'This is the last time. If you are level again, you are both out.'}`}{why}</p></div>}
           <div className="acts">
             {D.friend ? <button className="cut" type="button" onClick={() => fresh(T ? 'team' : 'friend')}>{T ? 'Back to your team' : 'Call someone out again'}</button>
               : again ? <button className="cut" type="button" onClick={seen}>{again.why === 'referee' ? 'Play it again' : 'Play the decider'}</button>
-              : through ? <button className="cut" type="button" onClick={seen}>Play the {ROUNDS[round + 1].toLowerCase()}</button>
+              : through ? <button className="cut" type="button" onClick={seen}>Play the {ahead}</button>
               : <><button className="cut" type="button" onClick={() => fresh('cup')}>{drill ? 'Enter a real cup' : 'Enter another cup'}</button>{drill && <button className="cut dark" type="button" onClick={() => fresh('practice')}>Practise again</button>}</>}
             {!again && !through && !drill && !D.friend && !T && <a className="plain" href="/leaderboard" onClick={seen}>See the leaderboard</a>}
           </div>

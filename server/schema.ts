@@ -411,4 +411,13 @@ create index hosts_at on hosts (at desc);
 alter table people add column two text;
 alter table people add column two_new text;
 alter table people add column two_step bigint;
+`, `
+-- What a cup, an in-game name and a team are for: 1 a phone, 2 a console or PC, 0 any of them, or nobody has said. The evening cups say it from now on.
+alter table cups add column device smallint not null default 0 check (device between 0 and 2);
+update cups set device = case when game in (0, 3, 4) then 1 else 2 end where event is null and not practice and status = 'open';
+alter table tags add column device smallint not null default 0 check (device between 0 and 2);
+alter table teams add column device smallint not null default 0 check (device between 0 and 2);
+update teams set device = 1 where game in (3, 4);
+-- When somebody with a place said "I'm here", in the last minutes before the start. Whoever never does is left out of the draw
+alter table seats add column here_at timestamptz;
 `];

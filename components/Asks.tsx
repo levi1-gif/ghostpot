@@ -25,15 +25,16 @@ export function Field({ m, busy, onAsk }: { m: MatchView; busy: boolean; onAsk: 
   if (m.asked && !m.asked.mine && !open) return <p className="asks"><span>{m.them.name} wants to play {clock(m.asked.at)}.</span> <button type="button" disabled={busy} onClick={() => onAsk({ agree: true })}>Agree</button> <button type="button" disabled={busy} onClick={() => { setAt(forField(new Date(m.asked!.at))); setOpen(true); }}>Another time</button> <button type="button" disabled={busy} onClick={() => onAsk({})}>No</button></p>;
   if (open) return (
     <form className="asks" onSubmit={async e => { e.preventDefault(); if (await onAsk({ at: new Date(at).toISOString() })) setOpen(false); }}>
-      <input className="time" type="datetime-local" aria-label="Day and time" value={at} min={forField(new Date())} max={forField(new Date(Date.now() + (m.friend ? 14 : 1) * DAY))} onChange={e => setAt(e.target.value)} required /> <button type="submit" disabled={busy}>Ask {m.them.name}</button> <button type="button" onClick={() => setOpen(false)}>Never mind</button>
+      <input className="time" type="datetime-local" aria-label="Day and time" value={at} min={forField(new Date())} max={forField(new Date(m.until ?? Date.now() + 14 * DAY))} onChange={e => setAt(e.target.value)} required /> <button type="submit" disabled={busy}>Ask {m.them.name}</button> <button type="button" onClick={() => setOpen(false)}>Never mind</button>
     </form>
   );
   return <p className="asks"><span>{m.asked ? `Waiting for ${m.them.name} to agree to ${clock(m.asked.at)}.` : m.playAt ? `You both agreed to play ${clock(m.playAt)}.` : 'Not now?'}</span> <button type="button" onClick={() => { setAt(forField(m.playAt ? new Date(m.playAt) : soon())); setOpen(true); }}>{m.playAt || m.asked ? 'Change the time' : 'Set a time'}</button></p>;
 }
 
 // How the other player finds you inside the game. Only they see it, and only while the match is on.
-export function Tag({ game, value, team = false, onValue }: { game: string; value: string; team?: boolean; onValue: (v: string) => void }) {
-  return <label className="known"><span>Your {game} name or ID, and what you play on</span><input className="time" type="text" value={value} onChange={e => onValue(e.target.value)} placeholder="Like: Danfo10, PS5" maxLength={40} autoComplete="off" spellCheck={false} required /><small>{team ? 'Your team sees this, and so does the team you play, until the match is over.' : 'Only the player you are matched with sees this, until the match is over.'} Use one without your real name.</small></label>;
+// on: what it is played on, a place in DEVICES
+export function Tag({ game, value, team = false, on = 0, onValue }: { game: string; value: string; team?: boolean; on?: number; onValue: (v: string) => void }) {
+  return <label className="known"><span>Your {game} name or ID{on === 1 ? ' on your phone' : on ? ' on your console or PC, and which one it is' : ', and what you play on'}</span><input className="time" type="text" value={value} onChange={e => onValue(e.target.value)} placeholder={on === 1 ? 'Like: Danfo10' : 'Like: Danfo10, PS5'} maxLength={40} autoComplete="off" spellCheck={false} required /><small>{team ? 'Your team sees this, and so does the team you play, until the match is over.' : 'Only the player you are matched with sees this, until the match is over.'} Use one without your real name.</small></label>;
 }
 export function MyTag({ game, value, busy, onSave }: { game: string; value: string; busy: boolean; onSave: (v: string) => Promise<boolean> }) {
   const [open, setOpen] = useState(false), [v, setV] = useState('');

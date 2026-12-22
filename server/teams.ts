@@ -1,4 +1,4 @@
-import { TEAM, gameName } from '../lib/data.ts';
+import { DEVICES, GAMES, TEAM, gameName, onWhat } from '../lib/data.ts';
 import type { DoorView, TeamRow, TeamView, TeamsView } from '../lib/views.ts';
 import { MINUTE, SECOND, now } from './clock.ts';
 import { canTake, newCode, note, placeOf, sit, ticketFor } from './cups.ts';
@@ -9,8 +9,8 @@ import { Stop } from './stop.ts';
 
 // Teams. A team is up to TEAM people with one captain, and it plays free matches against other teams of any size, like 2v2, 1v2 or 4v4.
 // In a match each captain stands for their side, so everything a match already does (the answer, the time, going live) works the same. The people behind them are in "lineups".
-type Team = { id: string; name: string; game: number; title: string | null; captain: string; against: number | null; join_code: string; dare_code: string; looking_at: Date | null; looking_since: Date | null; size: number };
-const SIZE = '(select count(*)::int from members where team_id = t.id)', ROW = `t.id, t.name, t.game, t.title, t.captain, t.against, t.join_code, t.dare_code, t.looking_at, t.looking_since, ${SIZE} as size`;
+type Team = { id: string; name: string; game: number; title: string | null; captain: string; against: number | null; join_code: string; dare_code: string; looking_at: Date | null; looking_since: Date | null; device: number; size: number };
+const SIZE = '(select count(*)::int from members where team_id = t.id)', ROW = `t.id, t.name, t.game, t.title, t.captain, t.against, t.join_code, t.dare_code, t.looking_at, t.looking_since, t.device, ${SIZE} as size`;
 const WON = "(select count(*)::int from matches m where m.status = 'decided' and m.how <> 'walkover' and ((m.team_a = t.id and m.winner = m.a) or (m.team_b = t.id and m.winner = m.b))) as won, (select count(*)::int from matches m where m.status = 'decided' and m.winner is not null and m.how <> 'walkover' and ((m.team_a = t.id and m.winner = m.b) or (m.team_b = t.id and m.winner = m.a))) as lost";
 // a captain who closes the page stops looking by themself
 export const LOOKS = 75 * SECOND;
@@ -37,14 +37,20 @@ async function captained(q: Q, me: string) {
 const matchOn = async (q: Q, id: string) => (await q<{ id: string; play_at: Date | null }>("select id, play_at from matches where cup_id is null and status = 'ready' and (team_a = $1 or team_b = $1)", [id]))[0] ?? null;
 
 // ---- Making one, and getting in ----
-export async function makeTeam(q: Q, me: Who, w: { game: number; title?: unknown; name?: unknown; tag?: unknown }) {
+export async function makeTeam(q: Q, me: Who, w: { game: number; title?: unknown; name?: unknown; tag?: unknown; device?: unknown }) {
   if (await mine(q, me.id)) throw new Stop(409, 'team', 'You are already in a team. Leave it first.');
   await onShelf(q, w.game);
-  const name = goodName(w.name, 'team'), title = goodGame(w.game, w.title); await tagFor(q, me.id, w.game, w.tag);
-  const [t] = await q<{ id: string }>('insert into teams (name, game, captain, join_code, dare_code, created_at, title) values ($1, $2, $3, $4, $5, $6, $7) on conflict (lower(name)) where closed_at is null do nothing returning id', [name, w.game, me.id, newCode(9), newCode(9), now(), title]);
+  const name = goodName(w.name, 'team'), title = goodGame(w.game, w.title), device = goodDevice(w.game, w.device); await tagFor(q, me.id, w.game, w.tag, device);
+  const [t] = await q<{ id: string }>('insert into teams (name, game, captain, join_code, dare_code, created_at, title, device) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (lower(name)) where closed_at is null do nothing returning id', [name, w.game, me.id, newCode(9), newCode(9), now(), title, device]);
   if (!t) throw new Stop(409, 'name', 'Another team has that name. Pick another one.');
   await seat(q, t.id, me.id);
 }
+// What a team plays on. Some games are only on phones, so nobody is asked
+const goodDevice = (game: number, raw: unknown) => {
+  if (GAMES[game]?.only) return GAMES[game].on;
+  const n = raw === undefined ? 0 : Number(raw); if (!DEVICES[n]) throw new Stop(400, 'device', 'Say if you play on a phone, or on a console or PC.');
+  return n;
+};
 async function seat(q: Q, team: string, who: string) {
   const [in_] = await q('insert into members (player_id, team_id, at) values ($1, $2, $3) on conflict (player_id) do nothing returning team_id', [who, team, now()]);
   if (!in_) throw new Stop(409, 'team', 'You are already in a team. Leave it first.');
@@ -56,8 +62,8 @@ export async function doorOf(q: Q, code: string, me: Who | null): Promise<DoorVi
   const t = await behind(q, code); if (!t) throw gone();
   const [c] = await q<{ name: string; look: string }>('select name, look from players where id = $1', [t.captain]), [my] = me ? await q<Team>(`select ${ROW} from teams t where t.id = (select team_id from members where player_id = $1)`, [me.id]) : [], joins = t.join_code === code;
   return {
-    kind: joins ? 'join' : 'dare', team: t.name, game: t.game, title: t.title, size: t.size, against: wants(t), captain: { name: c.name, look: c.look, practice: false }, mine: my?.id === t.id,
-    open: joins ? t.size < TEAM : !(await matchOn(q, t.id)), yours: my ? { name: my.name, game: my.game, title: my.title, size: my.size, captain: my.captain === me!.id } : null
+    kind: joins ? 'join' : 'dare', team: t.name, game: t.game, title: t.title, device: t.device, size: t.size, against: wants(t), captain: { name: c.name, look: c.look, practice: false }, mine: my?.id === t.id,
+    open: joins ? t.size < TEAM : !(await matchOn(q, t.id)), yours: my ? { name: my.name, game: my.game, title: my.title, device: my.device, size: my.size, captain: my.captain === me!.id } : null
   };
 }
 export async function goIn(q: Q, code: string, me: Who, tag: unknown) {
@@ -67,7 +73,7 @@ export async function goIn(q: Q, code: string, me: Who, tag: unknown) {
     if (own?.id === t.id) return;
     if (own) throw new Stop(409, 'team', `You are already in ${own.name}. Leave that team first.`);
     if (t.size >= TEAM) throw new Stop(409, 'full', `${t.name} is full.`);
-    await tagFor(q, me.id, t.game, tag); await seat(q, t.id, me.id);
+    await tagFor(q, me.id, t.game, tag, t.device); await seat(q, t.id, me.id);
   } else {
     if (own?.id === t.id) throw new Stop(400, 'self', 'That is your own link. Send it to another team.');
     await play(q, await captained(q, me.id), t);
@@ -112,7 +118,7 @@ export async function removeFromTeam(q: Q, who: string) {
 }
 
 // ---- Finding somebody to play ----
-// Pressed once to start, and then again and again by the captain's page while it stays open. Takes the team that has waited longest and fits.
+// Pressed once to start, and then again and again by the captain's page while it stays open. Takes the team that has waited longest and fits: the same game, on the same kind of device, and the sizes both captains asked for.
 export async function look(q: Q, me: string, on: boolean) {
   const t = await captained(q, me);
   if (!on) return void await q('update teams set looking_at = null, looking_since = null where id = $1', [t.id]);
@@ -120,7 +126,7 @@ export async function look(q: Q, me: string, on: boolean) {
   if (on_?.play_at && on_.play_at.getTime() > now().getTime() + 10 * MINUTE) throw new Stop(409, 'busy', 'Your team already has a match planned. Play it or cancel it first.');
   if (on_) return;
   await ready(q, t);
-  const fits = await q<{ id: string }>(`select t.id from teams t where t.closed_at is null and t.game = $1 and lower(coalesce(t.title, '')) = lower(coalesce($6, '')) and t.id <> $2 and t.looking_at > $3 and ${SIZE} = $4 and coalesce(t.against, ${SIZE}) = $5 order by t.looking_since for update of t skip locked`, [t.game, t.id, still(), wants(t), t.size, t.title]);
+  const fits = await q<{ id: string }>(`select t.id from teams t where t.closed_at is null and t.game = $1 and t.device = $7 and lower(coalesce(t.title, '')) = lower(coalesce($6, '')) and t.id <> $2 and t.looking_at > $3 and ${SIZE} = $4 and coalesce(t.against, ${SIZE}) = $5 order by t.looking_since for update of t skip locked`, [t.game, t.id, still(), wants(t), t.size, t.title, t.device]);
   for (const f of fits) { const foe = (await held(q, 't.id = $1', [f.id]))!; if (foe.size === wants(t) && wants(foe) === t.size && !(await busy(q, foe.id))) return void await begin(q, t, foe); }
   await q('update teams set looking_at = $2, looking_since = coalesce(looking_since, $2) where id = $1', [t.id, now()]);
 }
@@ -143,9 +149,12 @@ async function busy(q: Q, team: string) {
 async function ready(q: Q, t: Team) {
   const p = await busy(q, t.id); if (p) throw new Stop(409, 'busy', p.id === t.captain ? 'You are in a cup or another match. Finish that one first.' : `${p.name} is in a cup or another match. They have to finish that one first.`);
 }
-const sameGame = (a: Team, b: Team) => a.game === b.game && (a.title ?? '').toLowerCase() === (b.title ?? '').toLowerCase();
+// two teams that both said what they play on, and said something else, cannot meet inside the game
+const apart = (a: number, b: number) => !!a && !!b && a !== b;
+const sameGame = (a: Pick<Team, 'game' | 'title'>, b: Pick<Team, 'game' | 'title'>) => a.game === b.game && (a.title ?? '').toLowerCase() === (b.title ?? '').toLowerCase();
 async function play(q: Q, t: Team, foe: Team) {
   if (!sameGame(t, foe)) throw new Stop(400, 'game', `${foe.name} plays ${gameName(foe.game, foe.title)}, and your team plays ${gameName(t.game, t.title)}.`);
+  if (apart(t.device, foe.device)) throw new Stop(400, 'device', `${foe.name} plays${onWhat(foe.device)}, and your team plays${onWhat(t.device)}.`);
   if (wants(foe) !== t.size) throw new Stop(400, 'size', `${foe.name} wants to play ${people(wants(foe))}. You are ${t.size}.`);
   if (await matchOn(q, foe.id)) throw new Stop(409, 'taken', `${foe.name} is playing right now. Try again later.`);
   await ready(q, t);
@@ -163,9 +172,11 @@ async function begin(q: Q, a: Team, b: Team) {
 // If the place has a price, it is one price for the team and the captain pays it: nobody else's coins move because of what a captain presses
 export async function enterTeam(q: Q, id: string, me: string, saw?: unknown) {
   const mates = (await q<{ player_id: string }>('select player_id from members where team_id = (select team_id from members where player_id = $1)', [me])).map(p => p.player_id), c = await canTake(q, id, [me, ...mates], saw), t = await captained(q, me);
-  if (!sameGame(t, c as unknown as Team)) throw new Stop(400, 'game', `This event is ${gameName(c.game, c.title)}, and your team plays ${gameName(t.game, t.title)}.`);
+  if (!sameGame(t, c)) throw new Stop(400, 'game', `This event is ${gameName(c.game, c.title)}, and your team plays ${gameName(t.game, t.title)}.`);
+  if (apart(t.device, c.device)) throw new Stop(400, 'device', `This event is played${onWhat(c.device)}, and your team plays${onWhat(t.device)}.`);
   if (t.size !== c.size) throw new Stop(400, 'size', `This event is ${c.size}v${c.size}. Your team has ${t.size === 1 ? '1 player' : `${t.size} players`}.`);
   await ready(q, t); await sit(q, c, me, t.id);
+  if (c.device && !t.device) await q('update teams set device = $2 where id = $1', [t.id, c.device]);   // a team from before we asked
   await q('insert into squads (cup_id, player_id, captain) select $1, player_id, $2 from members where team_id = $3', [c.id, me, t.id]); await ticketFor(q, c.id, mates);
   await q('update teams set looking_at = null, looking_since = null where id = $1', [t.id]);
 }
@@ -175,10 +186,10 @@ export async function teamsNow(q: Q, me: Who): Promise<TeamsView> {
   const [t] = await q<Team & { won: number; lost: number }>(`select ${ROW}, ${WON} from teams t where t.id = (select team_id from members where player_id = $1)`, [me.id]);
   const mates = t ? await q<{ id: string; name: string; look: string; tag: string | null }>('select p.id, p.name, p.look, g.tag from members x join players p on p.id = x.player_id left join tags g on g.player_id = p.id and g.game = $2 where x.team_id = $1 order by p.id <> $3, x.at', [t.id, t.game, t.captain]) : [];
   const team: TeamView | null = t ? {
-    name: t.name, game: t.game, title: t.title, size: t.size, against: wants(t), same: t.against === null, captain: t.captain === me.id, join: t.join_code, dare: t.captain === me.id ? t.dare_code : null, looking: !!t.looking_at && t.looking_at > still(), won: t.won, lost: t.lost,
+    name: t.name, game: t.game, title: t.title, device: t.device, size: t.size, against: wants(t), same: t.against === null, captain: t.captain === me.id, join: t.join_code, dare: t.captain === me.id ? t.dare_code : null, looking: !!t.looking_at && t.looking_at > still(), won: t.won, lost: t.lost,
     mates: mates.map(p => ({ name: p.name, look: p.look, practice: false, captain: p.id === t.captain, you: p.id === me.id, tag: p.tag }))
   } : null;
   const rows = await q<Team & { won: number; lost: number; looks: string[] }>(`select ${ROW}, ${WON}, (select array_agg(p.look order by p.id <> t.captain, x.at) from members x join players p on p.id = x.player_id where x.team_id = t.id) as looks
-    from teams t where t.closed_at is null and t.looking_at > $1 and ($2::uuid is null or (t.id <> $2::uuid and t.game = $3::int and lower(coalesce(t.title, '')) = lower(coalesce($4, '')))) order by t.looking_since limit 12`, [still(), t?.id ?? null, t?.game ?? null, t?.title ?? null]);
+    from teams t where t.closed_at is null and t.looking_at > $1 and ($2::uuid is null or (t.id <> $2::uuid and t.game = $3::int and t.device = $5::int and lower(coalesce(t.title, '')) = lower(coalesce($4, '')))) order by t.looking_since limit 12`, [still(), t?.id ?? null, t?.game ?? null, t?.title ?? null, t?.device ?? null]);
   return { team, rivals: rows.map((r): TeamRow => ({ id: r.id, name: r.name, game: r.game, title: r.title, size: r.size, against: wants(r), looks: r.looks, won: r.won, lost: r.lost, fits: !!t && wants(r) === t.size })) };
 }

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, MOVE } from '../lib/motion';
-import { dayIn, entryOf, gameName, sides } from '../lib/data';
+import { HERE_MINUTES, dayIn, entryOf, gameName, playsOn, sides } from '../lib/data';
 import { EYES, fromCode, ownLook } from '../lib/look';
 import { clock, startsAt } from '../lib/me';
 import type { CupView, TicketView } from '../lib/views';
@@ -27,7 +27,7 @@ function bars(code: string) {
 // A place in a cup, on paper: what you play on the big half, and who you are with your code on the stub.
 export default function Ticket({ t, hide = false }: { t: TicketView; hide?: boolean }) {
   const { cup: c } = t, look = fromCode(t.look) ?? ownLook(0), b = bars(t.code);
-  const facts: [string, string][] = [['Game', `${gameName(c.game, c.title)}, ${sides(c.size)}`], ['Starts', c.event ? clock(c.startsAt) : c.status === 'open' ? startsAt(c) : dayIn(c.day)], [c.size > 1 ? 'Each winner gets' : 'Winner gets', prizeOf(c)], [c.fee && c.size > 1 ? 'Entry per team' : 'Entry', entryOf(c.fee)]];
+  const facts: [string, string][] = [['Game', `${playsOn(c)}, ${sides(c.size)}`], ['Starts', c.event ? clock(c.startsAt) : c.status === 'open' ? startsAt(c) : dayIn(c.day)], [c.size > 1 ? 'Each winner gets' : 'Winner gets', prizeOf(c)], [c.fee && c.size > 1 ? 'Entry per team' : 'Entry', entryOf(c.fee)]];
   return (
     <article className={t.state === 'off' || t.state === 'out' ? 'tix used' : 'tix'} aria-label={`Ticket for ${cupName(c)}`} style={{ ['--eye' as string]: EYES[look.eye].c }}>
       <div className="tix-art"><Painting e={c} sizes="(max-width: 599px) 160vw, 900px" />
@@ -62,6 +62,7 @@ export function Pass({ t, fresh, onShut }: { t: TicketView; fresh: boolean; onSh
       <Ticket t={t} />
       <div className="sheet pass-say">
         <h2>{fresh ? 'You have a place' : 'Your ticket'}</h2>
+        {fresh && t.cup.status === 'open' && <p className="tell">Be on the Play screen in the {HERE_MINUTES} minutes before it starts, and {t.cup.size > 1 ? 'your captain has to press' : 'press'} I&rsquo;m here. Without that, the place is gone.</p>}
         <p>The code belongs to you. Keep it to yourself. GhostCup can check it if anybody ever asks whose place this is.</p>
         <div className="acts"><a className="cut" href={`/cup/${t.cup.id}`}>{t.cup.status === 'open' ? 'See who is in' : 'See who plays who'}</a>
           <button className="cut dark" type="button" onClick={() => navigator.clipboard?.writeText(t.code).then(() => setCopied(true), () => {})}>{copied ? 'Copied' : 'Copy the code'}</button>

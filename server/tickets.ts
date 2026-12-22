@@ -11,7 +11,7 @@ const FIND = `select c.*, t.code, t.at as since, p.name, p.look, m.name as team,
   left join seats s on s.cup_id = t.cup_id and s.player_id = coalesce(k.captain, t.player_id) left join teams m on m.id = s.team_id`;
 const seen = (r: Row): TicketView => ({
   cup: { ...cupView(r), taken: r.taken }, code: r.code, at: r.since.toISOString(), name: r.name, look: r.look, team: r.team,
-  state: r.status === 'off' ? 'off' : r.status === 'won' ? (r.winner && r.winner === r.seat ? 'won' : 'out') : r.lost_in === null ? 'in' : 'out'
+  state: r.status === 'off' && r.lost_in === null ? 'off' : r.status === 'off' ? 'out' : r.status === 'won' ? (r.winner && r.winner === r.seat ? 'won' : 'out') : r.lost_in === null ? 'in' : 'out'
 });
 
 // The newest first. cup: only the one for this cup

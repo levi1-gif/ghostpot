@@ -1,7 +1,7 @@
 import { OTHER, PROOF_FROM } from '../lib/data.ts';
 import { HERE, keep, readLink } from '../lib/stream.ts';
 import { DAY, MINUTE, now } from './clock.ts';
-import { free, isOn, newCode, note, refresh, refreshFriendly, type Match, type Said, type Side, type Table } from './cups.ts';
+import { free, isOn, moveBy, newCode, note, refresh, refreshFriendly, type Match, type Said, type Side, type Table } from './cups.ts';
 import type { Q } from './db.ts';
 import { goodGame, tagFor, type Who } from './players.ts';
 import { onShelf } from './shelf.ts';
@@ -56,7 +56,7 @@ export const prove = (q: Q, id: string, me: string, kind: unknown, p: Proof) => 
     link = u.href;
   }
   await q(`insert into proofs (match_id, player_id, kind, again, mime, body, link, at) values ($1, $2, $3, $4, $5, $6, $7, $8)
-    on conflict (match_id, player_id, kind, again) do update set mime = excluded.mime, body = excluded.body, link = excluded.link, at = excluded.at`, [id, me, kind, m.again, mime, p.picture ?? null, link, now()]);
+    on conflict (match_id, player_id, kind, again) do update set mime = excluded.mime, body = excluded.body, link = excluded.link, at = excluded.at`, [id, me, kind, m.again, mime, bot ? null : p.picture ?? null, link, now()]);   // nobody will ever look at a picture sent to a practice ghost, so it is not kept
   t.log.push(['proof', m, `${kind} ${side}`]);
 });
 
@@ -98,12 +98,12 @@ export async function show(tx: Tx, id: string, me: Who, to: string | null) {
 export const takeDown = async (q: Q, id: string) => { await q('update matches set stream_a = null, stream_b = null where id = $1', [id]); await note(q, 'stream removed', null, id); };
 
 // ---- When to play ----
-const AHEAD = 14 * DAY, CUP_AHEAD = DAY;
-// A time somebody typed. Cups allow only a day, because everybody else is waiting for this match.
-function goodTime(raw: unknown, cup: boolean) {
+const AHEAD = 14 * DAY;
+// A time somebody typed. until: the last moment for a cup match, however often the two of them move it.
+function goodTime(raw: unknown, until: Date | null = null) {
   const t = new Date(String(raw)), left = t.getTime() - now().getTime();
   if (!(left > -MINUTE)) throw new Stop(400, 'time', 'Pick a time that is still to come.');
-  if (left > (cup ? CUP_AHEAD : AHEAD)) throw new Stop(400, 'time', cup ? 'The rest of the cup is waiting, so pick a time in the next 24 hours.' : 'Pick a time in the next two weeks.');
+  if (until ? t > until : left > AHEAD) throw new Stop(400, 'time', until ? 'The rest of the cup is waiting, so pick a time within 24 hours of the draw.' : 'Pick a time in the next two weeks.');
   return t;
 }
 // Ask for a time, agree to the one the other player asked for, or (with neither) say no to it or take your own back.
@@ -113,9 +113,9 @@ export const setTime = (q: Q, id: string, me: string, w: { at?: unknown; agree?:
   if (t.practice(foe)) throw new Stop(400, 'practice', 'Practice ghosts are always ready, so play whenever you like.');
   if (w.agree === true) {
     if (!m.asked_at || m.asked_by === me) throw new Stop(409, 'nothing', 'There is no new time to agree to.');
-    set(goodTime(m.asked_at, !!t.cup), null, null);
+    set(goodTime(m.asked_at, t.cup && moveBy(m)), null, null);
   } else if (w.at) {
-    const at = goodTime(w.at, !!t.cup);
+    const at = goodTime(w.at, t.cup && moveBy(m));
     // nobody has taken the invite yet, so there is nobody to ask
     if (foe) set(m.play_at, at, me); else set(at, null, null);
   } else set(m.play_at, null, null);
@@ -124,7 +124,7 @@ export const setTime = (q: Q, id: string, me: string, w: { at?: unknown; agree?:
 
 // ---- Free matches between friends ----
 export async function challenge(q: Q, me: string, game: number, at?: unknown, tag?: unknown, other?: unknown) {
-  const title = goodGame(game, other), play = at ? goodTime(at, false) : null;
+  const title = goodGame(game, other), play = at ? goodTime(at) : null;
   await onShelf(q, game); await free(q, me, !!play); await tagFor(q, me, game, tag);
   const invite = newCode(8);
   await q("insert into matches (game, title, round, slot, a, code, invite, status, created_at, play_at) values ($1, $7, 0, 0, $2, $3, $4, 'waiting', $5, $6)", [game, me, newCode(), invite, now(), play, title]);
@@ -151,7 +151,9 @@ export async function accept(q: Q, invite: string, me: string, practice: boolean
 }
 
 // Walk away from a free match, before or after the friend arrives. It counts for nothing.
-export const quit = (q: Q, id: string, me: string) => refreshFriendly(q, id, t => {
-  const m = t.all[0]; sideOf(m, me);
-  if (m.status === 'waiting' || m.status === 'ready') t.decide(m, null, 'cancelled');
-});
+export async function quit(q: Q, id: string, me: string) {
+  if (!await refreshFriendly(q, id, t => {
+    const m = t.all[0]; sideOf(m, me);
+    if (m.status === 'waiting' || m.status === 'ready') t.decide(m, null, 'cancelled');
+  })) throw gone();   // a cup match is not one of these: there, "I lost" is how you give up
+}

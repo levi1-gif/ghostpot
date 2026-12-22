@@ -1,13 +1,14 @@
-import { on } from '@/server/http.ts';
+import { MINUTE } from '@/server/clock.ts';
+import { limit, on, sent } from '@/server/http.ts';
 import { prove } from '@/server/matches.ts';
-import { Stop } from '@/server/stop.ts';
 
 // A picture of the final score, or the recording. Pictures arrive as they are, links and samples as JSON.
-export const POST = on('player', async ({ tx, at, me, body, query, req }) => {
+// Each one can be close to a megabyte, so only a few in a while.
+export const POST = on('player', async ({ q, tx, at, me, body, query, req }) => {
+  await limit(q, `proof:${me.id}`, 12, 10 * MINUTE);
   let picture: Buffer | undefined;
   if (!req.headers.get('content-type')?.includes('application/json')) {
-    if (Number(req.headers.get('content-length')) > 2e6) throw new Stop(413, 'big', 'That picture is too big.');
-    picture = Buffer.from(await req.arrayBuffer());
+    picture = await sent(req, 1e6, 'That picture is too big.');
   }
   await tx(q => prove(q, at.id, me.id, query.get('kind'), { picture, link: body.link, sample: body.sample }));
 });

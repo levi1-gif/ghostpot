@@ -1,7 +1,8 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { encode } from 'uqr';
-import { now } from './clock.ts';
+import { HOUR, now } from './clock.ts';
 import type { Q } from './db.ts';
+import { limit } from './limit.ts';
 import { print, type Who } from './players.ts';
 import { Stop } from './stop.ts';
 
@@ -44,6 +45,7 @@ export async function secondStep(q: Q, id: string, secret: string, f: { otp?: un
     await q('update people set two = null, two_new = null, two_step = null where player_id = $1', [id]); return;
   }
   if (!String(f.otp ?? '').trim()) throw new Stop(401, 'two', 'Type the 6-digit code from the app on your phone.');
+  await limit(q, `otp:${id}`, 10, HOUR);   // somebody who has the password cannot go through the codes one by one. The owner's key above still works
   const step = stepOf(secret, f.otp); if (step === null) throw wrong();
   const [used] = await q('update people set two_step = $2 where player_id = $1 and (two_step is null or two_step < $2) returning 1', [id, step]);
   if (!used) throw wrong();   // the same code a second time

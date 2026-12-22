@@ -1,13 +1,21 @@
-export const GAMES = [
-  { name: 'eFootball', rule: 'One match. Full-time score counts.', team: 'One co-op match. Full-time score counts.' },
-  { name: 'EA FC', rule: 'One match. Full-time score counts.', team: 'One co-op match. Full-time score counts.' },
-  { name: 'Mortal Kombat', rule: 'First to 2 rounds.', team: 'Take turns, one fight each. Most wins takes it.' },
-  { name: 'COD Mobile', rule: '1v1 duel. First to 3 rounds.', team: 'Private room, team against team. Best of 3 maps.' },
-  { name: 'Free Fire', rule: '1v1 custom room. First to 4 rounds.', team: 'Custom room, team against team. First to 4 rounds.' }
+// on: what the evening cups of a game are played on, a place in DEVICES. only: the game is made for that and nothing else.
+// level: a match can end level, so the players turn penalties on before a cup match
+export const GAMES: { name: string; rule: string; team: string; on: number; only?: boolean; level?: boolean }[] = [
+  { name: 'eFootball', rule: 'One match, with penalties if it ends level.', team: 'One co-op match, with penalties if it ends level.', on: 1, level: true },
+  { name: 'EA FC', rule: 'One match, with penalties if it ends level.', team: 'One co-op match, with penalties if it ends level.', on: 2, level: true },
+  { name: 'Mortal Kombat', rule: 'First to 2 rounds.', team: 'Take turns, one fight each. Most wins takes it.', on: 2 },
+  { name: 'COD Mobile', rule: '1v1 duel. First to 3 rounds.', team: 'Private room, team against team. Best of 3 maps.', on: 1, only: true },
+  { name: 'Free Fire', rule: '1v1 custom room. First to 4 rounds.', team: 'Custom room, team against team. First to 4 rounds.', on: 1, only: true }
 ];
+// What a cup, a team or an in-game name is for. 0 is any device, or nobody has said. Phone players and console players are never drawn against each other
+export const DEVICES = ['Any device', 'Phone', 'Console or PC'];
+export const onWhat = (device: number) => ['', ' on phones', ' on console or PC'][device] ?? '';
+// How many times a match that ends level, or that nobody can settle, is played again
+export const REPLAYS = 2;
 // Anything that is not on the list. Whoever starts the match types its name. Cups, practice ghosts and the leaderboard are only for the games above.
 export const OTHER = GAMES.length;
 export const gameName = (game: number, title?: string | null) => GAMES[game]?.name ?? title ?? 'Another game';
+export const playsOn = (c: { game: number; title?: string | null; device: number }) => gameName(c.game, c.title) + onWhat(c.device);
 // added: the games the owner put on the site, which come with a rule of their own
 export const ruleOf = (game: number, team = false, title?: string | null, added: { name: string; rule: string; team: string }[] = []) => {
   if (game !== OTHER) return team ? GAMES[game].team : GAMES[game].rule;
@@ -27,6 +35,8 @@ export const ARENAS: { art: string; layers: string[]; at: string; flip?: boolean
 // A cup: up to 20 players enter for free, they knock each other out in 1v1 matches, and the last one standing gets the prize.
 // GhostCup puts the prize up itself. It is set before anybody enters and stays the same however many come, so nobody ever plays for what the others paid.
 export const PLACES = 20;
+// Everybody with a place says "I'm here" in these last minutes before the start. Whoever does not is left out of the draw
+export const HERE_MINUTES = 15;
 // How full a cup is, in words. Once somebody is in, it says how many places are left, so a cup that is filling up looks like it
 export const fullness = (c: { places: number; taken: number }) => { const left = c.places - c.taken; return !c.taken ? `Up to ${c.places} players` : left <= 0 ? 'Full' : `${left} ${left === 1 ? 'place' : 'places'} left`; };
 export const PRIZE = 10000;   // until the owner sets another one in their room
@@ -41,10 +51,10 @@ export const coins = (n: number) => amount(n) + ' coins';
 export const prizeOf = (e: { prize: number; gift: string | null }) => (e.gift ? (e.prize ? `${e.gift} and ${coins(e.prize)}` : e.gift) : coins(e.prize));
 // One event as a few plain sentences: for search engines, AI tools, shared links and anybody whose browser runs no scripts.
 // The server writes it and cannot know the reader's own clock, so the time is Lagos time and says so
-export const inWords = (e: { game: number; title: string | null; size: number; places: number; startsAt: string; status: string; prize: number; gift: string | null; fee: number }) => {
+export const inWords = (e: { game: number; title: string | null; device: number; size: number; places: number; startsAt: string; status: string; prize: number; gift: string | null; fee: number }) => {
   const at = new Date(e.startsAt), day = at.toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).replace(',', '');
   const hour = at.toLocaleTimeString('en-US', { timeZone: 'Africa/Lagos', hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(/\s/g, ' ').toLowerCase();
-  const what = `${gameName(e.game, e.title)}, ${sides(e.size)}, up to ${e.places} players.`, prize = `${e.size > 1 ? 'Each winner' : 'The winner'} ${e.status === 'won' ? 'got' : 'gets'} ${prizeOf(e)}.`;
+  const what = `${playsOn(e)}, ${sides(e.size)}, up to ${e.places} players.`, prize = `${e.size > 1 ? 'Each winner' : 'The winner'} ${e.status === 'won' ? 'got' : 'gets'} ${prizeOf(e)}.`;
   if (e.status === 'off') return `${what} This event was called off.`;
   if (e.status === 'won') return `${what} Played on ${day}. ${prize}`;
   return `${what} ${e.status === 'playing' ? `On now, since ${day} at ${hour}` : `Starts ${day} at ${hour}`}, Lagos time. ${prize} ${e.fee ? `It costs ${coins(e.fee)} to enter.` : 'Free to enter.'}`;
@@ -55,7 +65,7 @@ export const PER_NAIRA = 100;
 export const DAYS = ['Tonight', 'Friday', 'Saturday'];
 // the same words in the middle of a sentence
 export const dayIn = (n: number) => (n ? DAYS[n] : 'tonight');
-// 20 places: eight of them play a first round, the draw sends the other twelve straight to the last 16
+// 17 to 32 players begin in the first round, 9 to 16 in the last 16, and so on. Nobody ever gets more than one free pass
 export const ROUNDS = ['First round', 'Last 16', 'Quarter-final', 'Semi-final', 'Final'];
 // from this round on, both players must send the final score screen
 export const PROOF_FROM = 2;

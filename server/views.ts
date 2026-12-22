@@ -3,8 +3,8 @@ import { HERE, unkeep } from '../lib/stream.ts';
 import type { CupView, DrawMatch, DrawSide, DrawView, EventView, Face, InviteView, MatchView, OwnerView, PlayView, PlayerView, RankRow, RanksView, Tally, WaitingRow, WalletView, WatchView } from '../lib/views.ts';
 import { GAMES, gameName } from '../lib/data.ts';
 import { answeredAfter, canAir, shown } from './air.ts';
-import { DAY, HOUR, SECOND, now } from './clock.ts';
-import { FINAL, cupOf, friendliesOf, isOn, kickoff, lateAt, openCups, placeOf, refresh, refreshFriendly, type Cup, type Match } from './cups.ts';
+import { DAY, HOUR, MINUTE, SECOND, now } from './clock.ts';
+import { FINAL, HERE_IN, clearPractice, cupOf, friendliesOf, isOn, kickoff, lateAt, moveBy, openCups, placeOf, refresh, refreshFriendly, type Cup, type Match } from './cups.ts';
 import type { Db, Q } from './db.ts';
 import { giftPurse, giftsIn, giftsOpen } from './gifts.ts';
 import { hostsOf } from './hosts.ts';
@@ -29,8 +29,7 @@ async function asSeen(q: Q, m: Match, me: string): Promise<MatchView> {
   const sent = await q<{ kind: 'score' | 'recording' }>('select kind from proofs where match_id = $1 and player_id = $2 and again = $3', [m.id, me, m.again]);
   // in-game names are only here while there is a match to play
   const lines = (s: 'a' | 'b') => { const all = squad.filter(x => x.side === s); return { name: all[0]?.team ?? 'A team', mates: all.map(x => ({ name: x.name, look: x.look, practice: false, captain: x.id === m[s], you: x.id === me, tag: on ? x.tag : null })) }; };
-  // in the first round of an evening cup a winner goes straight across, after that two neighbours meet
-  const few = m.round === 1 && !c?.event, gap = side === 'a' ? 1 : 0, maybe = m.cup_id && m.status === 'waiting' && !foe ? await q<{ name: string }>("select coalesce(t.name, p.name) as name from matches n join players p on p.id in (n.a, n.b) left join teams t on t.id = case when p.id = n.a then n.team_a else n.team_b end where n.cup_id = $1 and n.round = $2 and n.slot = $3 and p.kind <> 'practice' order by p.id = n.b", [m.cup_id, m.round - 1, few ? m.slot : m.slot * 2 + gap]) : [];
+  const gap = side === 'a' ? 1 : 0, maybe = m.cup_id && m.status === 'waiting' && !foe ? await q<{ name: string }>("select coalesce(t.name, p.name) as name from matches n join players p on p.id in (n.a, n.b) left join teams t on t.id = case when p.id = n.a then n.team_a else n.team_b end where n.cup_id = $1 and n.round = $2 and n.slot = $3 and p.kind <> 'practice' order by p.id = n.b", [m.cup_id, m.round - 1, m.slot * 2 + gap]) : [];
   const end = m.status === 'decided' ? (m.winner ? (m.winner === m[side] ? 'won' : 'lost') : 'draw') : m.status === 'void' ? 'void' : null;
   return {
     id: m.id, friend: !m.cup_id, game: m.game, title: m.title, gifts: await giftsIn(q, m.id, me), round: m.round, code: m.code, invite: m.invite, again: m.again, why: m.again_why, status: m.status,
@@ -39,33 +38,41 @@ async function asSeen(q: Q, m: Match, me: string): Promise<MatchView> {
     said: m[`said_${side}`], answered: !!foe && !!m[`said_${side === 'a' ? 'b' : 'a'}`], score: sent.some(s => s.kind === 'score'), recording: sent.some(s => s.kind === 'recording'),
     live: unkeep(m[`stream_${side}`]), end, how: end ? m.how : null, final: !!m.cup_id && m.round === FINAL,
     playAt: m.play_at?.toISOString() ?? null, asked: m.asked_at ? { at: m.asked_at.toISOString(), mine: m.asked_by === m[side] } : null,
-    practice: !!c?.practice, tag: t?.tag ?? null, from: timed ? kickoff(m).toISOString() : null, by: timed ? lateAt(m).toISOString() : null, prize: c?.prize ?? 0, event: c?.event ?? null, gift: c?.gift ?? null
+    practice: !!c?.practice, tag: t?.tag ?? null, from: timed ? kickoff(m).toISOString() : null, by: timed ? lateAt(m).toISOString() : null, until: timed ? moveBy(m).toISOString() : null, prize: c?.prize ?? 0, event: c?.event ?? null, gift: c?.gift ?? null
   };
 }
 
-export const cupView = (c: Pick<Cup, 'id' | 'game' | 'title' | 'day' | 'starts_at' | 'status' | 'practice' | 'prize' | 'event' | 'places' | 'size' | 'gift' | 'fee'>): CupView => ({ id: c.id, game: c.game, title: c.title, day: c.day, startsAt: c.starts_at.toISOString(), status: c.status, taken: 0, practice: c.practice, prize: c.prize, event: c.event, places: c.places, size: c.size, gift: c.gift, fee: c.fee });
+export const cupView = (c: Pick<Cup, 'id' | 'game' | 'title' | 'day' | 'starts_at' | 'status' | 'practice' | 'prize' | 'event' | 'places' | 'size' | 'gift' | 'fee' | 'device'>): CupView => ({ id: c.id, game: c.game, title: c.title, day: c.day, startsAt: c.starts_at.toISOString(), status: c.status, taken: 0, practice: c.practice, prize: c.prize, event: c.event, places: c.places, size: c.size, gift: c.gift, fee: c.fee, device: c.device });
+
+// Moves one cup or one friend match on. If something in it is broken, that is written down and it is left alone for a moment, and everything else on the site goes on:
+// one bad cup never stops the lists, the other cups or anybody's Play screen
+const hurt = new Map<string, number>();
+async function tend(id: string, work: () => Promise<unknown>) {
+  if ((hurt.get(id) ?? 0) > now().getTime()) return;
+  try { await work(); hurt.delete(id); } catch (e) { if (hurt.size > 500) hurt.clear(); hurt.set(id, now().getTime() + 15 * SECOND); console.error('left alone for now:', id, e); }
+}
 
 // look: the friend match the player has opened from their diary, instead of whatever is on now
 export async function playOf({ q, tx }: Db, me: Who, look?: string | null): Promise<PlayView> {
   const was = await cupOf(q, me.id), diary = await friendliesOf(q, me.id);
-  if (was) await tx(t => refresh(t, was.id));
-  for (const m of diary) if (isOn(m)) await tx(t => refreshFriendly(t, m.id));
+  if (was) await tend(was.id, () => tx(t => refresh(t, was.id)));
+  for (const m of diary) if (isOn(m)) await tend(m.id, () => tx(t => refreshFriendly(t, m.id)));
   const still = diary.length ? await friendliesOf(q, me.id) : [], opened = still.find(m => m.id === look) ?? null, cup = opened ? null : was && await cupOf(q, me.id), left = cup ? null : opened ?? still.find(isOn) ?? null;
   const [on] = cup ? await q<Match>("select * from matches where cup_id = $1 and (a = $2 or b = $2) and status in ('waiting', 'ready', 'disputed')", [cup.id, cup.seat]) : left ? [left] : [];
   // walking away, skipping ahead and empty places have no result to show, unless the empty place was in the final
   const [ended] = await q<Match>("select * from matches where (a = $1 or b = $1 or id in (select match_id from lineups where player_id = $1)) and status in ('decided', 'void') and how not in ('skipped', 'cancelled') and (how <> 'walkover' or round = $3) and decided_at > $2 order by decided_at desc, round desc limit 1", [me.id, ago(DAY), FINAL]);
   // an old result never stands in front of something they went into after it, like a match that is on now or the ticket they just got
-  const [into] = cup ? await q<{ at: Date }>('select at from seats where cup_id = $1 and player_id = $2', [cup.id, cup.seat]) : on ? await q<{ at: Date }>('select created_at as at from matches where id = $1', [on.id]) : [];
+  const [into] = cup ? await q<{ at: Date; here_at?: Date | null }>('select at, here_at from seats where cup_id = $1 and player_id = $2', [cup.id, cup.seat]) : on ? await q<{ at: Date; here_at?: Date | null }>('select created_at as at from matches where id = $1', [on.id]) : [];
   const last = ended && into && ended.cup_id !== (cup?.id ?? null) && ended.decided_at! < into.at ? null : ended && on && !cup && ended.decided_at! < into.at ? null : ended ?? null;
   const people = cup ? (await q<{ n: number }>("select count(*)::int as n from seats s join players p on p.id = s.player_id where s.cup_id = $1 and p.kind <> 'practice'", [cup.id]))[0].n : 0;
-  const [came] = cup || on ? [] : await q<{ what: string; game: number; event: string | null; at: Date }>("select e.what, c.game, c.event, e.at from events e join cups c on c.id = e.cup_id where e.detail = $1 and e.what in ('entered', 'alone', 'called off') order by e.id desc limit 1", [me.id]), told = came && came.at > ago(12 * HOUR) ? came.what : '';
+  const [came] = cup || on ? [] : await q<{ what: string; game: number; title: string | null; event: string | null; at: Date }>("select e.what, c.game, c.title, c.event, e.at from events e join cups c on c.id = e.cup_id where e.detail = $1 and e.what in ('entered', 'alone', 'absent', 'called off') order by e.id desc limit 1", [me.id]), told = came && came.at > ago(12 * HOUR) ? came.what : '';
   return {
     air: canAir(), balance: await balance(q, purse(me.id)),
-    cup: cup && { ...cupView(cup), taken: people, captain: cup.seat === me.id }, ticket: cup && !cup.practice ? (await ticketsOf(q, me.id, cup.id))[0] ?? null : null,
+    cup: cup && { ...cupView(cup), taken: people, captain: cup.seat === me.id, here: !!into?.here_at, asks: cup.status === 'open' && !into?.here_at && cup.starts_at > now() && cup.starts_at.getTime() - now().getTime() <= HERE_IN, hereFrom: new Date(cup.starts_at.getTime() - HERE_IN).toISOString() }, ticket: cup && !cup.practice ? (await ticketsOf(q, me.id, cup.id))[0] ?? null : null,
     match: on ? await asSeen(q, on, me.id) : null, last: last ? await asSeen(q, last, me.id) : null,
     later: await Promise.all(still.filter(m => m !== left).map(m => asSeen(q, m, me.id))),
     team: (await q('select 1 from members where player_id = $1', [me.id])).length > 0,
-    alone: told === 'alone' ? came.game : null, off: told === 'called off' ? came.event : null
+    alone: told === 'alone' ? came.game : null, off: told === 'called off' ? came.event : null, missed: told === 'absent' ? came.event ?? `The ${gameName(came.game, came.title)} cup` : null
   };
 }
 
@@ -83,17 +90,24 @@ async function sweep({ q, tx }: Db) {
   // a picture sent as proof is only needed while a result can still be argued about
   await q("update proofs set body = null, link = null where (body is not null or link is not null) and at < $1", [ago(7 * DAY)]);
   await q('delete from chat where at < $1', [ago(7 * DAY)]);
-  for (const c of await q<{ id: string }>("select id from cups where status = 'playing' and not practice")) await tx(x => refresh(x, c.id));
+  await tend('old practice cups', () => tx(clearPractice));
+  for (const c of await q<{ id: string }>("select id from cups where status = 'playing' and not practice")) await tend(c.id, () => tx(x => refresh(x, c.id)));
+}
+
+// The same, and every cup whose time has come starts. Gives back the ones that were taking entries
+export async function catchUp(db: Db) {
+  const { q, tx } = db; await sweep(db);
+  const open = await q<{ id: string; game: number; event: string | null; due: boolean }>("select id, game, event, starts_at <= $1 as due from cups where status = 'open'", [now()]);
+  for (const c of open) if (c.due) await tend(c.id, () => tx(t => refresh(t, c.id)));
+  return open;
 }
 
 // Every cup taking entries, and the people who are already in one.
 export async function cupsNow(db: Db, me: Who | null): Promise<{ cups: CupView[]; waiting: WaitingRow[]; events: EventView[] }> {
-  const { q, tx } = db; await sweep(db);
-  const open = await q<{ id: string; game: number; event: string | null; due: boolean }>("select id, game, event, starts_at <= $1 as due from cups where status = 'open'", [now()]), { hidden } = await shelf(q);
-  for (const c of open) if (c.due) await tx(t => refresh(t, c.id));
-  if (open.filter(c => !c.event && !hidden.includes(c.game)).length < (GAMES.length - hidden.length) * 3 || open.some(c => c.due)) await tx(openCups);
+  const { q, tx } = db, open = await catchUp(db), { hidden } = await shelf(q);
+  if (open.filter(c => !c.event && !hidden.includes(c.game)).length < (GAMES.length - hidden.length) * 3 || open.some(c => c.due)) await tend('new cups', () => tx(openCups));
   // the cups of a game that is off the site only show while somebody is still in one
-  const rows = (await q(`select c.id, c.game, c.title, c.day, c.starts_at, c.status, c.practice, c.prize, c.event, c.places, c.size, c.gift, c.fee, p.id as who, p.name, p.look, p.kind, ${RECORD} from cups c left join seats s on s.cup_id = c.id left join players p on p.id = s.player_id where c.status = 'open' and c.event is null order by c.day, c.game, s.at desc`)).filter(r => r.who || !hidden.includes(r.game));
+  const rows = (await q(`select c.id, c.game, c.title, c.day, c.starts_at, c.status, c.practice, c.prize, c.event, c.places, c.size, c.gift, c.fee, c.device, p.id as who, p.name, p.look, p.kind, ${RECORD} from cups c left join seats s on s.cup_id = c.id left join players p on p.id = s.player_id where c.status = 'open' and c.event is null order by c.day, c.game, s.at desc`)).filter(r => r.who || !hidden.includes(r.game));
   const all: (CupView & { in: typeof rows })[] = [];
   for (const r of rows) {
     let c = all.find(x => x.id === r.id);
@@ -121,7 +135,7 @@ export const eventsListed = (q: Q) => eventsOf(q, null, "c.status in ('open', 'p
 export async function cupPage(db: Db, id: string, me: Who | null): Promise<DrawView> {
   const { q, tx } = db; await sweep(db);
   const find = async () => (await q<Cup>("select * from cups where id = $1 and not practice", [id]))[0]; let c = await find();
-  if (c?.status === 'open' && c.starts_at.getTime() <= now().getTime()) { await tx(t => refresh(t, id)); c = await find(); }
+  if (c?.status === 'open' && c.starts_at.getTime() <= now().getTime()) { await tend(id, () => tx(t => refresh(t, id))); c = await find(); }
   if (!c) throw new Stop(404, 'gone', 'We cannot find that cup.');
   const seats = await q<{ id: string; name: string; look: string; kind: Who['kind'] | 'practice'; closed: boolean; team: string | null; yours: boolean }>(`select p.id, p.name, p.look, p.kind, p.closed_at is not null as closed, t.name as team, (p.id = $2::uuid or exists (select 1 from squads where cup_id = s.cup_id and captain = p.id and player_id = $2::uuid)) is true as yours
     from seats s join players p on p.id = s.player_id left join teams t on t.id = s.team_id where s.cup_id = $1 order by s.at, s.id`, [id, me?.id ?? null]);
@@ -130,7 +144,7 @@ export async function cupPage(db: Db, id: string, me: Who | null): Promise<DrawV
   const state: Record<Match['status'], DrawMatch['state']> = { waiting: 'waits', ready: 'on', disputed: 'judged', decided: 'over', void: 'off' };
   return {
     cup: { ...cupView(c), taken: seats.filter(s => s.kind !== 'practice').length, least: c.least }, yours: seats.some(s => s.yours), winner: side(c.winner), in: seats.filter(s => s.kind !== 'practice').map(s => by.get(s.id)!),
-    matches: ms.map(m => ({ id: m.id, round: m.round, slot: m.slot, a: side(m.a), b: side(m.b), state: state[m.status], won: m.winner ? (m.winner === m.a ? 'a' as const : 'b' as const) : null, walk: m.how === 'walkover' || m.how === 'practice', live: m.status === 'ready' && m.live, from: m.status === 'ready' && m.ready_at ? kickoff(m).toISOString() : null }))
+    matches: ms.map(m => ({ id: m.id, round: m.round, slot: m.slot, a: side(m.a), b: side(m.b), state: m.status === 'void' && m.how !== 'cancelled' ? 'none' : state[m.status], won: m.winner ? (m.winner === m.a ? 'a' as const : 'b' as const) : null, walk: m.how === 'walkover' || m.how === 'practice' || m.how === 'banned', live: m.status === 'ready' && m.live, from: m.status === 'ready' && m.ready_at ? kickoff(m).toISOString() : null }))
   };
 }
 
@@ -150,7 +164,7 @@ const PLAYED = `select m.id, m.game, m.title, m.round, m.decided_at, m.side, cas
     case when m.winner is null then 'drawn' when m.winner = case m.side when 'a' then m.a else m.b end then 'won' else 'lost' end as ended, case m.side when 'a' then m.b else m.a end as foe, case m.side when 'a' then m.team_b else m.team_a end as team
   from (select n.*, case when n.a = $1 then 'a' when n.b = $1 then 'b' else (select side from lineups where match_id = n.id and player_id = $1) end as side from matches n where n.status = 'decided' and (n.a = $1 or n.b = $1 or n.id in (select match_id from lineups where player_id = $1))) m
   left join cups c on c.id = m.cup_id join players pa on pa.id = m.a join players pb on pb.id = m.b
-  where pa.kind <> 'practice' and pb.kind <> 'practice' and case when m.cup_id is null then m.how in ('agreed', 'draw') else not c.practice and m.winner is not null and m.how not in ('practice', 'walkover', 'coin') and (m.said_a is not null or m.said_b is not null) end`;
+  where pa.kind <> 'practice' and pb.kind <> 'practice' and case when m.cup_id is null then m.how in ('agreed', 'draw') else not c.practice and m.winner is not null and m.how not in ('practice', 'walkover', 'coin', 'banned') and (m.said_a is not null or m.said_b is not null) end`;
 
 export async function playerPage(q: Q, name: string): Promise<PlayerView | null> {
   const [p] = await q<{ id: string; name: string; look: string; kind: Who['kind']; created_at: Date }>("select id, name, look, kind, created_at from players where lower(name) = lower($1) and closed_at is null and kind <> 'practice'", [name]);
@@ -206,7 +220,7 @@ export async function ownerRoom(q: Q): Promise<OwnerView> {
     from cups c where c.status = 'won' and c.gift is not null order by c.given_at is not null, c.won_at desc limit 30`);
   const s = await shelf(q), own = await q<{ name: string; hidden: boolean; rule: string | null; team_rule: string | null }>('select name, hidden, rule, team_rule from shelf where builtin is null order by at, name');
   return {
-    events: await eventsOf(q, null, 'true', []), give: give.map(g => ({ id: g.id, event: g.event, gift: g.gift, at: g.won_at.toISOString(), given: g.given_at?.toISOString() ?? null, to: g.to })),
+    events: (await eventsOf(q, null, 'true', [])).map(e => ({ ...e, stuck: (e.status === 'open' && new Date(e.startsAt) < ago(2 * MINUTE)) || (e.status === 'playing' && hurt.has(e.id)) })), give: give.map(g => ({ id: g.id, event: g.event, gift: g.gift, at: g.won_at.toISOString(), given: g.given_at?.toISOString() ?? null, to: g.to })),
     games: [...GAMES.map((g, i) => ({ name: gameName(i), builtin: true, hidden: s.hidden.includes(i), rule: g.rule, team: g.team })), ...own.map(g => ({ name: g.name, builtin: false, hidden: g.hidden, rule: g.rule ?? '', team: g.team_rule ?? '' }))], prize: s.prize, real: s.real,
     fights: fights.map(f => ({ id: f.id, game: f.game, title: f.title, event: f.event, round: f.round, code: f.code, a: f.said_a, b: f.said_b, again: f.again, since: f.disputed_at.toISOString(), proofs: f.proofs ?? [] })),
     money: { made: m.made / UNIT, fees: m.fees / UNIT, cups: m.cups / UNIT, entries: m.entries / UNIT, players: m.players / UNIT, gifts: m.gifts / UNIT, bank: m.bank / UNIT, off: m.off / UNIT },

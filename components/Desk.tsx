@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { FIELDS, GAMES, OTHER, PER_NAIRA, TEAM, amount, coins, gameName, sides } from '../lib/data';
+import { DEVICES, FIELDS, GAMES, HERE_MINUTES, OTHER, PER_NAIRA, TEAM, amount, coins, gameName, playsOn, sides } from '../lib/data';
 import { begin, api, clock, cups, forField, said } from '../lib/me';
 import type { OwnerView, TicketView } from '../lib/views';
 import Ticket from './Ticket';
@@ -20,16 +20,18 @@ const eight = () => { const d = new Date(Date.now() + DAY); d.setHours(20, 0, 0,
 
 function Form({ v, e, busy, act, onDone }: { v: OwnerView; e: Ev | null; busy: boolean; act: Act; onDone: () => void }) {
   const list = [...v.games.map((g, i) => ({ ...g, id: g.builtin ? i : OTHER })).filter(g => !g.hidden || (e && gameName(e.game, e.title) === g.name))], taken = e?.taken ?? 0, known = (f: { game: number; title: string }) => list.some(g => g.id === f.game && (g.builtin || f.title === g.name));
-  const [f, setF] = useState(() => e ? { name: e.event, game: e.game, title: e.title ?? '', typed: !known({ game: e.game, title: e.title ?? '' }), size: e.size, places: e.places, least: String(e.least), prize: String(e.prize), fee: String(e.fee), other: !PRICES.includes(e.fee), at: forField(new Date(e.startsAt)), about: e.about, kind: e.kind ?? '', gift: e.gift ?? '' }
-    : { name: '', game: list[0].id, title: list[0].builtin ? '' : list[0].name, typed: false, size: 1, places: 16, least: '2', prize: String(v.prize), fee: '0', other: false, at: eight(), about: '', kind: '' as string, gift: '' });
+  const [f, setF] = useState(() => e ? { name: e.event, game: e.game, title: e.title ?? '', typed: !known({ game: e.game, title: e.title ?? '' }), device: e.device, size: e.size, places: e.places, least: String(e.least), prize: String(e.prize), fee: String(e.fee), other: !PRICES.includes(e.fee), at: forField(new Date(e.startsAt)), about: e.about, kind: e.kind ?? '', gift: e.gift ?? '' }
+    : { name: '', game: list[0].id, title: list[0].builtin ? '' : list[0].name, typed: false, device: GAMES[list[0].id]?.on ?? 0, size: 1, places: 16, least: '2', prize: String(v.prize), fee: '0', other: false, at: eight(), about: '', kind: '' as string, gift: '' });
   const put = (x: Partial<typeof f>) => setF(o => ({ ...o, ...x })), each = f.size > 1 ? 'each player in the winning team' : 'the winner', fee = Number(f.fee) || 0;
   // the server says no in words of its own. Only what it cannot know is asked here
   const save = async () => { if (await act(() => api(e ? `owner/events/${e.id}` : 'owner/events', { ...f, at: new Date(f.at).toISOString() }, e ? 'PUT' : 'POST'))) { tell(); onDone(); } };
   return (
     <form className="make" onSubmit={x => { x.preventDefault(); save(); }}>
       <label className="field text wide"><span>Name of the event</span><input value={f.name} onChange={x => put({ name: x.target.value })} placeholder="Like: Lagos Friday Cup" minLength={3} maxLength={40} autoComplete="off" required /></label>
-      <fieldset className="wide" disabled={taken > 0}><legend>Game</legend><div className="chips">{list.map(g => <label key={g.name}><input type="radio" name="ev-game" checked={!f.typed && f.game === g.id && (g.builtin || f.title === g.name)} onChange={() => put({ game: g.id, title: g.builtin ? '' : g.name, typed: false })} /><span>{g.name}</span></label>)}<label><input type="radio" name="ev-game" checked={f.typed} onChange={() => put({ game: OTHER, title: '', typed: true })} /><span>Other game</span></label></div>
+      <fieldset className="wide" disabled={taken > 0}><legend>Game</legend><div className="chips">{list.map(g => <label key={g.name}><input type="radio" name="ev-game" checked={!f.typed && f.game === g.id && (g.builtin || f.title === g.name)} onChange={() => put({ game: g.id, title: g.builtin ? '' : g.name, typed: false, device: GAMES[g.id]?.on ?? 0 })} /><span>{g.name}</span></label>)}<label><input type="radio" name="ev-game" checked={f.typed} onChange={() => put({ game: OTHER, title: '', typed: true, device: 0 })} /><span>Other game</span></label></div>
         {f.typed && <label className="field text other"><span>Type the game</span><input value={f.title} onChange={x => put({ title: x.target.value })} placeholder="Like: Blood Strike" minLength={2} maxLength={30} autoComplete="off" required /></label>}{f.typed && <p className="hint">Use the note at the bottom to say how a match is won, so nobody argues about it.</p>}</fieldset>
+      <fieldset className="wide" disabled={taken > 0}><legend>Everybody plays on</legend><div className="chips">{DEVICES.map((x, i) => (!GAMES[f.game]?.only || i === GAMES[f.game].on) && <label key={x}><input type="radio" name="ev-device" checked={f.device === i} onChange={() => put({ device: i })} /><span>{x}</span></label>)}</div>
+        {f.device === 0 && <p className="hint">A phone player can be drawn against a console player. Only pick this if the game lets them meet.</p>}</fieldset>
       <fieldset disabled={taken > 0}><legend>Who plays who</legend><div className="chips">{Array.from({ length: TEAM }, (_, i) => i + 1).map(n => <label key={n}><input type="radio" name="ev-size" checked={f.size === n} onChange={() => put({ size: n })} /><span>{sides(n)}</span></label>)}</div></fieldset>
       <fieldset><legend>{f.size > 1 ? 'Teams' : 'Players'} at most</legend><div className="chips">{FIELDS.map(n => <label key={n}><input type="radio" name="ev-places" checked={f.places === n} disabled={n < taken} onChange={() => put({ places: n, least: String(Math.min(Number(f.least) || 2, n)) })} /><span>{n}</span></label>)}</div></fieldset>
       <label className="field text"><span>Starts</span><input type="datetime-local" value={f.at} min={forField(new Date())} max={forField(new Date(Date.now() + 90 * DAY))} onChange={x => put({ at: x.target.value })} required /></label>
@@ -43,7 +45,7 @@ function Form({ v, e, busy, act, onDone }: { v: OwnerView; e: Ev | null; busy: b
       {(v.real || f.kind) && <fieldset className="wide" disabled={taken > 0}><legend>Real prize</legend><div className="chips">{KINDS.map(([k, n]) => <label key={k}><input type="radio" name="ev-kind" checked={f.kind === k} onChange={() => put({ kind: k })} /><span>{n}</span></label>)}</div></fieldset>}
       {f.kind && <label className="field text wide"><span>What does {each} get?</span><input value={f.gift} onChange={x => put({ gift: x.target.value })} placeholder={f.kind === 'cash' ? 'Like: ₦20,000' : f.kind === 'merch' ? 'Like: A GhostCup hoodie' : 'Like: A PS5 pad'} minLength={2} maxLength={80} autoComplete="off" disabled={taken > 0} required /></label>}
       <label className="field text wide"><span>A note for players, if you want one</span><textarea value={f.about} onChange={x => put({ about: x.target.value })} placeholder="Like: Be on time, no mods, and have fun." maxLength={400} rows={3} /></label>
-      {taken > 0 && <p className="tell wide">{taken} {taken === 1 ? 'has' : 'have'} entered, so the game, the team size and the price to enter stay, and the prize can only go up.</p>}
+      {taken > 0 && <p className="tell wide">{taken} {taken === 1 ? 'has' : 'have'} entered, so the game, what it is played on, the team size and the price to enter stay, and the prize can only go up.</p>}
       <div className="acts wide"><button className="cut" type="submit" disabled={busy}>{e ? 'Save the changes' : 'Put it on the site'}</button><button className="plain" type="button" onClick={onDone}>Never mind</button></div>
     </form>
   );
@@ -53,7 +55,7 @@ export function Events({ v, busy, act }: { v: OwnerView; busy: boolean; act: Act
   const [open, setOpen] = useState<string | null>(null), [sure, setSure] = useState(''), [copied, setCopied] = useState(''), live = v.events.filter(e => e.status === 'open' || e.status === 'playing'), old = v.events.filter(e => !live.includes(e));
   const copy = (id: string) => navigator.clipboard?.writeText(`${location.origin}/events?event=${id}`).then(() => { setCopied(id); setTimeout(() => setCopied(''), 2500); }, () => {});
   const row = (e: Ev) => <li key={e.id}>
-    <div className="what"><h3>{e.event}</h3><p>{gameName(e.game, e.title)}, {sides(e.size)}. {clock(e.startsAt).replace(/^./, c => c.toUpperCase())}.</p><p>{e.gift ? `${e.gift}${e.prize ? ` and ${coins(e.prize)}` : ''}` : coins(e.prize)}{e.size > 1 ? ' for each player in the winning team' : ' for the winner'}.</p><p>{e.fee ? `${coins(e.fee)} to enter` : 'Free to enter'}.</p></div>
+    <div className="what"><h3>{e.event}</h3>{e.stuck && <p className="wrong" role="alert">Something is wrong with this one and it cannot go on. Call it off, and everybody gets their coins back.</p>}<p>{playsOn(e)}, {sides(e.size)}. {clock(e.startsAt).replace(/^./, c => c.toUpperCase())}.</p><p>{e.gift ? `${e.gift}${e.prize ? ` and ${coins(e.prize)}` : ''}` : coins(e.prize)}{e.size > 1 ? ' for each player in the winning team' : ' for the winner'}.</p><p>{e.fee ? `${coins(e.fee)} to enter` : 'Free to enter'}.</p></div>
     <p className="how-many"><b>{e.taken} of {e.places}</b>{e.status === 'won' && e.winner ? `${e.winner.name} won` : `${who(e.places, e.size)}, ${STATE[e.status].toLowerCase()}`}</p>
     {(e.status === 'open' || e.status === 'playing') && <div className="acts">
       <button className="plain" type="button" onClick={() => copy(e.id)}>{copied === e.id ? 'Copied' : 'Copy the link'}</button>{e.status === 'open' && <button className="plain" type="button" onClick={() => setOpen(open === e.id ? null : e.id)}>Change it</button>}
@@ -61,7 +63,7 @@ export function Events({ v, busy, act }: { v: OwnerView; busy: boolean; act: Act
     {open === e.id && e.status === 'open' && <Form v={v} e={e} busy={busy} act={act} onDone={() => setOpen(null)} />}</li>;
   return (
     <section className="sheet"><h2>Events</h2>
-      <p>An event is a cup of your own, with a name, a time, a prize and a price to enter, or none. It shows on the Events page and the home page. It starts at its time. If too few come it is called off by itself, they see that on their Play screen, and whoever paid gets their coins back.</p>
+      <p>An event is a cup of your own, with a name, a time, a prize and a price to enter, or none. It shows on the Events page and the home page. It starts at its time. Everybody in it has to press I&rsquo;m here on the Play screen in the last {HERE_MINUTES} minutes, and whoever does not is left out. If too few are there it is called off by itself, and they see that on their Play screen. Whoever paid and does not get to play gets their coins back.</p>
       {live.length > 0 && <ul className="events">{live.map(row)}</ul>}
       {open === 'new' ? <Form v={v} e={null} busy={busy} act={act} onDone={() => setOpen(null)} /> : <div className="acts"><button className="cut" type="button" onClick={() => setOpen('new')}>Make an event</button></div>}
       {old.length > 0 && <details><summary>{old.length} that {old.length === 1 ? 'is' : 'are'} over</summary><ul className="events">{old.map(row)}</ul></details>}

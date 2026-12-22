@@ -4,7 +4,7 @@ import { SITES, readName, type Link } from '../lib/links.ts';
 import { fromCode } from '../lib/look.ts';
 import { DAY, now } from './clock.ts';
 import type { Q } from './db.ts';
-import { OTHER, gameName } from '../lib/data.ts';
+import { OTHER, gameName, onWhat } from '../lib/data.ts';
 import { Stop } from './stop.ts';
 import { isOwnerKey, secondStep } from './two.ts';
 
@@ -158,15 +158,28 @@ export const usedIn = (q: Q, mark: string, token: string) => q("insert into brow
 
 // ---- In-game names ----
 // How the player you are drawn against finds you in one game. Only that player sees it, and only while the match is on.
-export async function tagFor(q: Q, me: string, game: number, raw?: unknown) {
+// on: what it is for, a place in DEVICES, because somebody can have one name on their phone and another on their console
+export async function tagFor(q: Q, me: string, game: number, raw?: unknown, on = 0) {
   const t = tidy(String(raw ?? ''));
   if (t) {
     if (!/^[^\p{C}<>]{2,40}$/u.test(t) || /:\/\/|www\.|@\S+\.\S/i.test(t)) throw new Stop(400, 'tag', 'An in-game name has 2 to 40 letters or numbers, with no links or emails.');
     if (UGLY.some(w => flat(t).includes(w))) throw new Stop(400, 'tag', 'We cannot show that name to other players.');
-    await q('insert into tags (player_id, game, tag, at) values ($1, $2, $3, $4) on conflict (player_id, game) do update set tag = excluded.tag, at = excluded.at', [me, game, t, now()]);
-  } else if (!(await q('select 1 from tags where player_id = $1 and game = $2', [me, game])).length) throw new Stop(400, 'tag', `Add your ${game === OTHER ? 'in-game' : gameName(game)} name first, so the other player can find you.`);
+    await q(`insert into tags (player_id, game, tag, at, device) values ($1, $2, $3, $4, $5) on conflict (player_id, game) do update set tag = excluded.tag, at = excluded.at,
+      device = case when excluded.device > 0 then excluded.device when tags.tag = excluded.tag then tags.device else 0 end`, [me, game, t, now(), on]);
+    return;
+  }
+  const [had] = await q<{ device: number }>('select device from tags where player_id = $1 and game = $2', [me, game]), name = game === OTHER ? 'in-game' : gameName(game);
+  if (!had) throw new Stop(400, 'tag', `Add your ${name} name first, so the other player can find you.`);
+  if (on && had.device !== on) throw new Stop(400, 'tag', `This one is played${onWhat(on)}. Add the ${name} name you use there.`);
 }
-export const tagsOf = async (q: Q, me: string) => Object.fromEntries((await q<{ game: number; tag: string }>('select game, tag from tags where player_id = $1', [me])).map(r => [r.game, r.tag])) as Record<number, string>;
+// Changing the name of a game you are in the middle of. It stays for the same device
+export async function retag(q: Q, me: string, game: number, raw: unknown) {
+  const [had] = await q<{ device: number }>('select device from tags where player_id = $1 and game = $2', [me, game]); await tagFor(q, me, game, raw, had?.device);
+}
+export async function tagsOf(q: Q, me: string) {
+  const all = await q<{ game: number; tag: string; device: number }>('select game, tag, device from tags where player_id = $1', [me]);
+  return { tags: Object.fromEntries(all.map(r => [r.game, r.tag])) as Record<number, string>, tagOn: Object.fromEntries(all.map(r => [r.game, r.device])) as Record<number, number> };
+}
 
 // ---- Being known ----
 // The mask stays on unless the player adds one of these to their page themselves. Guests cannot: one who loses their browser could never take it down again.
